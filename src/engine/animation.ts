@@ -23,6 +23,8 @@ export const ENEMY_ATTACK_FRAME_MS = 90;
 export const ENEMY_MOVE_FRAME_MS = 160;
 export const ENEMY_HURT_FRAME_MS = 130;
 export const ENEMY_DEATH_FRAME_MS = 140;
+/** Lead-in before the attack clip while an enemy hops in with its move clip (battle turns). */
+export const ENEMY_MOVE_LEAD_MS = 320;
 /** NPC idle breathing and talk gesture speeds per frame (optional manifest columns). */
 export const NPC_IDLE_FRAME_MS = 500;
 export const NPC_TALK_FRAME_MS = 160;
@@ -166,6 +168,24 @@ export interface EnemyAnimOptions {
   hurtStartMs?: number | null;
   /** Start time of a death: plays `deathFrames` once and holds the last frame. */
   deathStartMs?: number | null;
+}
+
+/** Battle-only clip timestamps kept by the battle UI and read by the battle renderer. */
+export interface EnemyBattleAnimState {
+  /** Enemy playing its attack clip once. */
+  attack?: { uid: string; start: number } | null;
+  /** Enemy hopping/approaching with its move clip until its attack clip starts. */
+  move?: { uid: string; start: number } | null;
+  /** Start time of the hurt clip per enemy uid. */
+  hurt?: Record<string, number>;
+  /** Start time of the death clip per enemy uid (kept for the whole battle). */
+  death?: Record<string, number>;
+}
+
+/** True when a sheet carries any newer phase clips (move / hurt / death). Old sheets return false. */
+export function enemyHasPhaseClips(def: EnemyDef | null | undefined): boolean {
+  if (!def) return false;
+  return [def.moveFrames, def.hurtFrames, def.deathFrames].some((list) => Array.isArray(list) && list.length > 0);
 }
 
 /**

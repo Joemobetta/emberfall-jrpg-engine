@@ -10,6 +10,7 @@ import {
   enemyFrameAt,
   enemyFrameCells,
   enemyFrameRect,
+  enemyHasPhaseClips,
   walkColumns,
   walkFrameColumn,
   ENEMY_ATTACK_FRAME_MS,
@@ -143,13 +144,16 @@ describe('walk animation — frame counts come from the manifest', () => {
     expect(check.errors.some((e: any) => e.field === 'assets.sprite.three_rows.rows' && /4 rows/.test(e.message))).toBe(true);
   });
 
-  it('live manifest: all seven character sheets are 4 columns x 4 rows of 32x48', () => {
+  it('live manifest: six character sheets stay 4 columns x 4 rows of 32x48; Rin upgrades to the 8-frame sheet', () => {
     const db = loadDb();
-    for (const key of ['rin', 'mira', 'tobin', 'sable', 'elder', 'shopkeep', 'innkeep']) {
+    for (const key of ['mira', 'tobin', 'sable', 'elder', 'shopkeep', 'innkeep']) {
       expect(db.manifest.sprites[key]).toMatchObject({ columns: 4, rows: 4, frameWidth: 32, frameHeight: 48 });
       expect(walkColumns(db.manifest.sprites[key])).toEqual([0, 1, 2, 3]);
       expect(characterFrame(db.manifest.sprites[key], 'up', 3)).toMatchObject({ sx: 96, sy: 144, sw: 32, sh: 48 });
     }
+    expect(db.manifest.sprites.rin).toMatchObject({ columns: 8, rows: 4, frameWidth: 32, frameHeight: 48, src: '/assets/sprites/rin8.png' });
+    expect(walkColumns(db.manifest.sprites.rin)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(characterFrame(db.manifest.sprites.rin, 'up', 7)).toMatchObject({ sx: 224, sy: 144, sw: 32, sh: 48 });
   });
 });
 
@@ -271,13 +275,13 @@ describe('enemy animation — frame counts come from the manifest', () => {
     expect(check.errors.some((e: any) => e.field === 'assets.enemy.badtier.tier')).toBe(true);
   });
 
-  it('live manifest: 99 enemies (3 animated demo + 96 Bogey pack), 12 animated sheets, 40 images, 139 assets', () => {
+  it('live manifest: 100 enemies (2 new 6-frame Moss Slime sheets + 2 old demo + 96 Bogey), 43 images, 142 assets', () => {
     const art = readJson('data/art-manifest.json');
     const runtime = buildRuntimeManifest(art) as Manifest;
     const keys = Object.keys(runtime.enemies);
-    expect(keys.length).toBe(99);
-    // Demo enemies use Navi's 4x4 256x256 animation sheets: row 0 idle, row 2 attack.
-    for (const [key, scale] of [['moss_slime', 1.5], ['gloom_bat', 1.5], ['hollow_bellringer', 2.1]] as const) {
+    expect(keys.length).toBe(100);
+    // Old demo enemies use Navi's 4x4 256x256 animation sheets: row 0 idle, row 2 attack.
+    for (const [key, scale] of [['gloom_bat', 1.5], ['hollow_bellringer', 2.1]] as const) {
       const def = runtime.enemies[key];
       expect(def).toMatchObject({
         src: `/assets/sprites/enemies-anim/${key}.png`,
@@ -293,6 +297,12 @@ describe('enemy animation — frame counts come from the manifest', () => {
       expect(enemyFrameAt(def, 1000, 1000)).toMatchObject({ cell: { col: 0, row: 2 }, phase: 'attack' });
       expect(enemyFrameAt(def, 1000 + 90, 1000)).toMatchObject({ cell: { col: 1, row: 2 }, phase: 'attack' });
       expect(enemyFrameAt(def, 1000 + 360, 1000)).toMatchObject({ cell: { col: 0, row: 0 }, phase: 'idle' });
+      // Sheets without move/hurt/death clips keep the old behaviour: those phases stay idle.
+      expect(def.moveFrames).toBeUndefined();
+      expect(def.hurtFrames).toBeUndefined();
+      expect(def.deathFrames).toBeUndefined();
+      expect(enemyHasPhaseClips(def)).toBe(false);
+      expect(enemyFrameAt(def, 1000, null, { moving: true, hurtStartMs: 900, deathStartMs: 900 })).toMatchObject({ cell: { col: 3, row: 0 }, phase: 'idle' });
     }
     const bogey = keys.filter((k) => k.startsWith('mon-b'));
     expect(bogey.length).toBe(96);
@@ -312,8 +322,98 @@ describe('enemy animation — frame counts come from the manifest', () => {
     const check = checkArtManifest(art, { assetsDir: ASSETS_DIR });
     expect(check.ok).toBe(true);
     expect(check.untracked).toEqual([]);
-    expect(check.imagesOnDisk).toBe(40);
-    expect(check.assetsChecked).toBe(139);
+    expect(check.imagesOnDisk).toBe(43);
+    expect(check.assetsChecked).toBe(142);
+  });
+
+  it('live manifest: Rin plays the Sprite Animator 8-frame walk sheet; old character sheets stay 4-frame', () => {
+    const art = readJson('data/art-manifest.json');
+    const runtime = buildRuntimeManifest(art) as Manifest;
+    const rin = runtime.sprites.rin;
+    expect(rin).toMatchObject({
+      src: '/assets/sprites/rin8.png', frameWidth: 32, frameHeight: 48, columns: 8, rows: 4, frameCount: 32,
+      rowOrder: ['down', 'left', 'right', 'up'], animFrames: [0, 1, 2, 3, 4, 5, 6, 7],
+    });
+    expect(walkColumns(rin)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    // The 8 columns play in order across the same 320 ms cycle.
+    expect(walkFrameColumn(rin, 0, true)).toBe(0);
+    expect(walkFrameColumn(rin, 40, true)).toBe(1);
+    expect(walkFrameColumn(rin, WALK_CYCLE_MS - 1, true)).toBe(7);
+    expect(walkFrameColumn(rin, WALK_CYCLE_MS, true)).toBe(0);
+    // 256x192 sheet: 8 columns of 32x48 in all four rowOrder directions.
+    expect(characterFrame(rin, 'down', 7)).toMatchObject({ col: 7, row: 0, sx: 224, sy: 0, sw: 32, sh: 48 });
+    expect(characterFrame(rin, 'left', 3)).toMatchObject({ col: 3, row: 1, sx: 96, sy: 48 });
+    expect(characterFrame(rin, 'right', 5)).toMatchObject({ col: 5, row: 2, sx: 160, sy: 96 });
+    expect(characterFrame(rin, 'up', 0)).toMatchObject({ col: 0, row: 3, sx: 0, sy: 144 });
+    // Characters without new anim data keep their old 128x192, 4-column sheets.
+    for (const key of ['mira', 'tobin', 'sable', 'elder', 'shopkeep', 'innkeep']) {
+      expect(runtime.sprites[key]).toMatchObject({
+        src: `/assets/sprites/${key}.png`, frameWidth: 32, frameHeight: 48, columns: 4, rows: 4, frameCount: 16,
+        animFrames: [0, 1, 2, 3],
+      });
+      expect(walkColumns(runtime.sprites[key])).toEqual([0, 1, 2, 3]);
+      expect(runtime.sprites[key].idleColumns).toBeUndefined();
+      expect(runtime.sprites[key].talkColumns).toBeUndefined();
+    }
+    // Navi's original sheets are not overwritten; they stay on disk and in the manifest.
+    expect(art.assets['image.rin-original']).toMatchObject({ kind: 'image', path: '/assets/sprites/rin.png', columns: 4, rows: 4 });
+    expect(art.assets['image.moss-slime-original']).toMatchObject({ kind: 'image', path: '/assets/sprites/enemies-anim/moss_slime.png', columns: 4, rows: 4 });
+    expect(fs.existsSync(path.join(ASSETS_DIR, 'sprites', 'rin.png'))).toBe(true);
+    expect(fs.existsSync(path.join(ASSETS_DIR, 'sprites', 'enemies-anim', 'moss_slime.png'))).toBe(true);
+  });
+
+  it('live manifest: Moss Slime has 6-frame idle, move, attack, hurt and death clips', () => {
+    const art = readJson('data/art-manifest.json');
+    const runtime = buildRuntimeManifest(art) as Manifest;
+    const def = runtime.enemies.moss_slime;
+    expect(def).toMatchObject({
+      src: '/assets/sprites/enemies-anim/moss_slime6-actions.png',
+      frameWidth: 64, frameHeight: 64, columns: 6, rows: 4, frameCount: 24, scale: 1.5,
+      idleFrames: [0, 1, 2, 3, 4, 5],
+      moveFrames: [6, 7, 8, 9, 10, 11],
+      attackFrames: [12, 13, 14, 15, 16, 17],
+      hurtFrames: [18, 19, 20],
+      deathFrames: [21, 22, 23],
+    });
+    expect(enemyHasPhaseClips(def)).toBe(true);
+    expect(def.frames).toHaveLength(24);
+    expect(def.frames![5]).toEqual({ col: 5, row: 0 });
+    expect(def.frames![6]).toEqual({ col: 0, row: 1 });
+    expect(def.frames![12]).toEqual({ col: 0, row: 2 });
+    expect(def.frames![18]).toEqual({ col: 0, row: 3 });
+    expect(def.frames![23]).toEqual({ col: 5, row: 3 });
+    // Idle loops all 6 row-0 frames.
+    expect(enemyFrameAt(def, 0)).toMatchObject({ frame: 0, phase: 'idle', cell: { col: 0, row: 0 } });
+    expect(enemyFrameAt(def, ENEMY_IDLE_FRAME_MS * 5)).toMatchObject({ frame: 5, phase: 'idle', cell: { col: 5, row: 0 } });
+    expect(enemyFrameAt(def, ENEMY_IDLE_FRAME_MS * 6)).toMatchObject({ frame: 0, phase: 'idle' });
+    // Move loops all 6 row-1 frames while the enemy approaches.
+    expect(enemyFrameAt(def, 0, null, { moving: true })).toMatchObject({ frame: 6, phase: 'move', cell: { col: 0, row: 1 } });
+    expect(enemyFrameAt(def, ENEMY_MOVE_FRAME_MS, null, { moving: true })).toMatchObject({ frame: 7, phase: 'move', cell: { col: 1, row: 1 } });
+    expect(enemyFrameAt(def, ENEMY_MOVE_FRAME_MS * 5, null, { moving: true })).toMatchObject({ frame: 11, phase: 'move', cell: { col: 5, row: 1 } });
+    expect(enemyFrameAt(def, 0, null, {})).toMatchObject({ phase: 'idle' });
+    // Attack plays all 6 row-2 frames once, then returns to idle.
+    expect(enemyFrameAt(def, 1000, 1000)).toMatchObject({ frame: 12, phase: 'attack', cell: { col: 0, row: 2 } });
+    expect(enemyFrameAt(def, 1000 + ENEMY_ATTACK_FRAME_MS * 5, 1000)).toMatchObject({ frame: 17, phase: 'attack', cell: { col: 5, row: 2 } });
+    expect(enemyFrameAt(def, 1000 + ENEMY_ATTACK_FRAME_MS * 6, 1000)).toMatchObject({ phase: 'idle' });
+    // Hurt plays 3 frames of row 3 (cols 0-2), then settles.
+    expect(enemyFrameAt(def, 5000, null, { hurtStartMs: 5000 })).toMatchObject({ frame: 18, phase: 'hurt', cell: { col: 0, row: 3 } });
+    expect(enemyFrameAt(def, 5000 + ENEMY_HURT_FRAME_MS * 2, null, { hurtStartMs: 5000 })).toMatchObject({ frame: 20, phase: 'hurt', cell: { col: 2, row: 3 } });
+    expect(enemyFrameAt(def, 5000 + ENEMY_HURT_FRAME_MS * 3, null, { hurtStartMs: 5000 })).toMatchObject({ phase: 'idle' });
+    // Death plays 3 frames of row 3 (cols 3-5) and holds the last one.
+    expect(enemyFrameAt(def, 9000, null, { deathStartMs: 9000 })).toMatchObject({ frame: 21, phase: 'death', cell: { col: 3, row: 3 } });
+    expect(enemyFrameAt(def, 9000 + ENEMY_DEATH_FRAME_MS * 2, null, { deathStartMs: 9000 })).toMatchObject({ frame: 23, phase: 'death', cell: { col: 5, row: 3 } });
+    expect(enemyFrameAt(def, 9000 + ENEMY_DEATH_FRAME_MS * 100, null, { deathStartMs: 9000 })).toMatchObject({ frame: 23, phase: 'death' });
+    expect(enemyFrameRect(def, 9000 + ENEMY_DEATH_FRAME_MS, null, { deathStartMs: 9000 })).toMatchObject({ sx: 4 * 64, sy: 3 * 64, sw: 64, sh: 64 });
+    // The animator's 2-row battle sheet (idle + attack) is registered with its printed fields.
+    const battleSheet = runtime.enemies.moss_slime6_battle;
+    expect(battleSheet).toMatchObject({
+      src: '/assets/sprites/enemies-anim/moss_slime6-battle.png',
+      columns: 6, rows: 2, frameWidth: 64, frameHeight: 64, frameCount: 12,
+      idleFrames: [0, 1, 2, 3, 4, 5], attackFrames: [6, 7, 8, 9, 10, 11],
+    });
+    expect(enemyFrameAt(battleSheet, 0)).toMatchObject({ phase: 'idle', cell: { col: 0, row: 0 } });
+    expect(enemyFrameAt(battleSheet, 1000, 1000)).toMatchObject({ phase: 'attack', cell: { col: 0, row: 1 } });
+    expect(enemyFrameAt(battleSheet, 1000 + ENEMY_ATTACK_FRAME_MS * 5, 1000)).toMatchObject({ phase: 'attack', cell: { col: 5, row: 1 } });
   });
 
   it('marks enemy attacks in battle events so the UI can play the attack frames', () => {

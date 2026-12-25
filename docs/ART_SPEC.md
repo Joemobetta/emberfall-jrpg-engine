@@ -5,12 +5,13 @@ All art is plain image files under `public/assets/` and is registered in one fil
 Game code never contains an image path or a frame size. Change the manifest and the files, and the game,
 the editor and the project checks all use the new art.
 
-The checked-in PNGs under `public/assets/` are **Navi's final unified art pack**: 40 PNG files and
-139 manifest assets, all on her 32-colour palette. It holds the 3/4 tileset, seven walk sheets,
+The checked-in PNGs under `public/assets/` are **Navi's final unified art pack** plus three
+Sprite Animator sheets: 43 PNG files and 142 manifest assets, all on the 32-colour palette. It holds the 3/4 tileset, seven walk sheets,
 seven portraits, the prop sheet, three Y-sorted Larkspur buildings (`buildings/`), the title
 painting, the battle background, the item and command icon sheets, the battle UI frame, the static
-`sprites/enemies.png` sheet (`image.enemies-demo`), the three animated demo enemy sheets in
-`sprites/enemies-anim/`, and the 12 Bogey monster sheets under `sprites/enemies-bogey/`. The old
+`sprites/enemies.png` sheet (`image.enemies-demo`), the three original animated demo enemy sheets
+in `sprites/enemies-anim/`, the new `rin8.png` and `moss_slime6-actions.png` / `-battle.png`
+animator sheets, and the 12 Bogey monster sheets under `sprites/enemies-bogey/`. The old
 code-generated placeholder set is kept outside the served path in `art-fallback/` (see
 [section 13](#13-fallbacks-and-safety)); it is not a runtime fallback.
 The style rules, the 32-colour master palette and the slot table are in
@@ -54,15 +55,16 @@ for all sprites, portraits, props, tiles and enemies.
 
 ## 2. File summary
 
-There are **40 image files** in the demo, and they provide **139 manifest assets**
+There are **43 image files** in the demo, and they provide **142 manifest assets**
 (1 tileset asset with 48 tiles, 1 battle background, 7 walk sheets, 7 portraits, 16 props,
-3 buildings, 2 icon sheets, 99 enemies — 3 animated demo enemies + 96 Bogey — 1 static reference
-image and 2 UI images):
+3 buildings, 2 icon sheets, 100 enemies — 4 animated demo enemy sheets + 96 Bogey — 3 static
+reference images and 2 UI images):
 
 | File | Pixel size | Layout | Manifest assets | Used for |
 | --- | --- | --- | --- | --- |
 | `tilesets/verdant.png` | 256×192 | 8 cols × 6 rows, 32×32 frames | `tileset.verdant` (48 tiles) | Both maps: Larkspur town and Old Aqueduct |
-| `sprites/rin.png` | 128×192 | 4 cols × 4 rows, 32×48 frames | `sprite.rin` | Rin on the map, follower, battle standby |
+| `sprites/rin8.png` | 256×192 | 8 cols × 4 rows, 32×48 frames | `sprite.rin` | Rin on the map, follower, duels: 8-frame walk from the Sprite Animator |
+| `sprites/rin.png` | 128×192 | 4 cols × 4 rows, 32×48 frames | `image.rin-original` | Navi's original 4-frame Rin sheet, kept on disk and in the manifest |
 | `sprites/mira.png` | 128×192 | 4 × 4, 32×48 | `sprite.mira` | Mira |
 | `sprites/tobin.png` | 128×192 | 4 × 4, 32×48 | `sprite.tobin` | Tobin |
 | `sprites/sable.png` | 128×192 | 4 × 4, 32×48 | `sprite.sable` | Sable |
@@ -71,7 +73,9 @@ image and 2 UI images):
 | `sprites/innkeep.png` | 128×192 | 4 × 4, 32×48 | `sprite.innkeep` | Bram (NPC) |
 | `sprites/props.png` | 256×64 | 8 cols × 2 rows, 32×32 frames | 16 `prop.*` assets | Chests, doors, gates, torches, switches, crystals, etc. |
 | `sprites/enemies.png` | 256×128 | 4 cols × 2 rows, 64×64 frames | `image.enemies-demo` | Static reference sheet of Moss Slime, Gloom Bat and Hollow Bellringer (not used as an enemy sprite) |
-| `sprites/enemies-anim/moss_slime.png`, `gloom_bat.png`, `hollow_bellringer.png` | 256×256 each | 4 cols × 4 rows, 64×64 frames | `enemy.moss_slime`, `enemy.gloom_bat`, `enemy.hollow_bellringer` (8 frames each) | Animated demo enemies: row 0 idle (frames 0–3), row 2 attack (frames 4–7) |
+| `sprites/enemies-anim/moss_slime6-actions.png` | 384×256 | 6 cols × 4 rows, 64×64 frames | `enemy.moss_slime` (24 frames) | Moss Slime from the Sprite Animator: idle, move, attack, hurt and death |
+| `sprites/enemies-anim/moss_slime6-battle.png` | 384×128 | 6 cols × 2 rows, 64×64 frames | `enemy.moss_slime6_battle` (12 frames) | Alternate Moss Slime battle sheet: idle + attack |
+| `sprites/enemies-anim/moss_slime.png`, `gloom_bat.png`, `hollow_bellringer.png` | 256×256 each | 4 cols × 4 rows, 64×64 frames | `image.moss-slime-original` (Moss Slime), `enemy.gloom_bat`, `enemy.hollow_bellringer` (8 frames each) | Navi's original sheets: Moss Slime kept as reference; Gloom Bat and Hollow Bellringer still animate with idle row 0 and attack row 2 |
 | `buildings/shop_tilda.png` | 320×256 | Single frame | `building.shop_tilda` | Copper Kettle shop, drawn 1:1, art crop 250×193 |
 | `buildings/inn_bram.png` | 320×256 | Single frame | `building.inn_bram` | Wayfarer's Rest inn, drawn 1:1, art crop 233×201 |
 | `buildings/elder_hall.png` | 384×288 | Single frame | `building.elder_hall` | Council Hall, drawn 1:1, art crop 277×229 |
@@ -235,18 +239,26 @@ single cell (`frameCount: 1`) or an animated set of frames (idle loop + attack p
 
 ### Animated demo sheets — `sprites/enemies-anim/` and static `sprites/enemies.png`
 
-The three demo enemies use Navi's 4×4 animation sheets from the pack's `animations/monsters/`
-folder, copied to `public/assets/sprites/enemies-anim/`:
+The demo enemies use Navi's 4×4 animation sheets from the pack's `animations/monsters/`
+folder, copied to `public/assets/sprites/enemies-anim/`. Moss Slime now uses a Sprite Animator
+sheet instead (its original Navi sheet stays on disk as `image.moss-slime-original`):
 
-- Size: **256×256** px. Grid: **4 columns × 4 rows** of **64×64** frames.
-- Rows: **row 0 idle**, row 1 move, **row 2 attack**, row 3 hurt/death. The manifest registers
-  8 frames per enemy: `frames` = row 0 cells 0–3, then row 2 cells 0–3; `idleFrames: [0, 1, 2, 3]`,
-  `attackFrames: [4, 5, 6, 7]`. The engine plays idle and attack only (section 14 lists the rows it
-  cannot play yet).
+- **Moss Slime** (`enemy.moss_slime`, `moss_slime6-actions.png`, **384×256**, **6 columns × 4 rows**
+  of 64×64): `frames` lists all 24 cells; `idleFrames: [0..5]` (row 0), `moveFrames: [6..11]`
+  (row 1), `attackFrames: [12..17]` (row 2), `hurtFrames: [18, 19, 20]` and
+  `deathFrames: [21, 22, 23]` (row 3). The battle UI plays all five clips: idle loop, move hop
+  on its turn, attack once, hurt flash on a hit, death collapse/dissolve on falling. The alternate
+  `moss_slime6-battle.png` (**384×128**, **6×2**) is registered as `enemy.moss_slime6_battle` with
+  `frameCount: 12`, `frames` = 12 cells, `idleFrames: [0..5]` and `attackFrames: [6..11]`.
+- **Gloom Bat / Hollow Bellringer** (`enemy.gloom_bat`, `enemy.hollow_bellringer`, **256×256**,
+  **4 columns × 4 rows**): Navi's original sheets. The manifest registers 8 frames each: `frames` =
+  row 0 cells 0–3 then row 2 cells 0–3; `idleFrames: [0, 1, 2, 3]`, `attackFrames: [4, 5, 6, 7]`.
+  They still play idle and attack only; move row 1 and hurt/death row 3 stay unused (section 14).
 
 | Enemy key | Sheet | Frames | Scale | Notes |
 | --- | --- | --- | --- | --- |
-| `moss_slime` | `sprites/enemies-anim/moss_slime.png` | 8 | 1.5 | 64×64 cell draws at 96×96 |
+| `moss_slime` | `sprites/enemies-anim/moss_slime6-actions.png` | 24 (5 clips) | 1.5 | 64×64 cell draws at 96×96; idle/move/attack/hurt/death |
+| `moss_slime6_battle` | `sprites/enemies-anim/moss_slime6-battle.png` | 12 (2 clips) | 1.5 | Alternate battle sheet: idle + attack |
 | `gloom_bat` | `sprites/enemies-anim/gloom_bat.png` | 8 | 1.5 | 64×64 cell draws at 96×96 |
 | `hollow_bellringer` | `sprites/enemies-anim/hollow_bellringer.png` | 8 | 2.1 | Boss; 64×64 cell draws at about 134×134 |
 
@@ -523,7 +535,7 @@ legacy Stage 1 manifest).
 2. Open **Assets**. Every image under `public/assets/` is listed with a preview, size, files, manifest
    asset ids, **where it is used** (for example "Hero portrait: Rin", "Tile sheet for town and dungeon"
    or "Bogey enemy sheet: 8 enemy assets") and style badges from `npm run style:check` (off-palette
-   share, outline colour, gradient / mixed density / soft-edge flags). The demo lists 40 images,
+   share, outline colour, gradient / mixed density / soft-edge flags). The demo lists 43 images,
    including the 3 buildings, the 3 animated demo enemy sheets and the 12 Bogey sheets. The top card shows the 32-colour
    **master palette** strip.
 3. Use **Upload / replace**:
@@ -621,7 +633,7 @@ For 16 frames, use 512×192 with `columns: 16`, `frameCount: 64`. `rows` stays 4
 
 1. The 12 sheets are already in `public/assets/sprites/enemies-bogey/` and all 96 monsters are
    registered as `enemy.mon-b*` assets (`mon-b001-01` … `mon-b108-18`), each with a `tier`.
-2. In the editor, open **Enemies → + New enemy**. The picker lists all 99 registered enemies; search
+2. In the editor, open **Enemies → + New enemy**. The picker lists all 100 registered enemies; search
    by name, key, tier or sheet (for example `bogey-01`, `Mythic`, `mon-b001-01`) and click a preview.
 3. Edit the stats and press **Save enemy** (`data/enemies.json`). Add the new enemy id to an
    encounter in `data/encounters.json` when it should appear in a battle.
@@ -693,7 +705,7 @@ same result as `styleCheck` (and `palette`) from `GET /api/checks`.
   previews all read paths and frame sizes from the manifest. Replacing a file or editing the manifest
   updates every screen.
 - **Navi's unified art pack is the live set.** It replaced every file in `public/assets/` and added
-  the three buildings (`buildings/`), the three animated demo enemy sheets (`sprites/enemies-anim/`),
+  the three buildings (`buildings/`), the animated demo enemy sheets (`sprites/enemies-anim/`, including the new `rin8.png` and `moss_slime6-*.png` animator sheets),
   the finished `bg/battle.png`, `icons/items.png`, `icons/commands.png` and `ui/battle-frame.png`,
   and the 12 palette-matched Bogey sheets. The old code-generated placeholder PNGs are kept in
   `art-fallback/` (18 PNGs + `README.md`), outside the served path and not used at runtime.
@@ -774,13 +786,13 @@ Not playable yet (left out on purpose, not forced):
 
 ### What still looks off in Navi's files
 
-- 16 of 40 PNGs outline with a dark palette shade (Deep Indigo, Midnight Indigo, Brick Shadow, Deep
-  Umber, Deep Teal, Royal Purple) instead of `#0f1031`. All are on-palette; `style:check` accepts
-  them. The list is in [STYLE_GUIDE.md](STYLE_GUIDE.md#3-outline-rule).
+- 19 of 43 PNGs (16 of Navi's 40, plus the three Sprite Animator sheets) outline with a dark
+  palette shade (Deep Indigo, Midnight Indigo, Brick Shadow, Deep Umber, Deep Teal, Royal Purple)
+  instead of `#0f1031`. All are on-palette; `style:check` accepts them. The list is in [STYLE_GUIDE.md](STYLE_GUIDE.md#3-outline-rule).
 - The three building PNGs contain a baked pink caption line at the bottom. The game crops it with
   the manifest `art` rect; the raw files still show it (for example in editor thumbnails).
 - `icons/items.png` is drawn in Navi's draft icon order with 16 generic icons; two game items use
   stand-in art (`sunsteel_blade` → shield, `cloth_tunic` → tent), and there are no exact icons for
   the stone maul, gale fan or longbow.
-- All 40 PNGs have 0 off-palette pixels, hard alpha edges, no gradients and no soft edges; the
+- All 43 PNGs have 0 off-palette pixels, hard alpha edges, no gradients and no soft edges; the
   Bogey sheets and every other file pass `npm run style:check` with 0 errors and 0 warnings.

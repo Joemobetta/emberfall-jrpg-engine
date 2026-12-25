@@ -134,6 +134,8 @@ describe('art manifest sync and runtime manifest', () => {
     expect(runtime.tilesets.verdant.tiles.grass.index).toBe(legacy.tilesets.verdant.tiles.grass.index);
     expect(runtime.sprites.rin).toMatchObject({ src: '/assets/sprites/rin.png', frameWidth: 32, frameHeight: 48, columns: 4, rows: 4 });
     expect(runtime.sprites.rin.anchor).toEqual({ x: 0.5, y: 1 });
+    expect(live.sprites.rin).toMatchObject({ src: '/assets/sprites/rin8.png', frameWidth: 32, frameHeight: 48, columns: 8, rows: 4, animFrames: [0, 1, 2, 3, 4, 5, 6, 7] });
+    expect(live.enemies.moss_slime).toMatchObject({ src: '/assets/sprites/enemies-anim/moss_slime6-actions.png', columns: 6, rows: 4, frameCount: 24 });
     expect(runtime.portraits.elder).toBe('/assets/portraits/elder.png');
     expect(runtime.props.tiles.chest_closed.index).toBe(0);
     expect(runtime.props.tiles.chest_open.index).toBe(1);
@@ -153,7 +155,7 @@ describe('art manifest sync and runtime manifest', () => {
 
   it('uses the art manifest in the game database (not hard-coded paths)', () => {
     const db = loadDb();
-    expect(db.manifest.sprites.rin.src).toBe('/assets/sprites/rin.png');
+    expect(db.manifest.sprites.rin.src).toBe('/assets/sprites/rin8.png');
     expect(db.manifest.portraits.mira).toBe('/assets/portraits/mira.png');
     expect(db.manifest.tilesets.verdant.columns).toBe(8);
   });

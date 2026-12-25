@@ -311,12 +311,12 @@
       "kind": "sprite",
       "key": "rin",
       "label": "Rin",
-      "path": "/assets/sprites/rin.png",
+      "path": "/assets/sprites/rin8.png",
       "frameWidth": 32,
       "frameHeight": 48,
-      "columns": 4,
+      "columns": 8,
       "rows": 4,
-      "frameCount": 16,
+      "frameCount": 32,
       "rowOrder": [
         "down",
         "left",
@@ -327,7 +327,11 @@
         0,
         1,
         2,
-        3
+        3,
+        4,
+        5,
+        6,
+        7
       ],
       "anchor": {
         "x": 0.5,
@@ -2872,12 +2876,12 @@
       "kind": "enemy",
       "key": "moss_slime",
       "label": "Moss Slime",
-      "path": "/assets/sprites/enemies-anim/moss_slime.png",
+      "path": "/assets/sprites/enemies-anim/moss_slime6-actions.png",
       "frameWidth": 64,
       "frameHeight": 64,
-      "columns": 4,
+      "columns": 6,
       "rows": 4,
-      "frameCount": 8,
+      "frameCount": 24,
       "col": 0,
       "row": 0,
       "scale": 1.5,
@@ -2899,6 +2903,38 @@
           "row": 0
         },
         {
+          "col": 4,
+          "row": 0
+        },
+        {
+          "col": 5,
+          "row": 0
+        },
+        {
+          "col": 0,
+          "row": 1
+        },
+        {
+          "col": 1,
+          "row": 1
+        },
+        {
+          "col": 2,
+          "row": 1
+        },
+        {
+          "col": 3,
+          "row": 1
+        },
+        {
+          "col": 4,
+          "row": 1
+        },
+        {
+          "col": 5,
+          "row": 1
+        },
+        {
           "col": 0,
           "row": 2
         },
@@ -2913,19 +2949,157 @@
         {
           "col": 3,
           "row": 2
+        },
+        {
+          "col": 4,
+          "row": 2
+        },
+        {
+          "col": 5,
+          "row": 2
+        },
+        {
+          "col": 0,
+          "row": 3
+        },
+        {
+          "col": 1,
+          "row": 3
+        },
+        {
+          "col": 2,
+          "row": 3
+        },
+        {
+          "col": 3,
+          "row": 3
+        },
+        {
+          "col": 4,
+          "row": 3
+        },
+        {
+          "col": 5,
+          "row": 3
         }
       ],
       "idleFrames": [
         0,
         1,
         2,
-        3
+        3,
+        4,
+        5
+      ],
+      "moveFrames": [
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
       ],
       "attackFrames": [
+        12,
+        13,
+        14,
+        15,
+        16,
+        17
+      ],
+      "hurtFrames": [
+        18,
+        19,
+        20
+      ],
+      "deathFrames": [
+        21,
+        22,
+        23
+      ],
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "enemy.moss_slime6_battle": {
+      "kind": "enemy",
+      "key": "moss_slime6_battle",
+      "label": "Moss Slime (battle sheet)",
+      "path": "/assets/sprites/enemies-anim/moss_slime6-battle.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "columns": 6,
+      "rows": 2,
+      "frameCount": 12,
+      "col": 0,
+      "row": 0,
+      "scale": 1.5,
+      "frames": [
+        {
+          "col": 0,
+          "row": 0
+        },
+        {
+          "col": 1,
+          "row": 0
+        },
+        {
+          "col": 2,
+          "row": 0
+        },
+        {
+          "col": 3,
+          "row": 0
+        },
+        {
+          "col": 4,
+          "row": 0
+        },
+        {
+          "col": 5,
+          "row": 0
+        },
+        {
+          "col": 0,
+          "row": 1
+        },
+        {
+          "col": 1,
+          "row": 1
+        },
+        {
+          "col": 2,
+          "row": 1
+        },
+        {
+          "col": 3,
+          "row": 1
+        },
+        {
+          "col": 4,
+          "row": 1
+        },
+        {
+          "col": 5,
+          "row": 1
+        }
+      ],
+      "idleFrames": [
+        0,
+        1,
+        2,
+        3,
         4,
-        5,
+        5
+      ],
+      "attackFrames": [
         6,
-        7
+        7,
+        8,
+        9,
+        10,
+        11
       ],
       "anchor": {
         "x": 0.5,
@@ -2975,6 +3149,36 @@
       "anchor": {
         "x": 0,
         "y": 0
+      }
+    },
+    "image.moss-slime-original": {
+      "kind": "image",
+      "key": "moss-slime-original",
+      "label": "Moss Slime (original 8-frame sheet, Navi art)",
+      "path": "/assets/sprites/enemies-anim/moss_slime.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "columns": 4,
+      "rows": 4,
+      "frameCount": 8,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "image.rin-original": {
+      "kind": "image",
+      "key": "rin-original",
+      "label": "Rin (original 4-frame walk, Navi art)",
+      "path": "/assets/sprites/rin.png",
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "columns": 4,
+      "rows": 4,
+      "frameCount": 16,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
       }
     }
   }

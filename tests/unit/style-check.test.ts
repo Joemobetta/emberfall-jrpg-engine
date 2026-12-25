@@ -378,13 +378,13 @@ describe('style check rules', () => {
 });
 
 describe('style check on the live project', () => {
-  it('passes with 0 errors, 0 warnings, 40 tracked images and the 32-colour palette', () => {
+  it('passes with 0 errors, 0 warnings, 43 tracked images and the 32-colour palette', () => {
     const res = checkStyle({ assetsDir: LIVE_ASSETS, dataDir: LIVE_DATA });
     expect(res.errors).toEqual([]);
     expect(res.warnings).toEqual([]);
     expect(res.ok).toBe(true);
     expect(res.palette).toMatchObject({ colours: 32, outline: '#0f1031', valid: true });
-    expect(res.summary).toMatchObject({ images: 40, pngs: 40, tracked: 40, errors: 0, warnings: 0, paletteColours: 32 });
+    expect(res.summary).toMatchObject({ images: 43, pngs: 43, tracked: 43, errors: 0, warnings: 0, paletteColours: 32 });
     expect(res.summary.imagesWithMixedDensity).toBe(0);
     // Navi's final unified pack: every PNG uses only her 32 colours with hard edges.
     expect(res.summary.imagesWithOffPalette).toBe(0);

@@ -324,19 +324,21 @@ async function main() {
     await page.click('[data-testid="nav-enemies"]');
     await page.waitForSelector('[data-testid="enemy-list"]');
     assert.equal(await page.locator('[data-enemy-select]').count(), 3, 'three demo enemy records');
-    assert.equal(await page.locator('[data-testid="enemy-picker"] [data-enemy-pick]').count(), 99, 'picker should list the 3 demo enemies and 96 Bogey monsters');
-    assert.match(await page.textContent('[data-testid="enemy-picker-count"]'), /99 of 99 registered enemies/);
+    assert.equal(await page.locator('[data-testid="enemy-picker"] [data-enemy-pick]').count(), 100, 'picker should list the Moss Slime sheets (actions + battle), the other demo enemies and 96 Bogey monsters');
+    assert.match(await page.textContent('[data-testid="enemy-picker-count"]'), /100 of 100 registered enemies/);
     const pickerThumb = await page.getAttribute('[data-testid="enemy-picker-option-mon-b001-01"] .sprite-frame', 'style');
     assert.ok(pickerThumb && pickerThumb.includes('enemies-bogey-01.png'), `Bogey preview should use the Navi sheet, got ${pickerThumb}`);
     const pickerDemoThumb = await page.getAttribute('[data-testid="enemy-picker-option-gloom_bat"] .sprite-frame', 'style');
     assert.ok(pickerDemoThumb && pickerDemoThumb.includes('/assets/sprites/enemies-anim/gloom_bat.png'), 'demo enemy preview should use the animated Gloom Bat sheet');
+    const pickerSlimeThumb = await page.getAttribute('[data-testid="enemy-picker-option-moss_slime"] .sprite-frame', 'style');
+    assert.ok(pickerSlimeThumb && pickerSlimeThumb.includes('/assets/sprites/enemies-anim/moss_slime6-actions.png'), `Moss Slime preview should use the 6-frame actions sheet, got ${pickerSlimeThumb}`);
     await page.fill('[data-testid="enemy-picker-search"]', 'Cloudmite');
-    await page.waitForFunction(() => /1 of 99 registered enemies/.test(document.querySelector('[data-testid="enemy-picker-count"]')?.textContent || ''));
+    await page.waitForFunction(() => /1 of 100 registered enemies/.test(document.querySelector('[data-testid="enemy-picker-count"]')?.textContent || ''));
     await page.click('[data-testid="enemy-add"]');
     assert.equal(await page.locator('[data-enemy-select]').count(), 4, 'new enemy record added to the editor list');
     await page.fill('[data-testid="enemy-name"]', 'E2E Cloudmite');
     await page.fill('[data-testid="enemy-picker-search"]', 'mon-b001-01');
-    await page.waitForFunction(() => /1 of 99 registered enemies/.test(document.querySelector('[data-testid="enemy-picker-count"]')?.textContent || ''));
+    await page.waitForFunction(() => /1 of 100 registered enemies/.test(document.querySelector('[data-testid="enemy-picker-count"]')?.textContent || ''));
     await page.click('[data-testid="enemy-picker-option-mon-b001-01"]');
     await page.waitForFunction(() => document.querySelector('[data-testid="enemy-sprite-chip"]')?.textContent === 'mon-b001-01');
     assert.equal(await page.getAttribute('[data-testid="enemy-picker-option-mon-b001-01"]', 'aria-pressed'), 'true');
@@ -351,16 +353,16 @@ async function main() {
     assert.equal(savedEnemies.find((e) => e.id === 'moss_slime').sprite, 'moss_slime');
     assert.equal(savedEnemies.find((e) => e.id === 'gloom_bat').sprite, 'gloom_bat');
     assert.equal(savedEnemies.find((e) => e.id === 'hollow_bellringer').sprite, 'hollow_bellringer');
-    console.log('  ok  enemies page: enemy picker shows 99 registered enemies with previews, Bogey monster picked, new enemy saved, three demo enemies unchanged');
+    console.log('  ok  enemies page: enemy picker shows 100 registered enemies with previews (Moss Slime uses the 6-frame actions sheet), Bogey monster picked, new enemy saved, three demo enemies unchanged');
 
     // -----------------------------------------------------------------------
     // 8. Asset browser: list, usage, upload, replace, manifest sync
     // -----------------------------------------------------------------------
     await page.click('[data-testid="nav-assets"]');
     await page.waitForSelector('[data-testid="asset-grid"] .asset-card');
-    assert.equal(await page.locator('[data-testid="asset-grid"] .asset-card').count(), 40, 'all 40 Navi unified pack images should be listed');
+    assert.equal(await page.locator('[data-testid="asset-grid"] .asset-card').count(), 43, 'all 43 images (40 Navi pack + 3 new anim sheets) should be listed');
     assert.match(await page.textContent('[data-testid="asset-usage-portraits_rin_png"]'), /Hero portrait: Rin/);
-    await page.waitForFunction(() => /Manifest OK · 139 assets/.test(document.querySelector('[data-testid="asset-art-status"]')?.textContent || ''));
+    await page.waitForFunction(() => /Manifest OK · 142 assets/.test(document.querySelector('[data-testid="asset-art-status"]')?.textContent || ''));
     // Master palette strip, palette summary and per-image style badges.
     await page.waitForSelector('[data-testid="palette-strip"]');
     assert.equal(await page.locator('[data-testid="palette-strip"] [data-testid^="palette-swatch-"]').count(), 32, 'palette strip shows all 32 colours');
@@ -408,11 +410,11 @@ async function main() {
       const checks = await (await fetch('/api/checks')).json();
       return { assetCount: Object.keys(art.assets).length, asset: art.assets['portrait.e2e_upload'], artOk: checks.artCheck?.ok, styleOk: checks.styleCheck?.ok };
     });
-    assert.equal(afterReplace.assetCount, 140);
+    assert.equal(afterReplace.assetCount, 143);
     assert.equal(afterReplace.asset.key, 'e2e_upload');
     assert.equal(afterReplace.artOk, true);
     assert.equal(afterReplace.styleOk, true);
-    console.log('  ok  asset browser: 40 images with usage, palette strip (32 colours) and off-palette badges, upload registers portrait.e2e_upload, replace keeps asset id, manifest stays valid');
+    console.log('  ok  asset browser: 43 images with usage, palette strip (32 colours) and off-palette badges, upload registers portrait.e2e_upload, replace keeps asset id, manifest stays valid');
 
     // -----------------------------------------------------------------------
     // 8b. Combat page: installed modules, active switch, zip import

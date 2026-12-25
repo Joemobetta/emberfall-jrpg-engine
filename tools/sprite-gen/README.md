@@ -219,8 +219,9 @@ result.
 The engine helpers in `src/engine/animation.ts` read these fields: `enemyFrameAt` /
 `enemyFrameRect` take a fourth `options` argument (`moving`, `hurtStartMs`, `deathStartMs`) for
 the move, hurt and death phases, and `characterAnimColumn(def, timeMs, 'idle' | 'move' | 'talk')`
-picks the NPC idle and talk columns. The gameplay renderer itself does not call the new phases
-yet; the attack phase and the walk cycle work as before.
+picks the NPC idle and talk columns. The game now calls them: Rin plays the 8-frame walk sheet,
+Moss Slime plays idle, move, attack, hurt and death in battle, and NPC sheets with idle/talk columns
+play those columns. Sheets without the new fields keep the old walk, idle and attack behaviour.
 
 ### Command line
 

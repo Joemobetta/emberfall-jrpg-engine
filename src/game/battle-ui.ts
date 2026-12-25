@@ -28,6 +28,14 @@ import {
 import { esc, bonusText } from './overlays';
 import { iconHtml } from './icons';
 import { paletteAt, paletteOutline } from '../engine/palette';
+import {
+  ENEMY_ATTACK_FRAME_MS,
+  ENEMY_DEATH_FRAME_MS,
+  ENEMY_HURT_FRAME_MS,
+  ENEMY_MOVE_LEAD_MS,
+  enemyHasPhaseClips,
+  type EnemyBattleAnimState,
+} from '../engine/animation';
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
@@ -65,7 +73,10 @@ export class BattleUI {
   private actionLabels: Record<string, string> = {};
   private activeChar: string | null = null;
   private targetUid: string | null = null;
+  private enemyMove: { uid: string; start: number } | null = null;
   private enemyAttack: { uid: string; start: number } | null = null;
+  private enemyHurt: Record<string, number> = {};
+  private enemyDeath: Record<string, number> = {};
   private delayMs = 250;
   private summary: VictorySummary | null = null;
 
@@ -185,8 +196,19 @@ export class BattleUI {
     this.root.dataset.activeChar = this.activeChar || '';
   }
 
+  private enemyAnimState(): EnemyBattleAnimState {
+    return { attack: this.enemyAttack, move: this.enemyMove, hurt: this.enemyHurt, death: this.enemyDeath };
+  }
+
+  private enemyDef(uid: string) {
+    const enemy = this.battle.enemies.find((e) => e.uid === uid);
+    if (!enemy) return null;
+    const species = this.game.db.enemies.find((s) => s.id === enemy.speciesId);
+    return this.game.db.manifest.enemies?.[species?.sprite || enemy.speciesId] || null;
+  }
+
   private setBattleView(): void {
-    this.game.setBattleView(this.battle, this.targetUid, this.enemyAttack);
+    this.game.setBattleView(this.battle, this.targetUid, this.enemyAnimState());
   }
 
   private pushLog(text: string, type?: string, big?: boolean): void {
@@ -519,7 +541,9 @@ export class BattleUI {
     this.actions = {};
     this.actionLabels = {};
     this.targetUid = null;
+    this.enemyMove = null;
     this.enemyAttack = null;
+    this.enemyHurt = {};
     for (const member of this.game.state.party) {
       if (member.hp <= 0) continue;
       this.activeChar = member.id;
@@ -540,20 +564,51 @@ export class BattleUI {
     this.actionLabels = {};
     this.updateAll();
     for (const ev of events) {
+      const now = performance.now();
       this.pushLog(ev.text, ev.type, ev.big);
       this.renderEnemyCards();
       this.renderPartyCards();
       this.targetUid = ev.type === 'damage' && ev.target && this.battle.enemies.some((e) => e.uid === ev.target) ? ev.target : null;
-      if (ev.source && this.battle.enemies.some((e) => e.uid === ev.source)) {
-        // Play the enemy's attack frames once when it acts; the renderer falls back to idle after.
-        this.enemyAttack = { uid: ev.source, start: performance.now() };
+      const enemySource = ev.source && this.battle.enemies.some((e) => e.uid === ev.source) ? ev.source : null;
+      const enemyTarget = ev.target && this.battle.enemies.some((e) => e.uid === ev.target) ? ev.target : null;
+      let extraMs = 0;
+      if (enemySource && ev.type === 'enemy') {
+        // Enemy turn: loop its move clip while it hops in, then play the attack clip once.
+        const def = this.enemyDef(enemySource);
+        const hasMove = Boolean(def && Array.isArray(def.moveFrames) && def.moveFrames.length);
+        const hasNewPhases = enemyHasPhaseClips(def);
+        const attackCount = def && Array.isArray(def.attackFrames) && def.attackFrames.length ? def.attackFrames.length : 1;
+        const lead = hasMove ? ENEMY_MOVE_LEAD_MS : 0;
+        this.enemyMove = hasMove ? { uid: enemySource, start: now } : null;
+        this.enemyAttack = { uid: enemySource, start: now + lead };
+        // Old sheets keep the exact old pacing; sheets with new clips wait for the whole clip.
+        if (hasNewPhases) extraMs = Math.max(extraMs, lead + attackCount * ENEMY_ATTACK_FRAME_MS + 60);
+      }
+      if (ev.type === 'damage' && enemyTarget && typeof ev.amount === 'number' && ev.amount > 0) {
+        const def = this.enemyDef(enemyTarget);
+        if (def && Array.isArray(def.hurtFrames) && def.hurtFrames.length) {
+          this.enemyHurt[enemyTarget] = now;
+          extraMs = Math.max(extraMs, def.hurtFrames.length * ENEMY_HURT_FRAME_MS + 60);
+        }
+      }
+      // The battle module marks a fallen enemy with a damage-type event that has a target but no amount.
+      if (enemyTarget && ev.amount === undefined) {
+        const target = this.battle.enemies.find((e) => e.uid === enemyTarget);
+        const def = this.enemyDef(enemyTarget);
+        if (target && !target.alive && def && Array.isArray(def.deathFrames) && def.deathFrames.length && this.enemyDeath[enemyTarget] == null) {
+          this.enemyDeath[enemyTarget] = now;
+          if (this.enemyMove?.uid === enemyTarget) this.enemyMove = null;
+          extraMs = Math.max(extraMs, def.deathFrames.length * ENEMY_DEATH_FRAME_MS + 180);
+        }
       }
       this.setBattleView();
       const ms = ev.type === 'round' ? 180 : ev.big ? 460 : ev.type === 'summon' ? 520 : this.delayMs;
-      await delay(ms);
+      await delay(Math.max(ms, extraMs));
     }
     this.targetUid = null;
+    this.enemyMove = null;
     this.enemyAttack = null;
+    this.enemyHurt = {};
     this.setBattleView();
     this.updateAll();
   }

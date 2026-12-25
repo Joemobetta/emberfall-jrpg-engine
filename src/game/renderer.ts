@@ -11,7 +11,17 @@ import type {
   SpriteDef,
 } from '../engine/types';
 import { getEffectiveEntities, getEffectiveObjects } from '../engine/maps';
-import { characterFrame, enemyFrameRect, walkFrameColumn } from '../engine/animation';
+import {
+  characterAnimColumn,
+  characterFrame,
+  ENEMY_DEATH_FRAME_MS,
+  enemyFrameRect,
+  enemyHasPhaseClips,
+  walkFrameColumn,
+  type CharacterAnimState,
+  type EnemyAnimOptions,
+  type EnemyBattleAnimState,
+} from '../engine/animation';
 import { paletteAt, paletteOutline, paletteRgba } from '../engine/palette';
 import type { DuelFighterView } from '../../shared/delve';
 
@@ -72,6 +82,8 @@ export interface MapRenderInput {
   arrow?: ArrowVisual | null;
   camera: { x: number; y: number };
   time: number;
+  /** NPC entity id whose talk columns should play (while its dialogue is open). */
+  talkingEntityId?: string | null;
 }
 
 function loadImage(src: string): Promise<[string, HTMLImageElement | null]> {
@@ -180,16 +192,37 @@ export class Renderer {
     ctx.restore();
   }
 
-  private drawEnemySprite(spriteKey: string, cx: number, cy: number, time: number, alpha = 1, scaleMul = 1, attackStart: number | null = null): { w: number; h: number } {
+  private drawEnemySprite(
+    spriteKey: string,
+    cx: number,
+    cy: number,
+    time: number,
+    alpha = 1,
+    scaleMul = 1,
+    attackStart: number | null = null,
+    animOptions: EnemyAnimOptions = {},
+  ): { w: number; h: number } {
     const m = this.manifest;
     const def = m?.enemies?.[spriteKey];
     if (!m || !def) return { w: 80, h: 80 };
     const img = this.image(def.src);
     if (!img) return { w: 80, h: 80 };
     const cell = def.cell || 64;
-    const rect = enemyFrameRect(def, time, attackStart);
+    const rect = enemyFrameRect(def, time, attackStart, animOptions);
     const size = cell * (def.scale ?? 1.5) * scaleMul;
-    const bob = rect.phase === 'attack' ? 0 : Math.sin(time / 520 + cx * 0.05) * 2.2;
+    // Old sheets (idle + attack only) keep the exact old bob and pose.
+    const bob = rect.phase === 'attack' ? 0 : rect.phase === 'idle' ? Math.sin(time / 520 + cx * 0.05) * 2.2 : 0;
+    let ox = 0;
+    if (enemyHasPhaseClips(def)) {
+      if (rect.phase === 'move') ox = -6;
+      else if (rect.phase === 'attack' && attackStart != null) {
+        const p = Math.max(0, Math.min(1, (time - attackStart) / 300));
+        ox = -Math.sin(p * Math.PI) * 14;
+      } else if (rect.phase === 'hurt' && animOptions.hurtStartMs != null) {
+        ox = Math.sin((time - animOptions.hurtStartMs) / 28) * 2.5;
+      }
+    }
+    const drawX = cx + ox;
     const anchor = def.anchor || { x: 0.5, y: 0.5 };
     const footY = cy + (0.92 - anchor.y) * size;
     const ctx = this.ctx;
@@ -198,13 +231,13 @@ export class Renderer {
     ctx.globalAlpha = 0.4 * alpha;
     ctx.fillStyle = paletteOutline(m.palette);
     ctx.beginPath();
-    ctx.ellipse(cx, footY, size * 0.32, size * 0.09, 0, 0, Math.PI * 2);
+    ctx.ellipse(drawX, footY, size * 0.32, size * 0.09, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(img, rect.sx, rect.sy, rect.sw, rect.sh, Math.round(cx - anchor.x * size), Math.round(cy + bob - anchor.y * size), size * (rect.sw / cell), size * (rect.sh / cell));
+    ctx.drawImage(img, rect.sx, rect.sy, rect.sw, rect.sh, Math.round(drawX - anchor.x * size), Math.round(cy + bob - anchor.y * size), size * (rect.sw / cell), size * (rect.sh / cell));
     ctx.restore();
     return { w: size * 0.74, h: size * 0.86 };
   }
@@ -309,9 +342,15 @@ export class Renderer {
     const drawNpc = (ent: MapEntity, px: number, py: number) => {
       const ov = input.entityOverrides?.[ent.id];
       const dir: Dir = (ov?.dir as Dir) || (ent.facing as Dir) || 'down';
-      const frame = ov?.frame ?? 0;
       const npcDef = ent.npcId ? db.npcs.find((n) => n.id === ent.npcId) : undefined;
-      this.drawCharacter(npcDef?.sprite || ent.sprite || 'shopkeep', dir, frame, px, py);
+      const spriteId = npcDef?.sprite || ent.sprite || 'shopkeep';
+      let frame = ov?.frame ?? 0;
+      if (ov?.frame === undefined) {
+        // Optional idle/talk columns from the manifest; sheets without them stay on column 0.
+        const animState: CharacterAnimState = input.talkingEntityId && input.talkingEntityId === ent.id ? 'talk' : 'idle';
+        frame = characterAnimColumn(db.manifest.sprites?.[spriteId], time, animState);
+      }
+      this.drawCharacter(spriteId, dir, frame, px, py);
     };
 
     const addEntity = (ent: MapEntity) => {
@@ -609,7 +648,14 @@ export class Renderer {
   // -------------------------------------------------------------------------
   // Battle rendering
   // -------------------------------------------------------------------------
-  renderBattle(battle: BattleState, db: GameDb, state: GameState, time: number, targetUid?: string | null, enemyAttack?: { uid: string; start: number } | null): Array<{ uid: string; x: number; y: number; w: number; h: number }> {
+  renderBattle(
+    battle: BattleState,
+    db: GameDb,
+    state: GameState,
+    time: number,
+    targetUid?: string | null,
+    enemyAnim?: EnemyBattleAnimState | { uid: string; start: number } | null,
+  ): Array<{ uid: string; x: number; y: number; w: number; h: number }> {
     const ctx = this.ctx;
     ctx.imageSmoothingEnabled = false;
     const W = VIEW_W, H = VIEW_H;
@@ -643,10 +689,30 @@ export class Renderer {
       ctx.restore();
     }
 
-    const alive = battle.enemies.filter((e) => e.alive);
-    const n = alive.length;
+    // Normalize the optional animation state (also accepts the old single attack marker).
+    const anim: EnemyBattleAnimState =
+      enemyAnim && 'uid' in enemyAnim
+        ? { attack: enemyAnim, move: null, hurt: {}, death: {} }
+        : {
+            attack: enemyAnim?.attack ?? null,
+            move: enemyAnim?.move ?? null,
+            hurt: enemyAnim?.hurt ?? {},
+            death: enemyAnim?.death ?? {},
+          };
+    // Dead enemies stay on screen only while a manifest `deathFrames` clip is playing
+    // (or is still pending in this round). Old sheets without deathFrames vanish at once.
+    const visible = battle.enemies.filter((enemy) => {
+      if (enemy.alive) return true;
+      const species = db.enemies.find((s) => s.id === enemy.speciesId);
+      const def = m.enemies?.[species?.sprite || enemy.speciesId];
+      if (!def || !Array.isArray(def.deathFrames) || !def.deathFrames.length) return false;
+      const start = anim.death?.[enemy.uid];
+      if (start == null) return true;
+      return time - start <= def.deathFrames.length * ENEMY_DEATH_FRAME_MS + 350;
+    });
+    const n = visible.length;
     const hitboxes: Array<{ uid: string; x: number; y: number; w: number; h: number }> = [];
-    alive.forEach((enemy, i) => {
+    visible.forEach((enemy, i) => {
       const cx = n === 1 ? 322 : 322 + (i - (n - 1) / 2) * 108;
       const cy = n === 1 ? 128 : 134 + (i % 2) * 10;
       const species = db.enemies.find((s) => s.id === enemy.speciesId);
@@ -654,7 +720,7 @@ export class Renderer {
       const def = m.enemies?.[spriteKey];
       const drawSize = (def?.cell || 64) * (def?.scale ?? 1.5);
       // Ward aura behind the sprite (flat palette ring, no gradient).
-      if (enemy.ward) {
+      if (enemy.ward && enemy.alive) {
         const pulse = 0.5 + 0.5 * Math.sin(time / 300);
         ctx.save();
         ctx.globalAlpha = 0.18 + pulse * 0.14;
@@ -670,7 +736,7 @@ export class Renderer {
         ctx.stroke();
         ctx.restore();
       }
-      if (targetUid === enemy.uid) {
+      if (targetUid === enemy.uid && enemy.alive) {
         const s = drawSize * 0.6 + 6;
         ctx.save();
         ctx.strokeStyle = paletteAt(pal, '#ffe08a', 4);
@@ -679,9 +745,16 @@ export class Renderer {
         ctx.strokeRect(Math.round(cx - s), Math.round(cy - s), s * 2, s * 2);
         ctx.restore();
       }
-      const attackStart = enemyAttack && enemyAttack.uid === enemy.uid ? enemyAttack.start : null;
-      const size = this.drawEnemySprite(spriteKey, cx, cy, time, 1, 1, attackStart);
-      hitboxes.push({ uid: enemy.uid, x: cx - size.w / 2, y: cy - size.h / 2, w: size.w, h: size.h });
+      const attack = anim.attack && anim.attack.uid === enemy.uid ? anim.attack : null;
+      const move = anim.move && anim.move.uid === enemy.uid ? anim.move : null;
+      const moving = Boolean(move && time >= move.start && (!attack || time < attack.start));
+      const options: EnemyAnimOptions = {
+        moving,
+        hurtStartMs: anim.hurt?.[enemy.uid] ?? null,
+        deathStartMs: anim.death?.[enemy.uid] ?? null,
+      };
+      const size = this.drawEnemySprite(spriteKey, cx, cy, time, 1, 1, attack ? attack.start : null, options);
+      if (enemy.alive) hitboxes.push({ uid: enemy.uid, x: cx - size.w / 2, y: cy - size.h / 2, w: size.w, h: size.h });
     });
     return hitboxes;
   }

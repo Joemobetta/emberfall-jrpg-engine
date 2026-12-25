@@ -24,7 +24,7 @@ import {
   type StorageLike,
 } from '../engine/state';
 import { syncPartyStats } from '../engine/stats';
-import { walkFrameColumn } from '../engine/animation';
+import { walkFrameColumn, type EnemyBattleAnimState } from '../engine/animation';
 import {
   attemptMove,
   directionFromDelta,
@@ -162,7 +162,8 @@ export class Game {
   private warpLockUntil = 0;
   private suppressEncounters = false;
   private stepsSinceBattle = 0;
-  private activeBattleView: { battle: EngineBattleState; targetUid: string | null; enemyAttack: { uid: string; start: number } | null } | null = null;
+  private activeBattleView: { battle: EngineBattleState; targetUid: string | null; enemyAnim: EnemyBattleAnimState } | null = null;
+  private talkingEntityId: string | null = null;
   private lastFrame = 0;
   private storageBackend: StorageLike = {
     getItem: () => null,
@@ -640,6 +641,7 @@ export class Game {
           arrow: this.arrow ? { from: this.arrow.from, to: this.arrow.to, t: this.arrow.t } : null,
           camera: this.camera,
           time: now,
+          talkingEntityId: this.talkingEntityId,
         });
       }
     } else if (this.mode === 'battle' && this.activeBattleView) {
@@ -649,7 +651,7 @@ export class Game {
         this.state,
         now,
         this.activeBattleView.targetUid,
-        this.activeBattleView.enemyAttack,
+        this.activeBattleView.enemyAnim,
       );
     }
     requestAnimationFrame(this.frame);
@@ -781,7 +783,12 @@ export class Game {
       const res = interact(this.db, this.state, map);
       switch (res.type) {
         case 'dialogue':
-          if (res.dialogueId) await this.runDialogue(res.dialogueId);
+          this.talkingEntityId = res.entityId || null;
+          try {
+            if (res.dialogueId) await this.runDialogue(res.dialogueId);
+          } finally {
+            this.talkingEntityId = null;
+          }
           break;
         case 'save':
           this.ui.openSavePoint();
@@ -959,9 +966,9 @@ export class Game {
   setBattleView(
     battle: EngineBattleState | null,
     targetUid: string | null,
-    enemyAttack: { uid: string; start: number } | null = null,
+    enemyAnim: EnemyBattleAnimState | null = null,
   ): void {
-    this.activeBattleView = battle ? { battle, targetUid, enemyAttack } : null;
+    this.activeBattleView = battle ? { battle, targetUid, enemyAnim: enemyAnim || {} } : null;
   }
 
   async runBattle(encounterId: string): Promise<'victory' | 'fled' | 'title'> {
