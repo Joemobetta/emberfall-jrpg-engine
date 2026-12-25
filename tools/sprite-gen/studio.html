@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sprite Studio — Emberfall</title>
+    <link rel="icon" href="/icon.png" />
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #090813;
+        --bg-2: #0d0b1c;
+        --panel: #121026;
+        --panel-2: #17142f;
+        --panel-3: #1d1939;
+        --ink: #f0ebfb;
+        --muted: #a79fc4;
+        --dim: #7e769e;
+        --gold: #f0c77e;
+        --gold-bright: #ffe7b0;
+        --line: rgba(240, 199, 126, 0.2);
+        --line-soft: rgba(255, 255, 255, 0.08);
+        --violet: #b28dff;
+        --green: #83df9b;
+        --red: #ff8080;
+        --orange: #ffa15c;
+        --radius: 12px;
+        --mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; min-height: 100%; }
+      body {
+        background:
+          radial-gradient(900px 520px at 8% -10%, rgba(122, 72, 210, 0.22), transparent 60%),
+          radial-gradient(900px 600px at 100% 0%, rgba(255, 128, 66, 0.09), transparent 55%),
+          var(--bg);
+        color: var(--ink);
+        font-family: 'Segoe UI', 'Trebuchet MS', system-ui, -apple-system, sans-serif;
+        font-size: 14px;
+        line-height: 1.45;
+        padding: 18px 20px 28px;
+      }
+      .wrap { max-width: 1280px; margin: 0 auto; }
+      button, input, select, textarea { font: inherit; color: inherit; }
+      a { color: var(--gold-bright); }
+      code { font-family: var(--mono); font-size: 12px; color: var(--muted); word-break: break-all; }
+
+      header.top { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+      .logo { width: 48px; height: 48px; border-radius: 12px; image-rendering: pixelated; border: 1px solid var(--line); }
+      header.top h1 { margin: 0; font-size: 22px; letter-spacing: 0.04em; color: var(--gold-bright); }
+      header.top p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+
+      .banner {
+        border-radius: 10px;
+        padding: 10px 14px;
+        margin-bottom: 14px;
+        border: 1px solid var(--line-soft);
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .banner.warn { background: rgba(255, 161, 92, 0.12); border-color: rgba(255, 161, 92, 0.42); color: #ffd9bd; }
+      .banner.error { background: rgba(255, 128, 128, 0.11); border-color: rgba(255, 128, 128, 0.45); color: #ffd0d0; }
+      .banner strong { color: var(--ink); }
+
+      .layout { display: grid; grid-template-columns: minmax(340px, 430px) minmax(0, 1fr); gap: 16px; align-items: start; }
+      @media (max-width: 920px) { .layout { grid-template-columns: 1fr; } }
+      .col-left { display: grid; gap: 16px; }
+
+      .card {
+        background: linear-gradient(180deg, var(--panel), var(--panel-2));
+        border: 1px solid var(--line-soft);
+        border-radius: var(--radius);
+        padding: 16px;
+      }
+      .card h2 {
+        margin: 0 0 12px;
+        font-size: 12px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--gold);
+      }
+      .card h3 { margin: 0 0 8px; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+      .hint { color: var(--dim); font-size: 12px; margin: 0 0 10px; }
+      .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; min-width: 0; }
+      .field > span { color: var(--muted); font-size: 12px; }
+      .field.inline { flex-direction: row; align-items: center; gap: 6px; margin: 0; }
+      .field.inline input { width: 58px; text-align: center; }
+      input[type='text'], input[type='number'], select, textarea {
+        background: var(--bg-2);
+        border: 1px solid var(--line-soft);
+        border-radius: 8px;
+        padding: 8px 10px;
+        color: var(--ink);
+        width: 100%;
+        min-width: 0;
+      }
+      textarea { resize: vertical; line-height: 1.5; }
+      select { cursor: pointer; }
+      input:focus, select:focus, textarea:focus, button:focus-visible {
+        outline: 2px solid var(--gold);
+        outline-offset: 1px;
+      }
+      .row3 { display: grid; grid-template-columns: 1fr 1.5fr 88px; gap: 10px; align-items: start; }
+      .row3 .field { margin-bottom: 10px; }
+      #stepsHint { display: block; margin-top: 4px; font-size: 11px; color: var(--dim); }
+      fieldset.cleanup { border: 1px solid var(--line-soft); border-radius: 10px; padding: 10px 12px 12px; margin: 4px 0 12px; }
+      fieldset.cleanup legend { padding: 0 6px; color: var(--muted); font-size: 12px; }
+      .check-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 6px 0; }
+      .check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; color: var(--ink); }
+      .check input { accent-color: var(--gold); width: 15px; height: 15px; cursor: pointer; }
+      .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+      button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        border-radius: 9px;
+        padding: 9px 16px;
+        cursor: pointer;
+        font-weight: 600;
+        border: 1px solid transparent;
+        transition: background 0.12s ease, border-color 0.12s ease, transform 0.05s ease;
+      }
+      button:active:not(:disabled) { transform: translateY(1px); }
+      button:disabled { opacity: 0.62; cursor: wait; }
+      button.primary { background: linear-gradient(180deg, var(--gold-bright), var(--gold)); color: #1a1024; }
+      button.primary:hover:not(:disabled) { filter: brightness(1.06); }
+      button.secondary { background: var(--panel-3); border-color: var(--line-soft); color: var(--ink); }
+      button.secondary:hover:not(:disabled) { border-color: var(--line); color: var(--gold-bright); }
+      button.small-btn { padding: 6px 11px; font-size: 12px; }
+      .spinner {
+        width: 14px; height: 14px; border-radius: 50%;
+        border: 2px solid rgba(15, 16, 49, 0.25);
+        border-top-color: #0f1031;
+        animation: spin 0.7s linear infinite;
+        display: none;
+      }
+      button.secondary .spinner { border-color: rgba(240, 235, 251, 0.25); border-top-color: var(--gold-bright); }
+      button.busy .spinner { display: inline-block; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+
+      .results-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+      .results-head h2 { margin: 0; }
+      .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+      .chip { display: inline-flex; align-items: center; padding: 6px 11px; border-radius: 999px; text-decoration: none; font-size: 12px; font-weight: 600; }
+      .chip.link { border: 1px solid var(--gold); color: var(--gold-bright); background: rgba(240, 199, 126, 0.08); }
+      .chip.link:hover { background: rgba(240, 199, 126, 0.18); }
+      .status { min-height: 18px; color: var(--muted); font-size: 12.5px; margin: 6px 0 10px; }
+      .dryrun { background: var(--bg-2); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+      .dryrun pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--mono); font-size: 12px; color: #d9d2f2; max-height: 260px; overflow: auto; }
+      .empty { border: 1px dashed var(--line-soft); border-radius: 10px; padding: 28px; text-align: center; color: var(--dim); }
+      .results-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 12px; }
+      .result-card { background: var(--panel-3); border: 1px solid var(--line-soft); border-radius: 10px; overflow: hidden; }
+      .thumb {
+        aspect-ratio: 1 / 1;
+        display: grid;
+        place-items: center;
+        background-color: #15122b;
+        background-image:
+          linear-gradient(45deg, rgba(255, 255, 255, 0.045) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.045) 75%),
+          linear-gradient(45deg, rgba(255, 255, 255, 0.045) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.045) 75%);
+        background-size: 16px 16px;
+        background-position: 0 0, 8px 8px;
+        border-bottom: 1px solid var(--line-soft);
+      }
+      .thumb img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; display: block; }
+      .result-body { padding: 9px 10px 10px; }
+      .result-name { font-weight: 600; color: var(--gold-bright); overflow-wrap: anywhere; }
+      .result-meta { color: var(--dim); font-size: 11.5px; margin: 2px 0 6px; }
+      .result-links { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; }
+      footer { margin-top: 18px; color: var(--dim); font-size: 12px; text-align: center; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="top">
+        <img class="logo" src="/icon.png" alt="Sprite Studio icon" width="48" height="48" />
+        <div>
+          <h1>Sprite Studio</h1>
+          <p>Make Emberfall sprite images with Cloudflare Workers AI, then clean them up for the game.</p>
+        </div>
+      </header>
+
+      <div id="credBanner" class="banner warn" hidden></div>
+      <div id="errorBanner" class="banner error" role="alert" hidden></div>
+
+      <main class="layout">
+        <section class="col-left">
+          <div class="card">
+            <h2>Generate one image</h2>
+            <label class="field" for="prompt">
+              <span>Prompt</span>
+              <textarea id="prompt" rows="3" placeholder="a round moss slime with sleepy eyes"></textarea>
+            </label>
+            <div class="row3">
+              <label class="field" for="kind">
+                <span>Kind</span>
+                <select id="kind">
+                  <option value="none">None</option>
+                  <option value="monster">Monster</option>
+                  <option value="item">Item</option>
+                  <option value="portrait">Portrait</option>
+                  <option value="tile">Tile</option>
+                  <option value="character">Character</option>
+                </select>
+              </label>
+              <label class="field" for="model">
+                <span>Model</span>
+                <select id="model"></select>
+              </label>
+              <label class="field" for="steps">
+                <span>Steps</span>
+                <input id="steps" type="number" min="1" max="8" value="4" />
+                <small id="stepsHint" class="hint"></small>
+              </label>
+            </div>
+
+            <fieldset class="cleanup">
+              <legend>Clean-up (runs in this order)</legend>
+              <div class="check-row">
+                <label class="field inline" for="pixel">
+                  <span>Pixel size</span>
+                  <select id="pixel">
+                    <option value="off">Off</option>
+                    <option value="32">32</option>
+                    <option value="64" selected>64</option>
+                    <option value="128">128</option>
+                  </select>
+                </label>
+                <label class="check"><input id="palette" type="checkbox" checked /> Snap to game palette</label>
+                <label class="check"><input id="cutout" type="checkbox" checked /> Cut out background</label>
+              </div>
+              <div class="check-row">
+                <label class="check"><input id="sheetOn" type="checkbox" /> Grid sheet</label>
+                <label class="field inline" for="sheetCols"><span>Cols</span><input id="sheetCols" type="number" min="1" max="16" value="4" /></label>
+                <label class="field inline" for="sheetRows"><span>Rows</span><input id="sheetRows" type="number" min="1" max="16" value="4" /></label>
+              </div>
+            </fieldset>
+
+            <div class="actions">
+              <button id="generateBtn" class="primary" type="button"><span class="spinner"></span><span class="btn-label">Generate</span></button>
+              <button id="dryRunBtn" class="secondary" type="button"><span class="spinner"></span><span class="btn-label">Dry-run check</span></button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>Batch</h2>
+            <p class="hint">One prompt per line. Each line makes one image with the kind, model, steps and clean-up settings above. A batch also writes <code>contact-sheet.png</code>.</p>
+            <label class="field" for="batch">
+              <span>Batch prompts</span>
+              <textarea id="batch" rows="5" placeholder="a round moss slime with sleepy eyes&#10;a sleepy gloom bat with violet wings"></textarea>
+            </label>
+            <div class="actions">
+              <button id="batchBtn" class="primary" type="button"><span class="spinner"></span><span class="btn-label">Generate batch</span></button>
+            </div>
+          </div>
+        </section>
+
+        <section class="col-right">
+          <div class="card">
+            <div class="results-head">
+              <h2>Results</h2>
+              <div class="toolbar">
+                <a id="contactLink" class="chip link" target="_blank" rel="noopener" hidden>Open contact sheet</a>
+                <button id="openFolderBtn" class="secondary small-btn" type="button">Open output folder</button>
+              </div>
+            </div>
+            <p class="hint">Output folder: <code id="outDir">tools/sprite-gen/out</code></p>
+            <div id="statusLine" class="status" aria-live="polite"></div>
+            <div id="dryRunPanel" class="dryrun" hidden>
+              <h3>Dry run — no image made, no cost</h3>
+              <pre id="dryRunOut"></pre>
+            </div>
+            <div id="results" class="results-grid"></div>
+            <div id="empty" class="empty">Nothing yet. Write a prompt and press Generate, or use the batch box.</div>
+          </div>
+        </section>
+      </main>
+
+      <footer>Each image uses a small amount of Workers AI credit (Neurons). Workers AI includes 10,000 free Neurons a day. Dry-run costs nothing.</footer>
+    </div>
+
+    <script>
+      (function () {
+        'use strict';
+        var $ = function (id) { return document.getElementById(id); };
+        var studioStatus = null;
+        var busy = false;
+
+        function setError(message) {
+          var el = $('errorBanner');
+          if (!message) { el.hidden = true; el.textContent = ''; return; }
+          el.textContent = message;
+          el.hidden = false;
+        }
+
+        function setStatus(message) { $('statusLine').textContent = message || ''; }
+
+        async function api(path, options) {
+          var res;
+          try {
+            res = await fetch(path, options);
+          } catch (err) {
+            throw new Error('Cannot reach the Sprite Studio server. Is it still running?');
+          }
+          var text = await res.text();
+          var data = null;
+          try { data = text ? JSON.parse(text) : null; } catch (err) { data = null; }
+          if (!res.ok || !data || data.ok === false) {
+            var error = new Error((data && data.error) || text || ('Request failed (HTTP ' + res.status + ')'));
+            error.status = res.status;
+            error.data = data;
+            throw error;
+          }
+          return data;
+        }
+
+        function credentialBanner() {
+          var el = $('credBanner');
+          if (!studioStatus) { el.hidden = true; return; }
+          el.textContent = '';
+          if (studioStatus.hasCredentials) { el.hidden = true; return; }
+          var strong = document.createElement('strong');
+          strong.textContent = 'Credentials missing: ';
+          el.appendChild(strong);
+          el.appendChild(document.createTextNode(
+            (studioStatus.missing || []).join(' and ') +
+            '. Add them to ' + studioStatus.envFile +
+            ' (copy .env.example to .env first), then start Sprite Studio again. ' +
+            'Generate needs the tokens. The Dry-run check works without them.'
+          ));
+          el.hidden = false;
+        }
+
+        function applyModel(resetSteps) {
+          var sel = $('model');
+          var opt = sel.options[sel.selectedIndex];
+          if (!opt) return;
+          var max = Number(opt.dataset.maxSteps || 8);
+          var def = Number(opt.dataset.defaultSteps || 4);
+          var steps = $('steps');
+          steps.max = String(max);
+          if (resetSteps || !steps.value || Number(steps.value) > max) steps.value = String(def);
+          $('stepsHint').textContent = '1-' + max + ' for ' + opt.textContent.replace(/\s*\(.*\)$/, '');
+        }
+
+        async function loadStatus() {
+          try {
+            studioStatus = await api('/api/status');
+            var sel = $('model');
+            sel.textContent = '';
+            studioStatus.models.forEach(function (m) {
+              var opt = document.createElement('option');
+              opt.value = m.id;
+              opt.textContent = m.label;
+              opt.dataset.defaultSteps = String(m.defaultSteps);
+              opt.dataset.maxSteps = String(m.maxSteps);
+              sel.appendChild(opt);
+            });
+            sel.value = studioStatus.defaults.model;
+            applyModel(true);
+            $('outDir').textContent = studioStatus.outDir;
+            credentialBanner();
+          } catch (err) {
+            setError('Could not load Sprite Studio status: ' + err.message);
+          }
+        }
+
+        function collectOptions() {
+          var sheetOn = $('sheetOn').checked;
+          return {
+            kind: $('kind').value || 'none',
+            model: $('model').value,
+            steps: Number($('steps').value),
+            pixel: $('pixel').value === 'off' ? null : Number($('pixel').value),
+            palette: $('palette').checked,
+            cutout: $('cutout').checked,
+            sheet: sheetOn ? { cols: Number($('sheetCols').value), rows: Number($('sheetRows').value) } : null
+          };
+        }
+
+        function setBusy(state, activeButton) {
+          busy = state;
+          ['generateBtn', 'dryRunBtn', 'batchBtn'].forEach(function (id) {
+            var b = $(id);
+            b.disabled = state;
+            if (state && b === activeButton) b.classList.add('busy');
+            else b.classList.remove('busy');
+          });
+        }
+
+        function addResultCard(image) {
+          var card = document.createElement('article');
+          card.className = 'result-card';
+          var frame = document.createElement('div');
+          frame.className = 'thumb';
+          var img = document.createElement('img');
+          img.src = image.png;
+          img.alt = image.name;
+          img.loading = 'lazy';
+          frame.appendChild(img);
+          card.appendChild(frame);
+
+          var body = document.createElement('div');
+          body.className = 'result-body';
+          var name = document.createElement('div');
+          name.className = 'result-name';
+          name.textContent = image.name;
+          body.appendChild(name);
+          var meta = document.createElement('div');
+          meta.className = 'result-meta';
+          meta.textContent = image.width + ' x ' + image.height + ' px';
+          body.appendChild(meta);
+
+          var links = document.createElement('div');
+          links.className = 'result-links';
+          var pngLink = document.createElement('a');
+          pngLink.href = image.png; pngLink.target = '_blank'; pngLink.rel = 'noopener'; pngLink.textContent = 'PNG';
+          links.appendChild(pngLink);
+          if (image.frames) {
+            var framesLink = document.createElement('a');
+            framesLink.href = image.frames; framesLink.target = '_blank'; framesLink.rel = 'noopener';
+            framesLink.textContent = 'Frames (' + image.frameCount + ')';
+            links.appendChild(framesLink);
+          }
+          if (image.sheetJson) {
+            var jsonLink = document.createElement('a');
+            jsonLink.href = image.sheetJson; jsonLink.target = '_blank'; jsonLink.rel = 'noopener';
+            jsonLink.textContent = 'sheet.json';
+            links.appendChild(jsonLink);
+          }
+          body.appendChild(links);
+          card.appendChild(body);
+          return card;
+        }
+
+        function showDryRun(data) {
+          var lines = [];
+          lines.push('Model: ' + data.model + '   Steps: ' + data.steps);
+          lines.push('Clean-up: pixel=' + (data.cleanup.pixel === null ? 'off' : data.cleanup.pixel) +
+            ', palette=' + (data.cleanup.palette ? 'on' : 'off') +
+            ', cutout=' + (data.cleanup.cutout === null ? 'off' : data.cleanup.cutout) +
+            ', sheet=' + (data.cleanup.sheet ? data.cleanup.sheet.cols + 'x' + data.cleanup.sheet.rows : 'off'));
+          lines.push('Output folder: ' + data.outDir);
+          if (data.contactSheet) lines.push('Batch contact sheet: ' + data.contactSheet);
+          data.entries.forEach(function (entry, i) {
+            lines.push('');
+            lines.push('[' + (i + 1) + '] ' + entry.name);
+            lines.push('POST ' + data.model);
+            lines.push('Body: ' + JSON.stringify(entry.payload));
+            lines.push('Would save: ' + entry.outPath);
+          });
+          $('dryRunOut').textContent = lines.join('\n');
+          $('dryRunPanel').hidden = false;
+        }
+
+        async function run(mode, dryRun, button) {
+          if (busy) return;
+          setError('');
+          var lines = $('batch').value.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+          var prompt = $('prompt').value.trim();
+          var body = Object.assign({ dryRun: dryRun }, collectOptions());
+          var actualMode = mode;
+          if (mode === 'single' && dryRun && !prompt && lines.length > 0) actualMode = 'batch';
+
+          if (actualMode === 'batch') {
+            if (lines.length === 0) { setError('Add at least one prompt line to the batch box.'); $('batch').focus(); return; }
+            body.batch = lines;
+          } else {
+            if (!prompt) { setError('Enter a prompt first.'); $('prompt').focus(); return; }
+            body.prompt = prompt;
+          }
+
+          setBusy(true, button);
+          setStatus(dryRun ? 'Checking the request...' : 'Generating... this can take a few seconds per image.');
+          try {
+            var data = await api('/api/generate', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body)
+            });
+            if (data.dryRun) {
+              showDryRun(data);
+              setStatus('Dry run complete. No network call was made and no image was generated.');
+            } else {
+              $('dryRunPanel').hidden = true;
+              var grid = $('results');
+              for (var i = data.images.length - 1; i >= 0; i--) grid.prepend(addResultCard(data.images[i]));
+              $('empty').hidden = true;
+              if (data.contactSheet) {
+                var link = $('contactLink');
+                link.href = data.contactSheet.url;
+                link.hidden = false;
+              }
+              setStatus('Saved ' + data.images.length + ' image' + (data.images.length === 1 ? '' : 's') + ' to ' + data.outDir + '.');
+              loadStatus();
+            }
+          } catch (err) {
+            setError(err.message);
+            setStatus('');
+            if (err.data && err.data.missing) loadStatus();
+          } finally {
+            setBusy(false, button);
+          }
+        }
+
+        $('generateBtn').addEventListener('click', function () { run('single', false, this); });
+        $('dryRunBtn').addEventListener('click', function () { run('single', true, this); });
+        $('batchBtn').addEventListener('click', function () { run('batch', false, this); });
+        $('model').addEventListener('change', function () { applyModel(true); });
+        $('openFolderBtn').addEventListener('click', async function () {
+          setError('');
+          try {
+            var data = await api('/api/open-folder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+            setStatus('Opened ' + data.path);
+          } catch (err) {
+            setError(err.message);
+          }
+        });
+
+        loadStatus();
+      })();
+    </script>
+  </body>
+</html>
