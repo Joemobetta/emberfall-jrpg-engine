@@ -72,6 +72,9 @@ uses `makeContactSheet` from `tools/sprite-gen/lib/image.mjs` and `jpeg-js`, so 
 
 ## Train on a free Kaggle GPU
 
+If Kaggle refuses your account ("Your account is too new to run notebooks"), use the Colab
+notebook instead: see [Train on Google Colab](#train-on-google-colab-free-t4-gpu) and [`COLAB.md`](COLAB.md).
+
 You need a free Kaggle account and a phone number for GPU access. Training takes about 30–60 minutes.
 
 1. **Create a Kaggle account.** Go to <https://www.kaggle.com> and choose **Sign in with Google**
@@ -112,6 +115,30 @@ Training log: `/kaggle/working/train.log` (in the Output panel).
 
 If Kaggle runs out of memory, change `--train_batch_size=2` to `--train_batch_size=1` in the
 training cell and run the cell again.
+
+## Train on Google Colab (free T4 GPU)
+
+`train-lora-colab.ipynb` trains the same SD 1.5 LoRA with the same settings on Colab's free T4
+GPU (about 45 minutes, inside the ~90 minute free session limit). It needs only a normal Google
+account and no payment. It downloads `emberfall-lora-dataset.zip` from this public repo itself,
+so there is nothing to upload, and it saves `/content/emberfall-style.safetensors`, a 2×2 sample
+grid and `/content/emberfall-lora.zip` for one-click download. A short Drive cell copies the files
+to `My Drive/emberfall-lora/`.
+
+Step-by-step instructions: [`COLAB.md`](COLAB.md). Short version:
+
+1. Download `train-lora-colab.ipynb` from the repo to your computer.
+2. Go to <https://colab.research.google.com>, sign in with a normal Google account, and upload the
+   notebook (**File → Upload notebook**).
+3. **Runtime → Change runtime type → T4 GPU → Save.**
+4. **Runtime → Run all** and allow Drive if asked.
+5. Open the **Files** panel on the left, right-click `/content/emberfall-lora.zip`, and choose
+   **Download**.
+
+If the train cell stops before epoch 15 while the session is open, run the results cell again: it
+picks the last saved snapshot (epoch 5, 10 or 15) from `/content/lora` and prints which one it
+used. If the whole session ends, the Colab machine is wiped, so run the Drive cell right after
+training to keep a copy.
 
 ## Optional: test on Nitro (GTX 1650, 4 GB)
 
@@ -156,6 +183,8 @@ GPU. If CUDA reports out of memory, use `--size 384` and close the browser.
 | `verify-dataset.mjs` | Checks counts, images, captions, zip, notebook JSON and secrets |
 | `make-contact-sheet.mjs` | Writes `docs/screenshots/lora-dataset.jpg` |
 | `train-lora.ipynb` | Kaggle notebook: installs sd-scripts, trains SD 1.5 LoRA, saves the file |
+| `train-lora-colab.ipynb` | Colab notebook (free T4 GPU): same LoRA, same settings, downloads the dataset from the public repo, saves a sample grid and a zip, optional Drive copy |
+| `COLAB.md` | Step-by-step Google Colab instructions and early-stop notes |
 | `test_local.py` | Optional diffusers sampling script for Nitro |
 | `requirements-local.txt` | Python packages for `test_local.py` |
 | `out/` | Local test images (ignored by git) |
@@ -170,6 +199,9 @@ GPU. If CUDA reports out of memory, use `--size 384` and close the browser.
   the outline and the shading, not extra walk cycles.
 - The 112 walk frames are 7 characters × 4 directions × 4 frames. They teach the head-to-body
   proportions of heroes and NPCs in all four facing rows.
-- Training and the notebook are untested here: Kaggle and Workers AI are not reachable from the
-  machine that built this folder. The dataset and notebook were validated locally with
-  `node tools/sprite-lora/verify-dataset.mjs`.
+- Training is untested here: Kaggle, Colab and Workers AI are not reachable from the machine
+  that built this folder. The dataset and both notebooks (`train-lora.ipynb` and
+  `train-lora-colab.ipynb`) were validated locally with `node tools/sprite-lora/verify-dataset.mjs`.
+- `verify-dataset.mjs` checks the Colab notebook too: valid JSON, Python syntax of each code cell,
+  `bash -n` on its `train.sh`, the same training settings as the Kaggle notebook, no `/kaggle/`
+  paths, no torch reinstall, and no token or key.

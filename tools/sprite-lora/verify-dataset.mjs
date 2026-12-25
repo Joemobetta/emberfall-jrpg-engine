@@ -8,13 +8,17 @@
  *  - every caption .txt starts with the trigger word and ends with the fixed style words
  *  - the zip beside the dataset holds exactly the dataset files and passes `unzip -t`
  *  - train-lora.ipynb is valid JSON, has the agreed settings and paths, and no token or account name
+ *  - train-lora-colab.ipynb is valid JSON, every code cell is valid Python, its train.sh passes
+ *    bash -n, it uses the same training settings as the Kaggle notebook, has no /kaggle paths and
+ *    no token or key, and downloads the dataset from the public repo
+ *  - COLAB.md exists and lists the Colab steps
  *  - docs/screenshots/lora-dataset.jpg exists
  *
  * Run from the repo root:  node tools/sprite-lora/verify-dataset.mjs
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { decodePng } from '../sprite-gen/lib/png.mjs';
 
@@ -25,6 +29,8 @@ const STATS = JSON.parse(fs.readFileSync(path.join(HERE, 'dataset-stats.json'), 
 const ZIP_NAME = 'emberfall-lora-dataset.zip';
 const ZIP = path.join(HERE, ZIP_NAME);
 const NOTEBOOK = path.join(HERE, 'train-lora.ipynb');
+const COLAB = path.join(HERE, 'train-lora-colab.ipynb');
+const COLAB_DOC = path.join(HERE, 'COLAB.md');
 const CONTACT = path.join(ROOT, 'docs/screenshots/lora-dataset.jpg');
 const TRIGGER = 'emberfall_sprite';
 
@@ -171,6 +177,113 @@ if (nb) {
   const hits = secrets.filter((re) => re.test(allText)).map((re) => String(re));
   check(hits.length === 0, 'notebook contains no token, key or account name', hits.join(', '));
   check(!/gated|login|authenticate/i.test(code), 'notebook needs no login or token to download');
+}
+
+// --- 4b. Colab notebook and COLAB.md --------------------------------------------------
+const nbSource = (c) => (Array.isArray(c.source) ? c.source.join('') : String(c.source ?? ''));
+const kaggleCode = nb ? nb.cells.filter((c) => c.cell_type === 'code').map(nbSource).join('\n') : '';
+let cnb = null;
+try { cnb = JSON.parse(fs.readFileSync(COLAB, 'utf8')); } catch (err) { check(false, 'train-lora-colab.ipynb is valid JSON', err.message); }
+if (cnb) {
+  const cells = Array.isArray(cnb.cells) ? cnb.cells : [];
+  const codeCells = cells.filter((c) => c.cell_type === 'code');
+  const code = codeCells.map(nbSource).join('\n');
+  check(cnb.nbformat === 4 && cells.length >= 6 && codeCells.length >= 4, 'train-lora-colab.ipynb is a valid nbformat 4 notebook', `nbformat ${cnb.nbformat}, ${cells.length} cells, ${codeCells.length} code cells`);
+  check(cells.every((c) => typeof c.cell_type === 'string' && c.source !== undefined), 'every Colab cell has a type and source');
+
+  const settings = [
+    ['--network_module=networks.lora', 'LoRA module'],
+    ['--network_dim=16', 'rank 16'],
+    ['--network_alpha=16', 'alpha 16'],
+    ['--learning_rate=1e-4', 'learning rate 1e-4'],
+    ['--optimizer_type="AdamW8bit"', 'AdamW8bit optimizer'],
+    ['--mixed_precision="fp16"', 'fp16 mixed precision'],
+    ['--gradient_checkpointing', 'gradient checkpointing'],
+    ['--max_train_epochs=15', '15 epochs'],
+    ['--save_every_n_epochs=5', 'save every 5 epochs'],
+    ['--output_name="emberfall-style"', 'output name emberfall-style'],
+    ['--save_model_as=safetensors', 'safetensors output'],
+    ['--keep_tokens=1', 'trigger word kept first'],
+    ['--cache_latents', 'latent cache'],
+    ['--no_half_vae', 'no half VAE'],
+    ['--seed=42', 'seed 42'],
+    ['--output_dir="/content/lora"', 'Colab lora output dir'],
+    ['--train_data_dir="/content/dataset"', 'Colab training data dir'],
+    ['--pretrained_model_name_or_path="/content/models/v1-5-pruned-emaonly-fp16.safetensors"', 'Colab base model path'],
+    ['/content/emberfall-style.safetensors', 'final LoRA copy path'],
+  ];
+  for (const [needle, label] of settings) check(code.includes(needle), `Colab notebook sets ${label}`, needle);
+
+  // The shared training flags must have exactly the same values as the Kaggle notebook.
+  const optVal = (text, flag) => {
+    const esc = flag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const m = text.match(new RegExp(`${esc}=(\\S+)`));
+    return m ? m[1] : null;
+  };
+  const shared = ['--network_module', '--network_dim', '--network_alpha', '--learning_rate', '--optimizer_type',
+    '--lr_scheduler', '--lr_warmup_steps', '--max_grad_norm', '--train_batch_size', '--gradient_accumulation_steps',
+    '--mixed_precision', '--save_precision', '--save_model_as', '--max_train_epochs', '--save_every_n_epochs',
+    '--seed', '--resolution', '--keep_tokens', '--output_name', '--gradient_checkpointing', '--cache_latents'];
+  const diffs = [];
+  for (const f of shared) {
+    const k = optVal(kaggleCode, f);
+    const c = optVal(code, f);
+    const kw = f === '--gradient_checkpointing' || f === '--cache_latents';
+    if (kw ? kaggleCode.includes(f) !== code.includes(f) : k !== c) diffs.push(`${f}: kaggle ${k} vs colab ${c}`);
+  }
+  check(diffs.length === 0, 'Colab notebook uses the same training settings as the Kaggle notebook', diffs.join('; '));
+
+  check(!code.includes('--network_train_unet_only'), 'Colab notebook trains the text encoder (no --network_train_unet_only)');
+  check(code.includes('https://github.com/Joemobetta/emberfall-jrpg-engine/raw/main/tools/sprite-lora') && code.includes('emberfall-lora-dataset.zip'), 'Colab notebook downloads the dataset zip from the public repo raw URL');
+  check(code.includes('/content/dataset') && code.includes('walk-rin-down-1.png') && code.includes('walk-rin-down-1.txt'), 'Colab notebook unzips to /content/dataset and checks the expected file names');
+  check(code.includes('zipfile') && /api\.github\.com\/repos\/Joemobetta\/emberfall-jrpg-engine/.test(code), 'Colab notebook has a per-file raw URL fallback if the zip link fails');
+  check(code.includes('kohya-ss/sd-scripts') && code.includes('v0.13.1') && code.includes('train_network.py'), 'Colab notebook installs and runs kohya sd-scripts v0.13.1');
+  check(code.includes('v1-5-pruned-emaonly-fp16.safetensors') && code.includes('hf_hub_download'), 'Colab notebook downloads the SD 1.5 fp16 checkpoint');
+  check(!/\/kaggle\//.test(code), 'Colab notebook has no Kaggle paths');
+  check(!/torch==/.test(code) && code.includes('startswith(("torch", "xformers"))'), 'Colab notebook keeps the preinstalled torch (skips torch and xformers lines)');
+  check(code.includes('drive.mount') && code.includes('/content/drive/MyDrive/emberfall-lora'), 'Colab notebook has a Drive cell that copies to MyDrive/emberfall-lora');
+  check(code.includes('StableDiffusionPipeline') && code.includes('emberfall-lora-sample.jpg'), 'Colab notebook makes a small sample grid');
+  check(code.includes('emberfall-lora.zip') && code.includes('zipfile.ZipFile'), 'Colab notebook zips the result for one-click download');
+  check(code.includes('last trained step') && code.includes('st_size') && code.includes('MB'), 'Colab notebook prints the last trained step and the file size');
+  check(code.includes('saved = sorted') && /emberfall-style\*/.test(code) && code.includes('\\d{6}') && code.includes('saved[-1]'), 'Colab results cell uses the last saved snapshot if training stopped early');
+
+  // Python syntax of every code cell, and bash -n on the embedded train.sh.
+  let pyErr = '';
+  codeCells.forEach((c, i) => {
+    const r = spawnSync('python3', ['-c', 'import sys; compile(sys.stdin.read(), "cell.py", "exec")'], { input: nbSource(c) });
+    if (r.status !== 0 && !pyErr) pyErr = `cell ${i + 1}: ${r.stderr.toString().trim().split('\n').pop()}`;
+  });
+  check(!pyErr, 'every Colab code cell is valid Python', pyErr);
+  const shMatch = code.match(/TRAIN_SH = r'''([\s\S]*?)'''/);
+  const shRun = shMatch ? spawnSync('bash', ['-n'], { input: shMatch[1] }) : null;
+  check(Boolean(shMatch && shRun && shRun.status === 0), 'Colab train.sh passes bash -n', shRun ? shRun.stderr.toString().trim() : 'train.sh not found');
+
+  const allText = cells.map(nbSource).join('\n');
+  const stripped = allText.replace(/https:\/\/(api\.)?github\.com\/(repos\/)?Joemobetta\/emberfall-jrpg-engine/g, '');
+  const secrets = [/hf_[A-Za-z0-9]{10,}/, /github_pat_/, /ghp_[A-Za-z0-9]{10,}/, /CF_API_TOKEN/, /CF_ACCOUNT_ID/, /kaggle\.json/, /Joemobetta/i, /api[_-]?token\s*=/i, /password\s*=/i, /@gmail\.com/i];
+  const hits = secrets.filter((re) => re.test(stripped)).map((re) => String(re));
+  check(hits.length === 0, 'Colab notebook contains no token, key or account name (only the public repo URL)', hits.join(', '));
+  check(!/gated|api key|access token/i.test(code), 'Colab notebook needs no login or token to download');
+}
+
+const colabDoc = fs.existsSync(COLAB_DOC) ? fs.readFileSync(COLAB_DOC, 'utf8') : '';
+check(colabDoc.length > 600, 'COLAB.md exists');
+const docSteps = [
+  ['colab.research.google.com', 'the Colab link'],
+  ['Upload notebook', 'uploading the notebook'],
+  ['Change runtime type', 'changing the runtime type'],
+  ['T4 GPU', 'the T4 GPU'],
+  ['Run all', 'Run all'],
+  ['Drive', 'Drive'],
+  ['Download', 'downloading the file'],
+  ['no payment', 'the no-payment note'],
+  ['normal Google account', 'the normal Google account note'],
+  ['train-lora-colab.ipynb', 'the notebook file name'],
+  ['snapshot', 'the early-stop snapshot note'],
+  ['emberfall-lora.zip', 'the download zip name'],
+];
+for (const [needle, label] of docSteps) {
+  check(colabDoc.toLowerCase().includes(needle.toLowerCase()), `COLAB.md mentions ${label}`, needle);
 }
 
 // --- 5. Contact sheet -----------------------------------------------------------------
