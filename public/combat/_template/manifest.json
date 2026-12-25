@@ -1,0 +1,6 @@
+{
+  "id": "my-system",
+  "name": "My Combat System",
+  "version": "0.1.0",
+  "description": "Starter template. Change the id, name and description, then edit rules.json and module.js."
+}

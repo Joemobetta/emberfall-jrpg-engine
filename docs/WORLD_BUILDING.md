@@ -344,7 +344,7 @@ See [ART_SPEC.md](ART_SPEC.md) for sizes, layouts, anchors and the manifest sche
 
 ![Project checks page](screenshots/editor-checks.jpg)
 
-- **Validation** checks all 21 JSON files (characters, classes, abilities, items, equipment, tools,
+- **Validation** checks all 22 JSON files (characters, classes, abilities, items, equipment, tools,
   enemies, encounters, shops, spirits, summons, lore, NPCs, dialogues, story, project, maps,
   art-manifest, legacy manifest and `palette.json`). Errors are grouped by file and field, for example
   `npcs.json · dialogue.default: Unknown dialogue "…"`. Fix the listed field in its page and refresh.
@@ -352,7 +352,7 @@ See [ART_SPEC.md](ART_SPEC.md) for sizes, layouts, anchors and the manifest sche
   command has no slot in `icons.commands`.
 - **Round trip** loads every JSON file, saves it again through the same writer the editor uses,
   reloads it and compares it to the original. The result table lists each file as `pass` or `fail`.
-  The demo passes **21 of 21 files**.
+  The demo passes **22 of 22 files**.
 - **Art manifest** compares `data/art-manifest.json` with the files in `public/assets/`: assets
   checked, images on disk, errors and warnings.
 - **Style check** shows `data/palette.json` versus every PNG: palette colours and outline, images

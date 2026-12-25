@@ -26,6 +26,11 @@ import {
 import { validateProject, validateDataName, roundTripData } from './scripts/lib/project-checks.mjs';
 import { loadPalette, validatePalette, paletteHexSet } from './scripts/lib/palette.mjs';
 import { checkStyle } from './scripts/lib/style-check.mjs';
+import {
+  listCombatModules,
+  setActiveCombatModule,
+  importCombatModule,
+} from './scripts/lib/combat-modules.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(ROOT, 'data');
@@ -54,6 +59,7 @@ const TOP_LEVEL_FILES = {
   lore: { file: 'lore.json', key: 'entries' },
   npcs: { file: 'npcs.json', key: 'npcs' },
   palette: { file: 'palette.json', mode: 'raw' },
+  combat: { file: 'combat.json', mode: 'raw' },
 };
 const DIALOGUE_FILE = 'dialogues.json';
 const STORY_FILE = 'story.json';
@@ -321,6 +327,57 @@ async function handleApi(req, res, url) {
       return true;
     }
 
+    if (req.method === 'GET' && pathname === '/api/combat') {
+      sendJson(res, 200, { ok: true, ...(await listCombatModules({ root: ROOT })) });
+      return true;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/combat/active') {
+      const text = await readBody(req, 64 * 1024);
+      let body = null;
+      try {
+        body = JSON.parse(text || '{}');
+      } catch {
+        sendJson(res, 400, { ok: false, error: 'Body must be valid JSON' });
+        return true;
+      }
+      const id = body && typeof body.active === 'string' ? body.active : body && typeof body.id === 'string' ? body.id : '';
+      const saved = await setActiveCombatModule({ root: ROOT, id });
+      sendJson(res, 200, { ok: true, ...saved, ...(await listCombatModules({ root: ROOT })) });
+      return true;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/combat/import') {
+      const format = (url.searchParams.get('format') || '').toLowerCase();
+      const contentType = String(req.headers['content-type'] || '').toLowerCase();
+      let result;
+      if (format === 'zip' || contentType.includes('zip') || contentType === 'application/octet-stream') {
+        const buffer = await readRawBody(req, 2 * 1024 * 1024);
+        result = await importCombatModule({ root: ROOT, zipBuffer: buffer });
+      } else {
+        const text = await readBody(req, 2 * 1024 * 1024);
+        let body = null;
+        try {
+          body = JSON.parse(text || '{}');
+        } catch {
+          sendJson(res, 400, { ok: false, error: 'Body must be valid JSON' });
+          return true;
+        }
+        if (!body || typeof body !== 'object' || !body.files || typeof body.files !== 'object') {
+          sendJson(res, 400, { ok: false, error: 'Send a folder or zip with manifest.json, module.js and rules.json.' });
+          return true;
+        }
+        result = await importCombatModule({ root: ROOT, files: body.files });
+      }
+      if (!result.ok) {
+        sendJson(res, 400, { ok: false, error: result.error || (result.errors && result.errors[0]) || 'Import failed.', errors: result.errors || [] });
+        return true;
+      }
+      const list = await listCombatModules({ root: ROOT });
+      sendJson(res, 200, { ok: true, ...result, ...list });
+      return true;
+    }
+
     if (req.method === 'GET' && pathname === '/api/meta') {
       const images = listAssetImages(ASSETS_DIR);
       const art = loadArtManifest(ROOT);
@@ -348,6 +405,12 @@ async function serveStatic(req, res, url) {
   if (rel.startsWith('/assets/')) {
     const publicFile = path.normalize(path.join(ASSETS_DIR, rel.slice('/assets/'.length)));
     if (publicFile.startsWith(ASSETS_DIR)) candidates.push(publicFile);
+  }
+  // Combat modules imported or edited after a build also live in public/combat.
+  if (rel.startsWith('/combat/')) {
+    const combatDir = path.join(ROOT, 'public', 'combat');
+    const publicFile = path.normalize(path.join(combatDir, rel.slice('/combat/'.length)));
+    if (publicFile.startsWith(combatDir)) candidates.push(publicFile);
   }
   for (const file of candidates) {
     try {

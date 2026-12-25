@@ -14,6 +14,7 @@
  */
 import { spawn, type ChildProcess } from 'node:child_process';
 import path from 'node:path';
+import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Client, type Room } from '@colyseus/sdk';
 import {
@@ -314,6 +315,7 @@ async function main(): Promise<void> {
     const keyA = roomA.sessionId;
     const keyB = roomB.sessionId;
     assert(bagA.welcome[0].guestId === 'guest_ava' && bagA.welcome[0].seed === SEED, 'welcome carries guest id and seed');
+    assert(bagA.welcome[0].combat && bagA.welcome[0].combat.id === 'sun', `server welcome reports active combat module sun (got ${JSON.stringify(bagA.welcome[0].combat)})`);
     await waitFor(() => bagA.notice.some((n) => /Bram entered the delve/.test(n.text || '')), 'join notice to the other player');
     log('both clients are in one room, see each other (position, facing, hp, gear summary) and get join notices');
 
@@ -882,6 +884,63 @@ async function main(): Promise<void> {
     assert(roomC.state.exitX === gen.exit.x && roomC.state.exitY === gen.exit.y, 'same seed rebuilds the same generated map');
     await roomC.leave();
     log('profile bank returned on rejoin; empty room disposed and the next join got a fresh run');
+
+    // --- 9. Active combat module: switch data/combat.json to plain, restart, PvP follows it ---
+    const combatFile = path.join(ROOT, 'data', 'combat.json');
+    const originalCombat = fs.readFileSync(combatFile, 'utf8');
+    await stopServer();
+    fs.writeFileSync(combatFile, JSON.stringify({ active: 'plain' }, null, 2) + '\n');
+    try {
+      startServer();
+      await waitForServer();
+      const cA = new Client(WS_URL);
+      const cB = new Client(WS_URL);
+      const plainSeed = 'plain-online-seed';
+      const rA = await cA.joinOrCreate<DelveStateView>(DELVE_ROOM_NAME, {
+        seed: plainSeed, size: 'small', timerSeconds: 300, challengeSeconds: 2,
+        guestId: 'guest_pia', name: 'Pia', sprite: 'rin', leader: { id: 'rin', level: 8 },
+      });
+      const bA = collect(rA);
+      await waitFor(() => bA.welcome.length >= 1, 'welcome on the plain-module server');
+      const rB = await cB.joinOrCreate<DelveStateView>(DELVE_ROOM_NAME, {
+        seed: plainSeed, size: 'small', timerSeconds: 300, challengeSeconds: 2,
+        guestId: 'guest_quin', name: 'Quin', sprite: 'mira', leader: { id: 'mira', level: 5 },
+      });
+      const bB = collect(rB);
+      await waitFor(() => (rA.state.players as any)?.size === 2 && bB.welcome.length >= 1, 'both plain PvP clients joined');
+      assert(bA.welcome[0].combat && bA.welcome[0].combat.id === 'plain', `server welcome reports plain after switching data/combat.json (got ${JSON.stringify(bA.welcome[0].combat)})`);
+      assert(bB.welcome[0].combat && bB.welcome[0].combat.id === 'plain', 'second client also sees the plain combat module');
+
+      rA.send('challenge', { target: rB.sessionId });
+      await waitFor(() => bB.challengePrompt.length >= 1, 'plain duel challenge prompt');
+      const plainDuelId = (bB.challengePrompt[0] as any).duelId as string;
+      rB.send('challengeRespond', { duelId: plainDuelId, accept: true });
+      await waitFor(() => bA.duelStart.length >= 1 && bB.duelStart.length >= 1, 'plain duel started');
+      const pStart = bA.duelStart[0] as DelveDuelStartMessage;
+      const pfA = pStart.fighters.find((f) => f.key === rA.sessionId)!;
+      const pfB = pStart.fighters.find((f) => f.key === rB.sessionId)!;
+      assert(pfA.spd > pfB.spd, 'Rin is still faster than Mira under the plain module');
+      rA.send('duelAction', { duelId: plainDuelId, action: { type: 'attack' } });
+      rB.send('duelAction', { duelId: plainDuelId, action: { type: 'attack' } });
+      await waitFor(() => bA.duelUpdate.length >= 1, 'plain duel round settled');
+      const pUpd = bA.duelUpdate[0] as DelveDuelUpdateMessage;
+      const pHits = pUpd.events.filter((e) => e.type === 'damage');
+      assert(pHits.length === 2, 'both plain attacks landed');
+      // plain module damage: floor(ATK * 1 - DEF * 0.4), no variance, no element affinity.
+      const expectedAtoB = Math.max(1, Math.floor(pfA.atk - pfB.def * 0.4));
+      const expectedBtoA = Math.max(1, Math.floor(pfB.atk - pfA.def * 0.4));
+      assert(pHits[0].source === rA.sessionId && pHits[0].amount === expectedAtoB, `plain hit A->B must be ${expectedAtoB} (got ${pHits[0].amount})`);
+      assert(pHits[1].source === rB.sessionId && pHits[1].amount === expectedBtoA, `plain hit B->A must be ${expectedBtoA} (got ${pHits[1].amount})`);
+      assert(!pHits.some((e) => /elemental weakness/.test(e.text || '')), 'plain hits have no elemental weakness text');
+      assert(pUpd.fighters.find((f) => f.key === rB.sessionId)!.hp === pfB.hp - expectedAtoB, 'map hp follows the plain damage');
+      log(`plain module on the server: welcome reports plain; PvP hit A->B ${pHits[0].amount} and B->A ${pHits[1].amount} (fixed plain formula, no variance/element)`);
+      await rA.leave();
+      await rB.leave();
+      await sleep(300);
+    } finally {
+      fs.writeFileSync(combatFile, originalCombat);
+      await stopServer();
+    }
 
     // Stop the server cleanly at the end.
     await sleep(200);

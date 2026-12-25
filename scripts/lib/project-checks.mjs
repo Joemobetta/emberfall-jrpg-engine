@@ -71,6 +71,7 @@ export function loadRawData(dataDir) {
   raw.project = isObj(files['project.json']) ? files['project.json'] : {};
   raw.artManifest = isObj(files['art-manifest.json']) ? files['art-manifest.json'] : null;
   raw.palette = isObj(files['palette.json']) ? files['palette.json'] : null;
+  raw.combat = isObj(files['combat.json']) ? files['combat.json'] : null;
   raw.characters = pick('characters', 'characters');
   raw.classes = pick('classes', 'classes');
   raw.abilities = pick('abilities', 'abilities');
@@ -557,6 +558,27 @@ export function validateProject({ dataDir, assetsDir }) {
     for (const e of validatePalette(raw.palette)) err('palette.json', e.field, e.message);
   } else {
     warn('palette.json', '', 'Master palette data/palette.json is missing. Run "npm run style:check" to create or check it.');
+  }
+
+  // ---- combat module config ------------------------------------------------
+  if (files['combat.json'] != null) {
+    const combat = raw.combat;
+    if (!isObj(combat) || !isStr(combat.active)) {
+      err('combat.json', 'active', 'data/combat.json needs { "active": "<module id>" }.');
+    } else {
+      const active = combat.active.trim();
+      if (!/^[a-z0-9][a-z0-9_-]{0,31}$/.test(active)) {
+        err('combat.json', 'active', `"${combat.active}" is not a valid combat module id (use lowercase letters, numbers, "-" or "_").`);
+      } else {
+        const publicDir = path.dirname(assetsDir);
+        const moduleDir = path.join(publicDir, 'combat', active);
+        if (!fs.existsSync(path.join(moduleDir, 'manifest.json')) || !fs.existsSync(path.join(moduleDir, 'module.js')) || !fs.existsSync(path.join(moduleDir, 'rules.json'))) {
+          warn('combat.json', 'active', `Combat module "${active}" is missing under public/combat/${active}/. The game falls back to "sun".`);
+        }
+      }
+    }
+  } else {
+    warn('combat.json', '', 'data/combat.json is missing. The game will use "sun".');
   }
 
   // ---- icon slots: every item, gear, tool and battle command has a cell -----

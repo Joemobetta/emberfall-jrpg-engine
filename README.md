@@ -4,7 +4,7 @@
 
 The demo art is **Navi's final unified art pack** (original pixel art made for this project, all on one 32-colour palette): the 3/4 tileset, seven walk sheets, seven portraits, props, three Y-sorted Larkspur buildings, animated monster sheets for the demo enemies, the title painting, the battle background, the item and command icon sheets, the battle UI frame, and the 12-sheet Bogey monster pack. The first code-drawn placeholder set is kept in `art-fallback/` and can be restored with `npm run art:restore-fallback`. No game framework is used. Repository: <https://github.com/Joemobetta/emberfall-jrpg-engine>.
 
-Stage 2 adds the editor, the in-game world wiki (lore reader), NPC records, the swappable art manifest and project checks. The Stage 1 demo still runs unchanged, and the same `npm start` launcher starts both the game and the editor.
+Stage 2 adds the editor, the in-game world wiki (lore reader), NPC records, the swappable art manifest, **swappable combat modules** and project checks. The Stage 1 demo still runs unchanged, and the same `npm start` launcher starts both the game and the editor.
 
 **Online delve stage:** a separate **Colyseus** server (`server/`, `npm run server`) and a portal in Larkspur open one live **delve** with a second player: a generated place out of time with a server-owned timer, server-rolled chests, one exit portal and **player-versus-player fights**. Delvers can challenge each other to turn-based duels; the loser's run loot drops as a loot bag on their tile. The single-player game still works with the delve server off, and no art changed. See **[docs/ONLINE.md](docs/ONLINE.md)**.
 
@@ -12,7 +12,7 @@ Stage 2 adds the editor, the in-game world wiki (lore reader), NPC records, the 
 
 ## The editor
 
-The editor writes plain JSON to `data/` through the local server. It has eight pages: **Characters**, **Classes**, **Story**, **Lore**, **NPCs**, **Enemies**, **Assets** and **Project checks**.
+The editor writes plain JSON to `data/` through the local server. It has nine pages: **Characters**, **Classes**, **Story**, **Lore**, **NPCs**, **Enemies**, **Assets**, **Combat** and **Project checks**.
 
 | | |
 | --- | --- |
@@ -20,7 +20,8 @@ The editor writes plain JSON to `data/` through the local server. It has eight p
 | ![Story editor](docs/screenshots/editor-story.jpg) | ![Flow graph](docs/screenshots/editor-story-flow.jpg) |
 | ![Lore editor](docs/screenshots/editor-lore.jpg) | ![NPCs editor](docs/screenshots/editor-npcs.jpg) |
 | ![Enemies editor](docs/screenshots/editor-enemies.jpg) | ![Assets browser](docs/screenshots/editor-assets.jpg) |
-| ![Project checks](docs/screenshots/editor-checks.jpg) | ![In-game lore reader](docs/screenshots/editor-game-lore.jpg) |
+| ![Combat modules editor](docs/screenshots/editor-combat.jpg) | ![Project checks](docs/screenshots/editor-checks.jpg) |
+| ![In-game lore reader](docs/screenshots/editor-game-lore.jpg) | |
 
 ## Navi's art in the game
 
@@ -91,7 +92,8 @@ See [docs/WORLD_BUILDING.md](docs/WORLD_BUILDING.md) for a guided tour of every 
 - **Bogey monster pack** — 12 sheets in `public/assets/sprites/enemies-bogey/enemies-bogey-01..12.png` (256×128 each, 4 × 2 cells of 64×64) are registered as 96 `enemy.mon-b*` assets (`mon-b001-01` … `mon-b108-18`) with a `tier`. Pick them in the editor **Enemies** page; the demo story keeps its three enemies.
 - **Manifest-driven animation** — walk sheets read `columns` from the manifest (2–16 frames per direction, 4 rows; 8 frames = 256×192) and loop in a steady 320 ms cycle whatever the frame count. Enemies with `frameCount: 1` draw one cell as before; with `frameCount > 1` across a row (for example 4 frames at 64×64) or a `frames` cell list they idle-loop (320 ms per frame) and play their attack frames once (90 ms per frame) when the enemy attacks. Optional `idleFrames`/`attackFrames` choose subsets. Pure frame selection lives in `src/engine/animation.ts`; `BattleUI` passes the attacking enemy to the renderer.
 - **Assets** — lists every image under `public/assets/` (40 images, 139 manifest assets, including the 3 buildings, animated demo enemy sheets and the 12 Bogey sheets) with preview, size, files, manifest ids and **where it is used**, plus style badges from `npm run style:check` (off-palette share, outline colour, gradient / mixed density / soft-edge flags). A **master palette strip** shows all 32 colours (hex, name and role tooltips) with the style check summary. Upload new images, **replace** existing files, search/filter, **sync manifest** and see manifest status. Uploading or replacing art needs no code change and no rebuild of the game bundle on the production server.
-- **Project checks** — validates all 21 JSON files (including `data/palette.json`) with errors grouped by file and field, shows the **art manifest** check (assets checked, images on disk, errors, warnings), the **style check** card (palette, off-palette share, gradients, mixed density, soft edges, outlines), and runs the **round trip**: load → save → reload → compare for every JSON file (21 of 21 pass).
+- **Combat** — battle rules are swappable modules under `public/combat/<id>/` (`manifest.json`, `module.js`, `rules.json`), loaded at runtime by the game and the online server from `data/combat.json`. The page lists installed modules with id, name, version, validity and the active badge, sets the active module, and imports a module from a folder or `.zip` after validation (missing fields, bad version, forbidden APIs and probe throws are refused with the reason). The installed modules are `sun` (the original rules, active by default) and `plain` (fixed raw-speed order, plain damage, no spirits/summons). See **[docs/COMBAT_MODULES.md](docs/COMBAT_MODULES.md)**.
+- **Project checks** — validates all 22 JSON files (including `data/palette.json` and `data/combat.json`) with errors grouped by file and field, shows the **art manifest** check (assets checked, images on disk, errors, warnings), the **style check** card (palette, off-palette share, gradients, mixed density, soft edges, outlines), and runs the **round trip**: load → save → reload → compare for every JSON file (22 of 22 pass).
 - **Swappable art** — `data/art-manifest.json` (v2) is the single source of truth for paths, frame sizes, grids, anchors, tile/prop/enemy cells and animation fields. The server derives the runtime manifest from it (`buildRuntimeManifest`); game code has no hard-coded art paths or frame sizes. The legacy `data/manifest.json` stays as a fallback. See **[docs/ART_SPEC.md](docs/ART_SPEC.md)** for the walk/enemy layouts, the Bogey pack and `art-fallback/`.
 
 ### New server and launcher helpers
@@ -195,7 +197,7 @@ If the party falls, the defeat screen offers **Retry Battle** (restores the part
 
 ```bash
 npm run typecheck   # tsc --noEmit
-npm test            # vitest: 14 files, 145 unit tests (incl. player fight rules, delve generator, movement rate, loot roll)
+npm test            # vitest: 15 files, 168 unit tests (incl. combat modules, player fight rules, delve generator, movement rate, loot roll)
 npm run test:online # two Colyseus clients in Node against a real delve server on 127.0.0.1:2599
 npm --prefix server run typecheck  # server package typecheck
 npm run test:e2e    # game walkthrough (headless Chromium, temporary server on port 4317)
@@ -225,9 +227,10 @@ The editor E2E test (`tests/e2e/editor.e2e.mjs`) backs up `data/`, opens `/edito
 5. Edits Tilda (name, sprite, default dialogue `maren_opening`), adds and removes a dialogue branch, picks home tile `(9, 8)` in the map picker, saves, and confirms both `data/npcs.json` and the synced town entity in `data/maps/town.json`.
 6. Checks the Enemies page: the roster shows the 3 demo enemies, the sprite picker lists all 99 registered enemies with previews (including the 12 Bogey sheets and their tiers), adds **E2E Cloudmite** with Bogey sprite `mon-b001-01`, saves `data/enemies.json`, and confirms the three demo enemies are unchanged.
 7. Checks the asset list and usage (40 images, including the 3 buildings, the 3 animated demo enemy sheets and the 12 Bogey sheets), the 32-colour palette strip, the 0%-off-palette and outline badges and the building/slot usage lines; uploads a new portrait (`portrait.e2e_upload` is registered and valid), replaces it, and confirms the manifest stays valid with 140 assets.
-8. Runs Project checks (PASS, 0 errors, style check card present) and the round trip (21 of 21 files).
-9. Opens the game with `?testplay=enter_depths`, confirms the HUD and pause menu show **Rin E2E** with ATK 34 (30 base + 4 from the Wanderer's Blade), DEF 11, class Wanderer; opens the Lore tab and filters with search; teleports to `(9, 9)` facing Tilda's new tile, confirms the NPC record's dialogue (`maren_opening`, speaker **Elder Maren**) plays, and clicks the gold **The Sunken Bell** lore term to open the in-game wiki popup.
-10. Confirms there were no browser errors or failed requests, then removes the uploaded test image and restores `data/` so the committed demo data stays unchanged.
+8. Checks the **Combat** page: lists `sun` and `plain` with validity, switches the active module to `plain` and back to `sun` (confirming `data/combat.json`), imports the commented template from a `.zip` as `e2e-imported`, and confirms a bad version is refused with the reason and writes no folder.
+9. Runs Project checks (PASS, 0 errors, style check card present) and the round trip (22 of 22 files).
+10. Opens the game with `?testplay=enter_depths`, confirms the HUD and pause menu show **Rin E2E** with ATK 34 (30 base + 4 from the Wanderer's Blade), DEF 11, class Wanderer; opens the Lore tab and filters with search; teleports to `(9, 9)` facing Tilda's new tile, confirms the NPC record's dialogue (`maren_opening`, speaker **Elder Maren**) plays, and clicks the gold **The Sunken Bell** lore term to open the in-game wiki popup.
+11. Confirms there were no browser errors or failed requests, then removes the imported combat test folder and uploaded test image and restores `data/` so the committed demo data stays unchanged.
 
 Useful environment switches (the editor test supports `E2E_URL`, `E2E_PORT` and `E2E_HEADED`; the game test also supports `E2E_SCREENSHOTS`):
 
@@ -254,7 +257,7 @@ Unit coverage (`tests/unit/`): battle damage and turn order, spirit Set/Standby/
 data/                 plain JSON content: project, art-manifest (v2), palette (v1 master palette),
                       manifest (legacy fallback), characters, classes, abilities, items, equipment,
                       tools, enemies, encounters, shops, spirits, summons, dialogues, story,
-                      lore (13 entries), npcs (3 records), maps/town.json, maps/dungeon.json
+                      lore (13 entries), npcs (3 records), maps/town.json, maps/dungeon.json, combat.json (active module)
 public/assets/        Navi's unified art pack: 40 PNGs (tilesets, walk sheets, portraits, props,
                       sprites/enemies.png, sprites/enemies-anim/*.png, sprites/enemies-bogey/
                       enemies-bogey-01..12.png, buildings/*.png, UI, bg/battle.png,
@@ -271,9 +274,11 @@ scripts/
   lib/style-check.mjs   palette/style analysis: off-palette, gradients, density, edges, outline
   lib/palette.mjs       palette load/validate helpers
   lib/png.mjs           dependency-free PNG decoder and encoder (tests and style check)
-  lib/project-checks.mjs validation (incl. palette and icon slots) and round-trip checks shared by server, editor and tests
+  lib/project-checks.mjs validation (incl. palette, icon slots, combat.json) and round-trip checks shared by server, editor and tests
+  lib/combat-modules.mjs combat module catalog/loader/import (public/combat/<id>/, data/combat.json); lib/zip.mjs minimal zip reader
   launch.mjs            launcher used by npm start and npm run editor
 server.mjs            Node server: data API, assets upload, checks, dev Vite middleware, production static server
+shared/combat.ts      combat module contract, rules validation and probe checks (shared by game, server and editor)
 shared/delve.ts       shared client + server delve code: constants, sizes, themes, protocol types, seeded map generator, move-rate check
 server/               Colyseus delve server, own package.json (colyseus, @colyseus/schema, tsx, typescript):
   src/index.ts          Server entry: /health, define('delve', DelveRoom), listens on 127.0.0.1:2567
@@ -282,18 +287,20 @@ server/               Colyseus delve server, own package.json (colyseus, @colyse
   src/loot.ts           server-side chest roll (weights, stacks, 1-2 entries)
   src/data.ts           loads items/equipment/tools/enemies JSON for the server
   src/combat.ts         buildLeader: leader stats from data/characters/classes/equipment; validates the duel item pack
+  src/combat-runtime.ts loads the active combat module from public/combat/ for PvP duels and reports it in welcome
   src/profiles.ts       in-memory guest profile tally (kept loot)
 editor.html           editor entry page (/editor.html)
 src/engine/           pure TypeScript game logic (no DOM): types, rng, stats, spirits, state,
-                      maps, field, battle, duel, events, dialogue, lore, npcs, animation, palette, icons
+                      maps, field, battle, duel, combat (active module loader), events, dialogue, lore, npcs, animation, palette, icons
 src/game/             browser shell: main.ts, renderer.ts, overlays.ts, battle-ui.ts, duel-ui.ts, icons.ts, delve.ts (online delve client)
-src/editor/           editor shell: main.ts, api.ts, store.ts, ui.ts, pages/* (8 pages), editor.css
+src/editor/           editor shell: main.ts, api.ts, store.ts, ui.ts, pages/* (9 pages incl. combat.ts), editor.css
+public/combat/        combat modules: sun/, plain/, _template/ (manifest.json, module.js, rules.json)
 src/style.css         UI styling for the game and editor previews
 index.html            game page shell and layers
-tests/unit/           Vitest tests (14 files, 145 tests), incl. duel.test.ts, delve-map.test.ts and delve-online.test.ts
+tests/unit/           Vitest tests (15 files, 168 tests), incl. combat-modules.test.ts, duel.test.ts, delve-map.test.ts and delve-online.test.ts
 tests/integration/    delve.integration.ts: two Colyseus clients against a real server (npm run test:online)
 tests/e2e/            demo.e2e.mjs (game walkthrough), editor.e2e.mjs (editor + game confirmation)
-docs/                 STYLE_GUIDE.md, WORLD_BUILDING.md, ART_SPEC.md, DATA_FORMATS.md, ARCHITECTURE.md, ONLINE.md,
+docs/                 STYLE_GUIDE.md, WORLD_BUILDING.md, ART_SPEC.md, DATA_FORMATS.md, ARCHITECTURE.md, ONLINE.md, COMBAT_MODULES.md,
                       screenshots/ (navi/ = title, map, dialogue, menu, item list, save, battle, boss, aqueduct;
                       online/ = portal, delve with two players, delve end screen, player fights / prompt / duel bag / duel defeat)
 ```

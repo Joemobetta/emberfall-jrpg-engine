@@ -56,6 +56,7 @@ import {
 } from './renderer';
 import { UIManager, esc } from './overlays';
 import { BattleUI } from './battle-ui';
+import { initCombat, getActiveCombat, getActiveCombatNotice } from '../engine/combat';
 
 type GameMode = 'boot' | 'title' | 'map' | 'battle' | 'delve';
 
@@ -108,6 +109,8 @@ export interface EmberDebug {
   delveWalkTo(x: number, y: number): Promise<boolean>;
   delveOpen(): string | null;
   delveChallenge(guestId?: string): string | null;
+  /** Active combat module loaded at runtime from public/combat/. */
+  combat(): { id: string; name: string; version: string; rules: any; notice: string | null };
 }
 
 declare global {
@@ -191,10 +194,15 @@ export class Game {
       if (!res.ok) throw new Error(`Project request failed (${res.status})`);
       const bundle = (await res.json()) as ProjectBundle;
       this.db = buildDb(bundle);
+      const combatInit = await initCombat();
       await this.renderer.preload(this.db.manifest);
       this.storageBackend = this.resolveStorage();
       this.state = createNewGame(this.db);
       this.ui = new UIManager(this);
+      if (combatInit.notice) {
+        const notice = combatInit.notice;
+        window.setTimeout(() => this.ui.toast(notice, 6500), 450);
+      }
       this.delve = new DelveClient(this);
       this.resetActors();
       this.cameraSnap = true;
@@ -204,6 +212,7 @@ export class Game {
       this.installDebug();
       this.mode = 'title';
       this.ui.resetForTitle();
+      void combatInit;
       this.lastFrame = performance.now();
       requestAnimationFrame(this.frame);
       document.getElementById('loading')?.classList.add('hidden');
@@ -264,6 +273,10 @@ export class Game {
       delveWalkTo: (x, y) => game.delve.debugWalkTo(x, y),
       delveOpen: () => game.delve.debugOpen(),
       delveChallenge: (guestId) => game.delve.debugChallenge(guestId),
+      combat: () => {
+        const mod = getActiveCombat();
+        return { id: mod.id, name: mod.name, version: mod.version, rules: mod.rules, notice: getActiveCombatNotice() };
+      },
     };
   }
 

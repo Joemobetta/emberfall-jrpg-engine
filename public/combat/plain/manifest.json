@@ -1,0 +1,6 @@
+{
+  "id": "plain",
+  "name": "Plain",
+  "version": "1.0.0",
+  "description": "A simple test ruleset: fixed raw-speed turn order, plain damage with no elements or variance, and no Aetherlings or summons."
+}

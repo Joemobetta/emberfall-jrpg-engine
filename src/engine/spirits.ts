@@ -1,6 +1,7 @@
 /** Aetherlings: collectible elemental spirits with Set, Standby, Summon and Recovery states. */
 import type { GameDb, GameState, SpiritState, SummonDef } from './types';
 import { syncMemberStats, syncPartyStats, getSetSpiritCounts } from './stats';
+import { combatSpiritsEnabled } from './combat';
 
 export const DEFAULT_RECOVERY_TURNS = 3;
 
@@ -86,9 +87,10 @@ export interface SummonAvailability extends SummonDef {
 }
 
 export function getSummonAvailability(db: GameDb, state: GameState): SummonAvailability[] {
+  const enabled = combatSpiritsEnabled();
   return db.summons.map((s) => {
-    const standby = getStandbyCount(db, state, s.element);
-    return { ...s, standby, available: standby >= s.cost };
+    const standby = enabled ? getStandbyCount(db, state, s.element) : 0;
+    return { ...s, standby, available: enabled && standby >= s.cost };
   });
 }
 

@@ -42,3 +42,23 @@ export async function uploadAsset(rel: string, file: File | Blob): Promise<any> 
   if (!res.ok) throw new Error(data?.error || `Upload failed (${res.status})`);
   return data;
 }
+
+export async function uploadCombatZip(file: File | Blob): Promise<any> {
+  const res = await fetch('/api/combat/import?format=zip', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/zip' },
+    body: file,
+  });
+  let data: any = null;
+  try {
+    data = await res.json();
+  } catch {
+    data = null;
+  }
+  if (!res.ok) {
+    const err: any = new Error(data?.error || `Import failed (${res.status})`);
+    err.errors = Array.isArray(data?.errors) ? data.errors : [];
+    throw err;
+  }
+  return data;
+}

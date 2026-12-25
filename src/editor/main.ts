@@ -10,6 +10,7 @@ import { renderNpcsPage } from './pages/npcs';
 import { renderEnemiesPage } from './pages/enemies';
 import { renderAssetsPage } from './pages/assets';
 import { renderChecksPage } from './pages/checks';
+import { renderCombatPage } from './pages/combat';
 
 interface RouteDef {
   id: string;
@@ -28,6 +29,7 @@ const ROUTES: RouteDef[] = [
   { id: 'npcs', label: 'NPCs', icon: 'N', title: 'NPCs', sub: 'Appearance, home and schedule by time of day, dialogue trees with flag and lore conditions, relationships, shop or side activity, likes and dislikes.', render: renderNpcsPage },
   { id: 'enemies', label: 'Enemies', icon: 'E', title: 'Enemies', sub: 'Enemy records from data/enemies.json with the enemy sprite picker: every registered enemy (demo enemies, Bogey pack, animated sheets) with a live preview.', render: renderEnemiesPage },
   { id: 'assets', label: 'Assets', icon: 'A', title: 'Assets', sub: 'Every image in public/assets: preview, where it is used, upload, replace and manifest sync.', render: renderAssetsPage },
+  { id: 'combat', label: 'Combat', icon: '⚔', title: 'Combat', sub: 'Swappable combat rule modules under public/combat: installed modules, validity, active module, and import from a folder or zip.', render: renderCombatPage },
   { id: 'checks', label: 'Project checks', icon: '✓', title: 'Project checks', sub: 'Validate all data files with errors by file and field, and run the load → save → reload round-trip test.', render: renderChecksPage },
 ];
 

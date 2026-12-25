@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "crit": { "chance": 0, "multiplier": 1.5 },
+  "elements": {
+    "ember": { "moss": 1.25 },
+    "moss": { "tide": 1.25 },
+    "tide": { "ember": 1.25 }
+  },
+  "spirit": { "enabled": true, "chargePerStrike": 1, "summonCost": 1, "recoveryTurns": 3 },
+  "turnOrder": { "tiebreak": "index" },
+  "damage": {
+    "atkWeight": 1,
+    "powerDivisor": 100,
+    "defWeight": 0.4,
+    "varianceMin": 0.9,
+    "varianceMax": 1.1,
+    "defendMultiplier": 0.5,
+    "wardMultiplier": 0.1,
+    "minDamage": 1
+  },
+  "heal": { "levelScale": 2, "minHeal": 1, "buffPct": 0.25, "maxBuffStacks": 2, "defaultBuffTurns": 3 },
+  "flee": { "base": 0.5, "speedStep": 0.04, "min": 0.15, "max": 0.95 }
+}

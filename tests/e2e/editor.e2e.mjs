@@ -33,6 +33,56 @@ const DATA_DIR = path.join(ROOT, 'data');
 const ASSETS_DIR = path.join(ROOT, 'public', 'assets');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+function crc32(buf) {
+  let crc = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) {
+    crc ^= buf[i];
+    for (let k = 0; k < 8; k++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+/** Tiny stored zip for the editor Combat import test. */
+function makeZip(files) {
+  const names = Object.keys(files);
+  const local = [];
+  const central = [];
+  let offset = 0;
+  for (const name of names) {
+    const nameBuf = Buffer.from(name, 'utf8');
+    const data = Buffer.from(files[name], 'utf8');
+    const crc = crc32(data);
+    const lh = Buffer.alloc(30);
+    lh.writeUInt32LE(0x04034b50, 0);
+    lh.writeUInt16LE(20, 4);
+    lh.writeUInt32LE(crc, 14);
+    lh.writeUInt32LE(data.length, 18);
+    lh.writeUInt32LE(data.length, 22);
+    lh.writeUInt16LE(nameBuf.length, 26);
+    local.push(lh, nameBuf, data);
+    const ch = Buffer.alloc(46);
+    ch.writeUInt32LE(0x02014b50, 0);
+    ch.writeUInt16LE(20, 4);
+    ch.writeUInt16LE(20, 6);
+    ch.writeUInt32LE(crc, 16);
+    ch.writeUInt32LE(data.length, 20);
+    ch.writeUInt32LE(data.length, 24);
+    ch.writeUInt16LE(nameBuf.length, 28);
+    ch.writeUInt32LE(offset, 42);
+    central.push(ch, nameBuf);
+    offset += lh.length + nameBuf.length + data.length;
+  }
+  const cd = Buffer.concat(central);
+  const body = Buffer.concat(local);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(names.length, 8);
+  eocd.writeUInt16LE(names.length, 10);
+  eocd.writeUInt32LE(cd.length, 12);
+  eocd.writeUInt32LE(body.length, 16);
+  return Buffer.concat([body, cd, eocd]);
+}
+
 async function waitForServer(url, timeoutMs = 20000) {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
@@ -58,6 +108,7 @@ async function main() {
   const backupDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aurelith-editor-e2e-'));
   fs.cpSync(DATA_DIR, path.join(backupDir, 'data'), { recursive: true });
   const uploadedRels = ['portraits/e2e_upload.png'];
+  const importedCombatIds = ['e2e-imported'];
 
   let server = null;
   let serverLog = '';
@@ -82,7 +133,8 @@ async function main() {
     const watch = (p, label) => {
       p.on('pageerror', (err) => pageErrors.push(`${label} pageerror: ${err.message}`));
       p.on('response', (res) => {
-        if (res.status() >= 400) pageErrors.push(`${label} HTTP ${res.status()} ${res.url()}`);
+        const refusedImport = res.status() === 400 && res.url().includes('/api/combat/import');
+        if (res.status() >= 400 && !refusedImport) pageErrors.push(`${label} HTTP ${res.status()} ${res.url()}`);
       });
       p.on('console', (msg) => {
         if (msg.type() === 'error' && !/Failed to load resource/.test(msg.text())) pageErrors.push(`${label} console: ${msg.text()}`);
@@ -97,9 +149,9 @@ async function main() {
     await page.waitForSelector('[data-testid="char-list"]');
     assert.equal(await page.textContent('#ed-page-title'), 'Characters');
     assert.equal(await page.locator('[data-char-select]').count(), 4);
-    assert.equal(await page.locator('.ed-nav-btn').count(), 8, 'editor should have eight pages');
+    assert.equal(await page.locator('.ed-nav-btn').count(), 9, 'editor should have nine pages');
     assert.equal(await page.locator('[data-testid="nav-enemies"]').count(), 1, 'editor should have an Enemies page');
-    console.log('  ok  editor opens at /editor.html: sidebar, eight pages and hero roster');
+    console.log('  ok  editor opens at /editor.html: sidebar, nine pages and hero roster');
 
     // -----------------------------------------------------------------------
     // 2. Edit a character + live preview, save, verify JSON
@@ -363,6 +415,56 @@ async function main() {
     console.log('  ok  asset browser: 40 images with usage, palette strip (32 colours) and off-palette badges, upload registers portrait.e2e_upload, replace keeps asset id, manifest stays valid');
 
     // -----------------------------------------------------------------------
+    // 8b. Combat page: installed modules, active switch, zip import
+    // -----------------------------------------------------------------------
+    await page.click('[data-testid="nav-combat"]');
+    await page.waitForSelector('[data-testid="combat-modules"]');
+    assert.equal(await page.textContent('#ed-page-title'), 'Combat');
+    const combatCards = page.locator('[data-testid="combat-modules"] [data-testid^="combat-module-"][data-valid]');
+    assert.equal(await combatCards.count(), 2, 'Combat page lists sun and plain');
+    assert.equal(await page.getAttribute('[data-testid="combat-module-sun"]', 'data-valid'), 'true');
+    assert.equal(await page.getAttribute('[data-testid="combat-module-plain"]', 'data-valid'), 'true');
+    assert.equal(await page.getAttribute('[data-testid="combat-module-sun"]', 'data-active'), 'true');
+    assert.equal((await page.textContent('[data-testid="combat-active-id"]')).trim(), 'sun');
+    assert.match(await page.textContent('[data-testid="combat-module-sun"]'), /Sun \(Golden Sun style\)/);
+    assert.match(await page.textContent('[data-testid="combat-module-sun"]'), /v1\.0\.0/);
+    // Switch to plain: card, active banner and data/combat.json update.
+    await page.click('[data-testid="combat-activate-plain"]');
+    await page.waitForFunction(() => document.querySelector('[data-testid="combat-active-card"]')?.getAttribute('data-active') === 'plain');
+    assert.equal(await page.getAttribute('[data-testid="combat-module-plain"]', 'data-active'), 'true');
+    const activePlain = await page.evaluate(async () => (await (await fetch('/api/data/combat', { cache: 'no-store' })).json()).active);
+    assert.equal(activePlain, 'plain');
+    // Switch back to sun.
+    await page.click('[data-testid="combat-activate-sun"]');
+    await page.waitForFunction(() => document.querySelector('[data-testid="combat-active-card"]')?.getAttribute('data-active') === 'sun');
+    const activeSun = await page.evaluate(async () => (await (await fetch('/api/data/combat', { cache: 'no-store' })).json()).active);
+    assert.equal(activeSun, 'sun');
+    // Import a module from a zip (the commented template with a new id).
+    const tplManifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'public', 'combat', '_template', 'manifest.json'), 'utf8'));
+    const tplRules = fs.readFileSync(path.join(ROOT, 'public', 'combat', '_template', 'rules.json'), 'utf8');
+    const tplSource = fs.readFileSync(path.join(ROOT, 'public', 'combat', '_template', 'module.js'), 'utf8');
+    const zip = makeZip({
+      'e2e-mod/manifest.json': JSON.stringify({ ...tplManifest, id: 'e2e-imported', name: 'E2E Imported' }, null, 2),
+      'e2e-mod/rules.json': tplRules,
+      'e2e-mod/module.js': tplSource,
+    });
+    await page.setInputFiles('[data-testid="combat-import-zip"]', { name: 'e2e-module.zip', mimeType: 'application/zip', buffer: zip });
+    await page.waitForSelector('[data-testid="combat-import-status"][data-kind="ok"]', { timeout: 15000 });
+    await page.waitForSelector('[data-testid="combat-module-e2e-imported"]');
+    assert.equal(await page.getAttribute('[data-testid="combat-module-e2e-imported"]', 'data-valid'), 'true');
+    assert.equal(await page.getAttribute('[data-testid="combat-module-e2e-imported"]', 'data-active'), 'false');
+    assert.match(await page.textContent('[data-testid="combat-module-e2e-imported"]'), /E2E Imported/);
+    assert.ok(fs.existsSync(path.join(ROOT, 'public', 'combat', 'e2e-imported', 'module.js')), 'zip import writes module.js');
+    // A bad import is refused with a reason and does not write a folder.
+    const badZip = makeZip({ 'bad/manifest.json': '{"id":"e2e-bad","name":"Bad","version":"1.0","description":"bad"}', 'bad/module.js': tplSource, 'bad/rules.json': tplRules });
+    await page.setInputFiles('[data-testid="combat-import-zip"]', { name: 'bad.zip', mimeType: 'application/zip', buffer: badZip });
+    await page.waitForSelector('[data-testid="combat-import-status"][data-kind="error"]', { timeout: 15000 });
+    assert.match(await page.textContent('[data-testid="combat-import-status"]'), /refused/i);
+    assert.match(await page.textContent('[data-testid="combat-import-status"]'), /not a valid version/);
+    assert.equal(fs.existsSync(path.join(ROOT, 'public', 'combat', 'e2e-bad')), false, 'a refused import must not write files');
+    console.log('  ok  combat page: lists sun/plain with validity, switches active (data/combat.json), imports a valid zip, refuses a bad version with the reason');
+
+    // -----------------------------------------------------------------------
     // 9. Project checks: validation + round trip
     // -----------------------------------------------------------------------
     await page.click('[data-testid="nav-checks"]');
@@ -376,9 +478,9 @@ async function main() {
     await page.waitForSelector('[data-testid="checks-roundtrip-result"]', { timeout: 15000 });
     assert.equal(await page.getAttribute('[data-testid="checks-roundtrip-result"]', 'data-ok'), 'true');
     const rtText = await page.textContent('[data-testid="checks-roundtrip-result"]');
-    assert.match(rtText, /Round trip passed: 21 of 21 files/);
-    assert.equal(await page.locator('[data-testid="checks-roundtrip-result"] tbody tr').count(), 21);
-    console.log('  ok  project checks: validation PASS with 0 errors, style check OK and art manifest OK, round-trip passed for 21/21 JSON files');
+    assert.match(rtText, /Round trip passed: 22 of 22 files/);
+    assert.equal(await page.locator('[data-testid="checks-roundtrip-result"] tbody tr').count(), 22);
+    console.log('  ok  project checks: validation PASS with 0 errors, style check OK and art manifest OK, round-trip passed for 22/22 JSON files');
 
     // -----------------------------------------------------------------------
     // 10. Game loads the saved changes
@@ -444,7 +546,7 @@ async function main() {
 
     assert.deepEqual(pageErrors, [], `browser errors: ${pageErrors.join(' | ')}`);
     console.log('\nEDITOR E2E PASS: characters, classes, story/flow/test-play, lore, NPCs/map picker, enemies/picker,');
-    console.log('                 asset upload/replace, project checks + round trip, and game confirmation all succeeded with no browser errors.');
+    console.log('                 asset upload/replace, combat module page/import, project checks + round trip, and game confirmation all succeeded with no browser errors.');
   } catch (err) {
     if (pageErrors.length) console.error('Browser errors:', pageErrors);
     if (serverLog) console.error('--- server log ---\n' + serverLog.slice(-3000));
@@ -459,7 +561,14 @@ async function main() {
       server.kill('SIGTERM');
       await sleep(250);
     }
-    // Remove uploaded test images and restore the committed demo data.
+    // Remove imported test combat modules, uploaded test images and restore the committed demo data.
+    for (const id of importedCombatIds) {
+      try {
+        fs.rmSync(path.join(ROOT, 'public', 'combat', id), { recursive: true, force: true });
+      } catch {
+        /* ignore */
+      }
+    }
     for (const rel of uploadedRels) {
       try {
         fs.rmSync(path.join(ASSETS_DIR, ...rel.split('/')), { force: true });

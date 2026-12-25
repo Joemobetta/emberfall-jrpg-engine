@@ -1,14 +1,15 @@
 /**
  * Player-versus-player duel rules (one leader per side).
  *
- * These functions are pure so the delve server can settle every turn and the unit tests can
- * check the same code. They reuse the normal battle formulas from ./battle.ts:
- *  - damage: computeDamage (atk, power, def, variance 0.9..1.1, defend halves, min 1)
- *  - elements: incomingAffinity (ember > moss > tide > ember, x1.25)
- *  - abilities, items and buffs come from data/*.json (the same defs the normal battles use)
+ * Rule math and action resolution come from the active combat module
+ * (`src/engine/combat.ts`): turn order, damage, healing, affinity, spirit state,
+ * target choice, win/lose checks and resolveAction. This file only validates the
+ * duel action shape, adapts DuelFighter state to plain combat units and loops the
+ * round. It is pure enough for the delve server and the unit tests to share.
  */
 import type { AbilityDef, GameDb, ItemDef } from './types';
-import { computeDamage, incomingAffinity } from './battle';
+import { getActiveCombat } from './combat';
+import type { CombatDefs, CombatModule, CombatState, CombatUnit } from '../../shared/combat';
 
 export type DuelStat = 'atk' | 'def' | 'spd';
 export type DuelOutcome = 'defeat' | 'fled';
@@ -81,12 +82,6 @@ export interface DuelState {
 
 export type DuelRulesDb = Pick<GameDb, 'abilities' | 'items'>;
 
-export const DUEL_BUFF_PCT = 0.25;
-export const DUEL_FLEE_BASE = 0.5;
-export const DUEL_FLEE_SPD_STEP = 0.04;
-export const DUEL_FLEE_MIN = 0.15;
-export const DUEL_FLEE_MAX = 0.95;
-
 const STAT_LABEL: Record<DuelStat, string> = { atk: 'Attack', def: 'Defense', spd: 'Speed' };
 
 function clamp(value: number, lo: number, hi: number): number {
@@ -145,9 +140,10 @@ export function validateDuelAction(
   return { ok: true, action };
 }
 
-/** Speed with active buffs (same +25% per stack as the normal battles). */
+/** Speed with active buffs (rules.heal.buffPct per stack, same as the normal battles). */
 export function duelBuffMult(fighter: DuelFighter, stat: DuelStat): number {
-  return 1 + DUEL_BUFF_PCT * (fighter.buffs[stat]?.amount ?? 0);
+  const pct = getActiveCombat().rules.heal.buffPct;
+  return 1 + pct * (fighter.buffs[stat]?.amount ?? 0);
 }
 
 export function effectiveDuelStat(fighter: DuelFighter, stat: DuelStat): number {
@@ -155,20 +151,30 @@ export function effectiveDuelStat(fighter: DuelFighter, stat: DuelStat): number 
 }
 
 /**
- * Turn order for one round: highest effective speed first.
- * Equal speeds break in seat order (challenger before target), like party order in normal battles.
+ * Turn order for one round, asked from the active combat module.
+ * Units carry both the effective speed (buffs included) and the raw speed so a
+ * module like "plain" can use a fixed raw-speed order.
  */
 export function pvpTurnOrder(state: Pick<DuelState, 'fighters' | 'seats'>): string[] {
-  const order = state.seats
-    .map((key, seat) => ({ key, seat, spd: state.fighters[key] ? effectiveDuelStat(state.fighters[key], 'spd') : 0, alive: (state.fighters[key]?.hp ?? 0) > 0 }))
-    .filter((e) => e.alive)
-    .sort((a, b) => (b.spd !== a.spd ? b.spd - a.spd : a.seat - b.seat));
-  return order.map((e) => e.key);
+  const combat = getActiveCombat();
+  const units = state.seats.map((key, seat) => {
+    const f = state.fighters[key];
+    return {
+      key,
+      side: 'duel' as const,
+      spd: f ? effectiveDuelStat(f, 'spd') : 0,
+      baseSpd: f ? f.spd : 0,
+      tie: seat,
+      alive: (f?.hp ?? 0) > 0,
+    };
+  });
+  return combat.turnOrder({ rules: combat.rules, units });
 }
 
-/** Base chance to flee a duel. Speed difference moves the chance, clamped to 15%..95%. */
+/** Base chance to flee a duel. Speed difference moves the chance, clamped by rules.flee. */
 export function duelFleeChance(mySpd: number, oppSpd: number): number {
-  return clamp(DUEL_FLEE_BASE + (mySpd - oppSpd) * DUEL_FLEE_SPD_STEP, DUEL_FLEE_MIN, DUEL_FLEE_MAX);
+  const f = getActiveCombat().rules.flee;
+  return clamp(f.base + (mySpd - oppSpd) * f.speedStep, f.min, f.max);
 }
 
 /** Roll one flee attempt with a caller-supplied RNG (rng() must return [0, 1)). */
@@ -178,41 +184,87 @@ export function rollDuelFlee(rng: () => number, mySpd: number, oppSpd: number): 
   return { chance, roll, ok: roll < chance };
 }
 
-function strike(
-  state: DuelState,
-  events: DuelEvent[],
-  actor: DuelFighter,
-  target: DuelFighter,
-  power: number,
-  element: string | undefined,
-  rng: () => number,
-): void {
-  const atk = effectiveDuelStat(actor, 'atk');
-  const def = effectiveDuelStat(target, 'def');
-  const variance = 0.9 + rng() * 0.2;
-  const affinity = incomingAffinity(element, target.element);
-  const dmg = computeDamage({ atk, power, def, variance, affinity, defend: target.defending });
-  target.hp = Math.max(0, target.hp - dmg);
-  let text = `${target.name} takes ${dmg} damage`;
-  if (affinity > 1) text += ' — elemental weakness!';
-  if (target.defending) text += ' (Defending halved the hit)';
-  text += '.';
-  events.push({ text, type: 'damage', target: target.key, source: actor.key, amount: dmg });
-  if (target.hp <= 0) {
-    state.phase = 'over';
-    state.outcome = 'defeat';
-    state.winnerKey = actor.key;
-    state.loserKey = target.key;
-    events.push({ text: `${target.name} falls!`, type: 'system', big: true, target: target.key, source: actor.key });
+function cloneBuffs(f: DuelFighter): Record<string, { amount: number; turns: number }> {
+  const out: Record<string, { amount: number; turns: number }> = {};
+  for (const stat of ['atk', 'def', 'spd'] as DuelStat[]) {
+    const b = f.buffs[stat];
+    if (b) out[stat] = { amount: b.amount, turns: b.turns };
   }
+  return out;
+}
+
+function toUnit(f: DuelFighter): CombatUnit {
+  return {
+    key: f.key,
+    name: f.name,
+    side: 'duel',
+    hp: f.hp,
+    maxHp: f.maxHp,
+    pp: f.pp,
+    maxPp: f.maxPp,
+    atk: effectiveDuelStat(f, 'atk'),
+    def: effectiveDuelStat(f, 'def'),
+    spd: effectiveDuelStat(f, 'spd'),
+    baseSpd: f.spd,
+    level: f.level,
+    element: f.element,
+    defending: f.defending,
+    alive: f.hp > 0,
+    abilities: [...f.abilities],
+    items: { ...f.items },
+    buffs: cloneBuffs(f),
+  };
+}
+
+function applyUnit(f: DuelFighter, u: CombatUnit): void {
+  f.hp = Math.max(0, Math.floor(u.hp));
+  f.pp = Math.max(0, Math.min(f.maxPp, Math.floor(u.pp)));
+  f.defending = Boolean(u.defending);
+  if (u.items && typeof u.items === 'object') {
+    const items: Record<string, number> = {};
+    for (const [id, count] of Object.entries(u.items)) {
+      if (typeof count === 'number' && Number.isFinite(count) && count > 0) items[id] = Math.floor(count);
+    }
+    f.items = items;
+  }
+  const nextBuffs: Partial<Record<DuelStat, DuelBuffState>> = {};
+  for (const stat of ['atk', 'def', 'spd'] as DuelStat[]) {
+    const b = u.buffs?.[stat];
+    if (b && b.turns > 0 && b.amount > 0) nextBuffs[stat] = { amount: b.amount, turns: b.turns };
+  }
+  f.buffs = nextBuffs;
+}
+
+function duelDefs(db: DuelRulesDb): CombatDefs {
+  const abilities: NonNullable<CombatDefs['abilities']> = {};
+  for (const a of db.abilities) {
+    abilities[a.id] = {
+      id: a.id,
+      name: a.name,
+      kind: a.kind,
+      element: a.element,
+      ppCost: a.ppCost,
+      power: a.power,
+      target: a.target,
+      stat: (a as any).stat,
+      amount: (a as any).amount,
+      duration: (a as any).duration,
+    };
+  }
+  const items: NonNullable<CombatDefs['items']> = {};
+  for (const i of db.items) {
+    items[i.id] = { id: i.id, name: i.name, kind: i.kind, usableInBattle: i.usableInBattle, target: i.target, effect: i.effect };
+  }
+  return { abilities, items };
 }
 
 /**
- * Settle one round of a duel on the server.
+ * Settle one round of a duel using the active combat module.
  *
  * Both players choose one action for the round (like the normal battle's party input step).
- * Defenders halve damage for the whole round. Actions run in speed order; the fight ends as
- * soon as one leader falls or a flee succeeds. Mutates `state` and returns the log events.
+ * Defenders halve damage for the whole round. Actions run in module turn order; the fight
+ * ends as soon as one leader falls (module checkOutcome) or a flee succeeds (resolveAction
+ * outcome). Mutates `state` and returns the log events.
  */
 export function settleDuelRound(
   state: DuelState,
@@ -227,6 +279,10 @@ export function settleDuelRound(
   const b = state.fighters[seatB];
   if (!a || !b || a.hp <= 0 || b.hp <= 0) return events;
 
+  const combat: CombatModule = getActiveCombat();
+  const rules = combat.rules;
+  const defs = duelDefs(db);
+
   state.round += 1;
   events.push({ text: `Round ${state.round}`, type: 'round' });
   for (const key of state.seats) {
@@ -237,6 +293,15 @@ export function settleDuelRound(
     if (act?.type === 'defend') f.defending = true;
   }
 
+  const makeUnits = (): Record<string, CombatUnit> => {
+    const units: Record<string, CombatUnit> = {};
+    for (const key of state.seats) {
+      const f = state.fighters[key];
+      if (f) units[key] = toUnit(f);
+    }
+    return units;
+  };
+
   const order = pvpTurnOrder(state);
   for (const key of order) {
     if (state.phase !== 'active') break;
@@ -246,88 +311,41 @@ export function settleDuelRound(
     if (!actor || !target || actor.hp <= 0 || target.hp <= 0) continue;
 
     const checked = validateDuelAction(actor, actionsByKey[key], db);
-    if (!checked.ok) {
-      events.push({ text: `${actor.name} hesitates and loses the turn.`, type: 'info', target: key });
-      continue;
+    const action = checked.ok ? checked.action : { type: 'invalid' as const };
+    const units = makeUnits();
+    const cstate: CombatState = { units, order: [...state.seats], mode: 'duel' };
+    const res = combat.resolveAction({
+      rules,
+      actorKey: key,
+      action: action as any,
+      state: cstate,
+      defs,
+      random: rng,
+    });
+    for (const ev of res.events || []) events.push(ev as DuelEvent);
+    for (const k of state.seats) {
+      const f = state.fighters[k];
+      if (f && units[k]) applyUnit(f, units[k]);
     }
-    const action = checked.action;
-
-    if (action.type === 'attack') {
-      events.push({ text: `${actor.name} attacks ${target.name}!`, type: 'info', source: key, target: oppKey });
-      strike(state, events, actor, target, 100, undefined, rng);
-      continue;
-    }
-
-    if (action.type === 'ability') {
-      const def = db.abilities.find((x) => x.id === action.abilityId);
-      if (!def) continue;
-      actor.pp = Math.max(0, actor.pp - def.ppCost);
-      events.push({ text: `${actor.name} uses ${def.name}!`, type: 'info', source: key, target: oppKey });
-      if (def.kind === 'damage') {
-        strike(state, events, actor, target, def.power ?? 100, def.element, rng);
-      } else if (def.kind === 'heal') {
-        const amount = Math.max(1, Math.floor((def.power ?? 0) + actor.level * 2));
-        const healed = Math.min(actor.maxHp - actor.hp, amount);
-        actor.hp += healed;
-        events.push({ text: `${actor.name} recovers ${healed} HP.`, type: 'heal', target: key, amount: healed });
-      } else if (def.kind === 'buff') {
-        const stat: DuelStat = def.stat === 'def' || def.stat === 'spd' ? def.stat : 'atk';
-        const cur = actor.buffs[stat];
-        const amount = Math.min(2, (cur?.amount ?? 0) + (def.amount ?? 1));
-        const turns = def.duration ?? 3;
-        actor.buffs[stat] = { amount, turns };
-        events.push({ text: `${actor.name}'s ${STAT_LABEL[stat]} rises!`, type: 'buff', target: key });
-      } else {
-        events.push({ text: `${def.name} does nothing in a duel.`, type: 'info', target: key });
-      }
-      continue;
-    }
-
-    if (action.type === 'item') {
-      const def = db.items.find((i) => i.id === action.itemId);
-      if (!isDuelItem(def)) continue;
-      const count = actor.items[def.id] || 0;
-      if (count <= 0) {
-        events.push({ text: `${actor.name} has no ${def.name} left.`, type: 'info', target: key });
-        continue;
-      }
-      if (count <= 1) delete actor.items[def.id];
-      else actor.items[def.id] = count - 1;
-      const parts: string[] = [];
-      let healedAmount = 0;
-      const eff = def.effect || {};
-      if (typeof eff.healHp === 'number' && eff.healHp > 0) {
-        const healed = Math.min(actor.maxHp - actor.hp, eff.healHp);
-        actor.hp += healed;
-        healedAmount += healed;
-        parts.push(`${healed} HP`);
-      }
-      if (typeof eff.healPp === 'number' && eff.healPp > 0) {
-        const healed = Math.min(actor.maxPp - actor.pp, eff.healPp);
-        actor.pp += healed;
-        parts.push(`${healed} PP`);
-      }
-      events.push({ text: `${actor.name} uses ${def.name} and recovers ${parts.join(' and ')}.`, type: 'item', target: key, amount: healedAmount });
-      continue;
-    }
-
-    if (action.type === 'defend') {
-      events.push({ text: `${actor.name} braces for impact.`, type: 'defend', target: key });
-      continue;
-    }
-
-    if (action.type === 'flee') {
-      const res = rollDuelFlee(rng, effectiveDuelStat(actor, 'spd'), effectiveDuelStat(target, 'spd'));
-      if (res.ok) {
+    if (res.outcome) {
+      state.phase = 'over';
+      state.outcome = res.outcome.status === 'fled' ? 'fled' : 'defeat';
+      state.winnerKey = res.outcome.winnerKey ?? res.outcome.winnerKeys?.[0];
+      state.loserKey = res.outcome.loserKey ?? res.outcome.loserKeys?.[0];
+      if (res.outcome.fledKey) state.fledKey = res.outcome.fledKey;
+    } else if (state.phase === 'active') {
+      const outcome = combat.checkOutcome({
+        rules,
+        mode: 'duel',
+        units,
+        order: [...state.seats],
+      });
+      if (outcome.status !== 'ongoing') {
         state.phase = 'over';
-        state.outcome = 'fled';
-        state.fledKey = key;
-        state.winnerKey = oppKey;
-        events.push({ text: `${actor.name} escapes the duel!`, type: 'flee', big: true, source: key });
-      } else {
-        events.push({ text: `${actor.name} tries to flee, but ${target.name} blocks the way!`, type: 'flee', source: key });
+        state.outcome = 'defeat';
+        state.winnerKey = outcome.winnerKeys[0];
+        state.loserKey = outcome.loserKeys.includes(key) ? key : outcome.loserKeys[0];
       }
-      continue;
     }
   }
 

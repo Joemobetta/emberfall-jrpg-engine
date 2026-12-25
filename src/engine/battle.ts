@@ -1,6 +1,5 @@
-/** Turn-based battle engine. All actions resolve in speed order each round. */
+/** Turn-based battle engine. All rule math and action resolution come from the active combat module. */
 import type {
-  AbilityDef,
   EnemyMoveDef,
   EnemySpeciesDef,
   GameDb,
@@ -16,14 +15,13 @@ import {
   type LevelUpResult,
 } from './stats';
 import {
-  consumeSpiritsForSummon,
-  getStandbyCount,
   getSpiritDef,
-  setSpiritMode,
   settleSpiritsAfterBattle,
   tickSpiritRecovery,
 } from './spirits';
 import { nextRandom } from './rng';
+import { getActiveCombat } from './combat';
+import type { CombatAction, CombatDefs, CombatModule, CombatState, CombatUnit, TurnOrderUnit } from '../../shared/combat';
 
 export type BattlePhase = 'input' | 'victory' | 'defeat' | 'fled';
 export type BuffStat = 'atk' | 'def' | 'spd';
@@ -96,17 +94,16 @@ export type TurnActor =
   | { side: 'party'; id: string; spd: number; tie: number }
   | { side: 'enemy'; uid: string; spd: number; tie: number };
 
-const ELEMENT_BEATS: Record<string, string> = { ember: 'moss', moss: 'tide', tide: 'ember' };
-
-/** Incoming elemental attacks hit harder against the element they dominate. */
+/** Incoming elemental attacks: asks the active module for the element multiplier. */
 export function incomingAffinity(attackElement: string | undefined, targetElement: string): number {
-  if (!attackElement) return 1;
-  return ELEMENT_BEATS[attackElement] === targetElement ? 1.25 : 1;
+  const combat = getActiveCombat();
+  return combat.affinity({ rules: combat.rules, attackElement, targetElement });
 }
 
+/** Outgoing attacks against an enemy: enemy affinities override the module element chart. */
 export function outgoingAffinity(enemy: BattleEnemy, element: string | undefined): number {
-  if (!element) return 1;
-  return enemy.affinities?.[element] ?? 1;
+  const combat = getActiveCombat();
+  return combat.affinity({ rules: combat.rules, attackElement: element, targetElement: enemy.element, targetAffinities: enemy.affinities });
 }
 
 export interface DamageParams {
@@ -117,27 +114,29 @@ export interface DamageParams {
   affinity?: number;
   defend?: boolean;
   ward?: boolean;
+  crit?: boolean;
 }
 
-/**
- * Core damage formula (all integer steps, minimum 1):
- *   floor(atk * power / 100 - def * 0.4) * variance * affinity
- * Defending halves it. An active ward reduces it to 10%.
- * Normal attacks use power 100. Abilities use 130-200. Summons use 260.
- */
+/** Damage maths: delegates to the active combat module. */
 export function computeDamage(p: DamageParams): number {
-  const variance = p.variance ?? 1;
-  const affinity = p.affinity ?? 1;
-  let value = Math.max(1, Math.floor(p.atk * (p.power / 100) - p.def * 0.4));
-  value = Math.max(1, Math.floor(value * variance * affinity));
-  if (p.defend) value = Math.max(1, Math.floor(value * 0.5));
-  if (p.ward) value = Math.max(1, Math.floor(value * 0.1));
-  return Math.max(1, value);
+  const combat = getActiveCombat();
+  return combat.damage({
+    rules: combat.rules,
+    atk: p.atk,
+    power: p.power,
+    def: p.def,
+    variance: p.variance ?? 1,
+    affinity: p.affinity ?? 1,
+    defend: Boolean(p.defend),
+    ward: Boolean(p.ward),
+    crit: Boolean(p.crit),
+  });
 }
 
 function buffMult(battle: BattleState, charId: string, stat: BuffStat): number {
   const b = battle.buffs[charId]?.[stat];
-  return 1 + 0.25 * (b?.amount ?? 0);
+  const pct = getActiveCombat().rules.heal.buffPct;
+  return 1 + pct * (b?.amount ?? 0);
 }
 
 export function effectiveStat(db: GameDb, state: GameState, battle: BattleState, charId: string, stat: 'atk' | 'def' | 'spd'): number {
@@ -153,17 +152,34 @@ export function getAliveEnemies(battle: BattleState): BattleEnemy[] {
   return battle.enemies.filter((e) => e.alive);
 }
 
-/** Speed order for the round. Ties break in party order, then enemy order. */
+/** Speed order for the round, asked from the active combat module. */
 export function getTurnOrder(db: GameDb, state: GameState, battle: BattleState): TurnActor[] {
+  const combat = getActiveCombat();
   const actors: TurnActor[] = [];
+  const units: TurnOrderUnit[] = [];
   state.party.forEach((m, i) => {
-    if (m.hp > 0) actors.push({ side: 'party', id: m.id, spd: effectiveStat(db, state, battle, m.id, 'spd'), tie: i });
+    if (m.hp > 0) {
+      actors.push({ side: 'party', id: m.id, spd: effectiveStat(db, state, battle, m.id, 'spd'), tie: i });
+      units.push({
+        key: m.id,
+        side: 'party' as const,
+        spd: effectiveStat(db, state, battle, m.id, 'spd'),
+        baseSpd: computeStats(db, state, m.id).spd,
+        tie: i,
+        alive: true,
+      });
+    }
   });
   battle.enemies.forEach((e, i) => {
-    if (e.alive) actors.push({ side: 'enemy', uid: e.uid, spd: e.spd, tie: 100 + i });
+    if (e.alive) {
+      actors.push({ side: 'enemy', uid: e.uid, spd: e.spd, tie: 100 + i });
+      units.push({ key: e.uid, side: 'enemy' as const, spd: e.spd, baseSpd: e.spd, tie: 100 + i, alive: true });
+    }
   });
-  actors.sort((a, b) => (b.spd !== a.spd ? b.spd - a.spd : a.tie - b.tie));
-  return actors;
+  const order = combat.turnOrder({ rules: combat.rules, units });
+  const byKey = new Map<string, TurnActor>();
+  for (const a of actors) byKey.set(a.side === 'party' ? a.id : a.uid, a);
+  return order.map((k) => byKey.get(k)).filter((a): a is TurnActor => Boolean(a));
 }
 
 function makeEnemyInstance(db: GameDb, species: EnemySpeciesDef, index: number): BattleEnemy {
@@ -222,12 +238,158 @@ function event(events: BattleEvent[], text: string, type: BattleEvent['type'] = 
   events.push({ text, type, ...extra });
 }
 
-function findEnemyTarget(battle: BattleState, uid: string | undefined): BattleEnemy | null {
-  if (uid) {
-    const found = battle.enemies.find((e) => e.uid === uid && e.alive);
-    if (found) return found;
+function combatDefs(db: GameDb, battle: BattleState): CombatDefs {
+  const abilities: NonNullable<CombatDefs['abilities']> = {};
+  for (const a of db.abilities) {
+    abilities[a.id] = {
+      id: a.id,
+      name: a.name,
+      kind: a.kind,
+      element: a.element,
+      ppCost: a.ppCost,
+      power: a.power,
+      target: a.target,
+      stat: (a as any).stat,
+      amount: (a as any).amount,
+      duration: (a as any).duration,
+    };
   }
-  return battle.enemies.find((e) => e.alive) || null;
+  const items: NonNullable<CombatDefs['items']> = {};
+  for (const i of db.items) {
+    items[i.id] = { id: i.id, name: i.name, kind: i.kind, usableInBattle: i.usableInBattle, target: i.target, effect: i.effect };
+  }
+  const tools: NonNullable<CombatDefs['tools']> = {};
+  for (const t of db.tools) {
+    tools[t.id] = { id: t.id, name: t.name, battle: t.battle ? { kind: t.battle.kind, power: t.battle.power, element: t.battle.element, target: t.battle.target } : null };
+  }
+  const moves: NonNullable<CombatDefs['moves']> = {};
+  for (const e of battle.enemies) {
+    for (const m of e.moves) {
+      moves[m.id] = { id: m.id, name: m.name, kind: m.kind, element: m.element, power: m.power, target: m.target };
+    }
+  }
+  const spirits: NonNullable<CombatDefs['spirits']> = {};
+  for (const s of db.spirits) spirits[s.id] = { id: s.id, name: s.name, element: s.element };
+  const summons: NonNullable<CombatDefs['summons']> = {};
+  for (const s of db.summons) {
+    summons[s.id] = { id: s.id, name: s.name, element: s.element, cost: s.cost, power: s.power, target: s.target, recoveryTurns: s.recoveryTurns };
+  }
+  return { abilities, items, tools, moves, spirits, summons };
+}
+
+function spiritSlots(db: GameDb, state: GameState) {
+  return Object.entries(state.spirits).map(([id, sp]) => ({
+    id,
+    element: getSpiritDef(db, id)?.element || '',
+    mode: sp.mode,
+    ...(sp.recoveryTurns !== undefined ? { recoveryTurns: sp.recoveryTurns } : {}),
+    ...(sp.owner ? { owner: sp.owner } : {}),
+    ...((sp as any).charge !== undefined ? { charge: (sp as any).charge } : {}),
+  }));
+}
+
+function applySpiritSlots(state: GameState, slots: { id: string; mode: string; recoveryTurns?: number; charge?: number }[]): void {
+  for (const s of slots) {
+    const live = state.spirits[s.id];
+    if (!live) continue;
+    live.mode = s.mode as any;
+    if (s.recoveryTurns !== undefined) live.recoveryTurns = s.recoveryTurns;
+    else delete live.recoveryTurns;
+    if (s.charge !== undefined) (live as any).charge = s.charge;
+    else delete (live as any).charge;
+  }
+}
+
+/** Build plain combat units from the current game state (party first, then enemies). */
+function makeCombatState(db: GameDb, state: GameState, battle: BattleState): CombatState {
+  const units: Record<string, CombatUnit> = {};
+  const order: string[] = [];
+  for (const m of state.party) {
+    const stats = computeStats(db, state, m.id);
+    const char = db.characters.find((c) => c.id === m.id);
+    const buffs: Record<string, { amount: number; turns: number }> = {};
+    for (const stat of ['atk', 'def', 'spd'] as BuffStat[]) {
+      const b = battle.buffs[m.id]?.[stat];
+      if (b) buffs[stat] = { amount: b.amount, turns: b.turns };
+    }
+    units[m.id] = {
+      key: m.id,
+      name: characterName(db, m.id),
+      side: 'party',
+      hp: m.hp,
+      maxHp: m.maxHp,
+      pp: m.pp,
+      maxPp: m.maxPp,
+      atk: effectiveStat(db, state, battle, m.id, 'atk'),
+      def: effectiveStat(db, state, battle, m.id, 'def'),
+      spd: effectiveStat(db, state, battle, m.id, 'spd'),
+      baseSpd: stats.spd,
+      level: m.level,
+      element: char?.element || 'none',
+      defending: Boolean(battle.defending[m.id]),
+      alive: m.hp > 0,
+      ward: false,
+      abilities: getBattleAbilities(db, state, m.id).map((a) => a.id),
+      buffs,
+    };
+    order.push(m.id);
+  }
+  for (const e of battle.enemies) {
+    units[e.uid] = {
+      key: e.uid,
+      name: e.name,
+      side: 'enemy',
+      hp: e.hp,
+      maxHp: e.maxHp,
+      pp: 0,
+      maxPp: 0,
+      atk: e.atk,
+      def: e.def,
+      spd: e.spd,
+      baseSpd: e.spd,
+      level: e.level,
+      element: e.element,
+      affinities: { ...e.affinities },
+      defending: false,
+      alive: e.alive,
+      ward: e.ward,
+      abilities: [],
+      buffs: {},
+    };
+    order.push(e.uid);
+  }
+  return {
+    units,
+    order,
+    mode: 'battle',
+    round: battle.round,
+    inventory: state.inventory,
+    tools: state.tools as unknown as Record<string, number>,
+    spirits: Object.fromEntries(spiritSlots(db, state).map((s) => [s.id, s])),
+    canFlee: battle.canFlee,
+  };
+}
+
+/** Copy resolved unit changes back into the party, enemies and buff table. */
+function syncCombatState(state: GameState, battle: BattleState, cstate: CombatState): void {
+  for (const m of state.party) {
+    const u = cstate.units[m.id];
+    if (!u) continue;
+    m.hp = Math.max(0, Math.min(m.maxHp, Math.floor(u.hp)));
+    m.pp = Math.max(0, Math.min(m.maxPp, Math.floor(u.pp)));
+    const bucket: Partial<Record<BuffStat, BuffState>> = {};
+    for (const stat of ['atk', 'def', 'spd'] as BuffStat[]) {
+      const b = u.buffs?.[stat];
+      if (b && b.amount > 0 && b.turns > 0) bucket[stat] = { amount: b.amount, turns: b.turns };
+    }
+    battle.buffs[m.id] = bucket;
+  }
+  for (const e of battle.enemies) {
+    const u = cstate.units[e.uid];
+    if (!u) continue;
+    e.hp = Math.max(0, Math.min(e.maxHp, Math.floor(u.hp)));
+    e.alive = u.alive !== false && e.hp > 0;
+  }
 }
 
 function hitEnemy(
@@ -241,189 +403,23 @@ function hitEnemy(
   events: BattleEvent[],
   verb = 'takes',
 ): number {
+  const combat = getActiveCombat();
+  const rules = combat.rules;
   const atk = effectiveStat(db, state, battle, member.id, 'atk');
-  const variance = 0.9 + nextRandom(battle) * 0.2;
+  const critChance = rules.crit?.chance ?? 0;
+  const crit = critChance > 0 && nextRandom(battle) < critChance;
+  const span = Number((rules.damage.varianceMax - rules.damage.varianceMin).toFixed(12));
+  const variance = rules.damage.varianceMin + nextRandom(battle) * span;
   const affinity = outgoingAffinity(enemy, element);
-  const dmg = computeDamage({ atk, power, def: enemy.def, variance, affinity, ward: enemy.ward });
+  const dmg = computeDamage({ atk, power, def: enemy.def, variance, affinity, ward: enemy.ward, crit });
   enemy.hp = Math.max(0, enemy.hp - dmg);
-  const wardNote = enemy.ward ? ' The Gloom Ward absorbs most of the blow.' : '';
+  const wardNote = enemy.ward && rules.damage.wardMultiplier < 1 ? ' The Gloom Ward absorbs most of the blow.' : '';
   event(events, `${enemy.name} ${verb} ${dmg} damage.${wardNote}`, 'damage', { target: enemy.uid, amount: dmg });
   if (enemy.hp <= 0 && enemy.alive) {
     enemy.alive = false;
     event(events, `${enemy.name} falls!`, 'damage', { target: enemy.uid });
   }
   return dmg;
-}
-
-function basicAttack(db: GameDb, state: GameState, battle: BattleState, member: PartyMember, targetUid: string | undefined, events: BattleEvent[]): void {
-  const enemy = findEnemyTarget(battle, targetUid);
-  const name = characterName(db, member.id);
-  if (!enemy) return;
-  event(events, `${name} attacks ${enemy.name}!`, 'info');
-  hitEnemy(db, state, battle, member, enemy, 100, undefined, events);
-}
-
-function healMember(member: PartyMember, amount: number): number {
-  const before = member.hp;
-  member.hp = Math.min(member.maxHp, member.hp + Math.max(0, amount));
-  return member.hp - before;
-}
-
-function doPartyAbility(
-  db: GameDb,
-  state: GameState,
-  battle: BattleState,
-  member: PartyMember,
-  def: AbilityDef,
-  action: { target?: string },
-  events: BattleEvent[],
-): void {
-  const name = characterName(db, member.id);
-  if (member.pp < def.ppCost) {
-    event(events, `${name} does not have enough PP for ${def.name}!`, 'info');
-    basicAttack(db, state, battle, member, action.target, events);
-    return;
-  }
-  member.pp = Math.max(0, member.pp - def.ppCost);
-  event(events, `${name} casts ${def.name}!`, 'info');
-
-  if (def.kind === 'damage') {
-    if (def.target === 'all-enemies') {
-      for (const enemy of getAliveEnemies(battle)) {
-        hitEnemy(db, state, battle, member, enemy, def.power, def.element, events);
-      }
-    } else {
-      const enemy = findEnemyTarget(battle, action.target);
-      if (enemy) hitEnemy(db, state, battle, member, enemy, def.power, def.element, events);
-    }
-    return;
-  }
-
-  if (def.kind === 'heal') {
-    const healAmount = Math.max(1, Math.floor(def.power + member.level * 2));
-    if (def.target === 'all-allies') {
-      for (const ally of getAliveParty(state)) {
-        const healed = healMember(ally, healAmount);
-        event(events, `${characterName(db, ally.id)} recovers ${healed} HP.`, 'heal', { target: ally.id, amount: healed });
-      }
-    } else {
-      let target = state.party.find((m) => m.id === action.target && m.hp > 0);
-      if (!target) target = member;
-      const healed = healMember(target, healAmount);
-      event(events, `${characterName(db, target.id)} recovers ${healed} HP.`, 'heal', { target: target.id, amount: healed });
-    }
-    return;
-  }
-
-  if (def.kind === 'buff') {
-    const stat = def.stat || 'atk';
-    const targets: PartyMember[] = [];
-    if (def.target === 'all-allies') targets.push(...getAliveParty(state));
-    else if (def.target === 'self') targets.push(member);
-    else {
-      const target = state.party.find((m) => m.id === action.target && m.hp > 0);
-      targets.push(target || member);
-    }
-    for (const target of targets) {
-      const bucket = (battle.buffs[target.id] ||= {});
-      const cur = bucket[stat];
-      bucket[stat] = { amount: Math.min(2, (cur?.amount ?? 0) + (def.amount ?? 1)), turns: def.duration ?? 3 };
-      event(events, `${characterName(db, target.id)}'s ${stat.toUpperCase()} rises!`, 'buff', { target: target.id });
-    }
-    return;
-  }
-
-  event(events, `Nothing happens.`, 'info');
-}
-
-function doPartyItem(
-  db: GameDb,
-  state: GameState,
-  battle: BattleState,
-  member: PartyMember,
-  itemId: string,
-  targetId: string | undefined,
-  events: BattleEvent[],
-): void {
-  const name = characterName(db, member.id);
-  const item = db.items.find((i) => i.id === itemId);
-  if (!item || (state.inventory[itemId] || 0) <= 0) {
-    event(events, `${name} reaches for ${item?.name || 'an item'}, but there is none left.`, 'info');
-    return;
-  }
-  if (!item.usableInBattle) {
-    event(events, `${item.name} cannot be used in battle.`, 'info');
-    return;
-  }
-  let target = state.party.find((m) => m.id === targetId);
-  if (!target) target = member;
-  const eff = item.effect || {};
-  const targetName = characterName(db, target.id);
-  let used = false;
-  const parts: string[] = [];
-  if (eff.revive) {
-    if (target.hp <= 0) {
-      target.hp = Math.max(1, Math.floor(target.maxHp * eff.revive));
-      used = true;
-      parts.push(`${targetName} is revived!`);
-    } else {
-      parts.push(`${targetName} is not fallen.`);
-    }
-  } else if (target.hp <= 0) {
-    parts.push(`${targetName} has fallen.`);
-  } else {
-    if (eff.healHp) {
-      const healed = healMember(target, eff.healHp);
-      if (healed > 0) {
-        used = true;
-        parts.push(`${targetName} recovers ${healed} HP.`);
-      }
-    }
-    if (eff.healPp) {
-      const before = target.pp;
-      target.pp = Math.min(target.maxPp, target.pp + eff.healPp);
-      const gained = target.pp - before;
-      if (gained > 0) {
-        used = true;
-        parts.push(`${targetName} recovers ${gained} PP.`);
-      }
-    }
-    if (!eff.healHp && !eff.healPp) parts.push('Nothing happens.');
-  }
-  if (!used) {
-    event(events, `${name} considers the ${item.name}, but ${parts.join(' ').toLowerCase() || 'nothing happens.'}`, 'info');
-    return;
-  }
-  state.inventory[itemId]--;
-  if (state.inventory[itemId] <= 0) delete state.inventory[itemId];
-  event(events, `${name} uses ${item.name}. ${parts.join(' ')}`, 'heal', { target: target.id });
-}
-
-function doPartyTool(
-  db: GameDb,
-  state: GameState,
-  battle: BattleState,
-  member: PartyMember,
-  toolId: string,
-  targetUid: string | undefined,
-  events: BattleEvent[],
-): void {
-  const name = characterName(db, member.id);
-  const def = db.tools.find((t) => t.id === toolId);
-  if (!def || !state.tools[toolId]) {
-    event(events, `${name} does not have that tool.`, 'info');
-    return;
-  }
-  const profile = def.battle;
-  if (!profile || profile.kind !== 'damage') {
-    event(events, `${def.name} has no use in battle.`, 'info');
-    return;
-  }
-  event(events, `${name} uses the ${def.name}!`, 'tool');
-  const targets = profile.target === 'all-enemies' ? getAliveEnemies(battle) : [findEnemyTarget(battle, targetUid)].filter((e): e is BattleEnemy => Boolean(e));
-  for (const enemy of targets) {
-    hitEnemy(db, state, battle, member, enemy, profile.power ?? 100, profile.element, events);
-  }
 }
 
 function doPartySpirit(db: GameDb, state: GameState, battle: BattleState, member: PartyMember, spiritId: string, events: BattleEvent[]): void {
@@ -443,11 +439,23 @@ function doPartySpirit(db: GameDb, state: GameState, battle: BattleState, member
     event(events, `${def.name} is still recovering.`, 'info');
     return;
   }
+  const combat = getActiveCombat();
+  const rules = combat.rules;
+  if (!rules.spirit.enabled) {
+    event(events, `${name} reaches for ${def.name}, but this combat module has no Aetherlings.`, 'info');
+    return;
+  }
   const classBefore = computeStats(db, state, member.id).className;
-  const nextMode = sp.mode === 'set' ? 'standby' : 'set';
-  setSpiritMode(db, state, spiritId, nextMode);
+  const res = combat.spirit({ rules, op: 'toggle', slots: spiritSlots(db, state), spiritId });
+  if (!res.ok) {
+    event(events, `${def.name} cannot change stance.`, 'info');
+    return;
+  }
+  applySpiritSlots(state, res.slots);
+  syncPartyStats(db, state);
   const classAfter = computeStats(db, state, member.id).className;
   const classNote = classAfter !== classBefore ? ` ${name}'s class becomes ${classAfter}.` : '';
+  const nextMode = state.spirits[spiritId].mode;
   event(
     events,
     nextMode === 'standby' ? `${name} sets ${def.name} to Standby.${classNote}` : `${name} calls ${def.name} back to Set.${classNote}`,
@@ -462,179 +470,45 @@ function doPartySummon(db: GameDb, state: GameState, battle: BattleState, member
     event(events, 'Nothing answers the call.', 'info');
     return;
   }
-  if (getStandbyCount(db, state, summon.element) < summon.cost) {
+  const combat = getActiveCombat();
+  const rules = combat.rules;
+  if (!rules.spirit.enabled) {
+    event(events, `${name} calls for ${summon.name}, but this combat module has no Aetherlings.`, 'info');
+    return;
+  }
+  const res = combat.spirit({
+    rules,
+    op: 'release',
+    slots: spiritSlots(db, state),
+    element: summon.element,
+    cost: summon.cost,
+    recoveryTurns: summon.recoveryTurns ?? rules.spirit.recoveryTurns,
+  });
+  if (!res.ok) {
     event(events, `${name} calls for ${summon.name}, but there are not enough Standby ${summon.element} Aetherlings.`, 'info');
     return;
   }
-  const consumed = consumeSpiritsForSummon(db, state, summon);
-  if (!consumed) return;
-  const names = consumed.map((id) => getSpiritDef(db, id)?.name || id).join(', ');
+  applySpiritSlots(state, res.slots);
+  syncPartyStats(db, state);
+  const names = res.affected.map((id) => getSpiritDef(db, id)?.name || id).join(', ');
   event(events, `${name} summons ${summon.name}! ${names} slip into recovery.`, 'summon', { big: true });
   for (const enemy of getAliveEnemies(battle)) {
     hitEnemy(db, state, battle, member, enemy, summon.power, summon.element, events);
   }
 }
 
-function attemptFlee(db: GameDb, state: GameState, battle: BattleState, member: PartyMember, events: BattleEvent[]): void {
-  const name = characterName(db, member.id);
-  if (!battle.canFlee) {
-    event(events, `${name} tries to flee, but there is no escape from this foe!`, 'flee');
-    return;
-  }
-  const partySpd = getAliveParty(state).reduce((s, m) => s + effectiveStat(db, state, battle, m.id, 'spd'), 0) / Math.max(1, getAliveParty(state).length);
-  const enemies = getAliveEnemies(battle);
-  const enemySpd = enemies.reduce((s, e) => s + e.spd, 0) / Math.max(1, enemies.length);
-  const chance = Math.max(0.15, Math.min(0.95, 0.5 + (partySpd - enemySpd) * 0.04));
-  if (nextRandom(battle) < chance) {
-    battle.phase = 'fled';
-    event(events, `${name} leads the party away!`, 'flee');
-  } else {
-    event(events, `${name} tries to flee, but the enemy cuts off the path!`, 'flee');
-  }
-}
-
-function doPartyAction(
-  db: GameDb,
-  state: GameState,
-  battle: BattleState,
-  member: PartyMember,
-  action: BattleAction,
-  events: BattleEvent[],
-): void {
-  const name = characterName(db, member.id);
-  switch (action.type) {
-    case 'attack':
-      basicAttack(db, state, battle, member, action.target, events);
-      break;
-    case 'ability': {
-      const def = db.abilities.find((a) => a.id === action.abilityId);
-      const known = getBattleAbilities(db, state, member.id).some((a) => a.id === action.abilityId);
-      if (!def || !known) {
-        event(events, `${name} does not know that ability.`, 'info');
-        basicAttack(db, state, battle, member, action.target, events);
-        break;
-      }
-      doPartyAbility(db, state, battle, member, def, action, events);
-      break;
-    }
-    case 'item':
-      doPartyItem(db, state, battle, member, action.itemId, action.target, events);
-      break;
-    case 'tool':
-      doPartyTool(db, state, battle, member, action.toolId, action.target, events);
-      break;
-    case 'defend':
-      event(events, `${name} braces for impact.`, 'defend');
-      break;
-    case 'flee':
-      attemptFlee(db, state, battle, member, events);
-      break;
-    case 'spirit':
-      doPartySpirit(db, state, battle, member, action.spiritId, events);
-      break;
-    case 'summon':
-      doPartySummon(db, state, battle, member, action.summonId, events);
-      break;
-    default:
-      event(events, `${name} hesitates.`, 'info');
-  }
-}
-
-function pickPartyTarget(db: GameDb, state: GameState, battle: BattleState, enemy: BattleEnemy, targeting: string | undefined): PartyMember | null {
-  const alive = getAliveParty(state);
-  if (!alive.length) return null;
-  if (targeting === 'lowest') {
-    return [...alive].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
-  }
-  if (targeting === 'first') return alive[0];
-  const idx = Math.floor(nextRandom(battle) * alive.length) % alive.length;
-  return alive[idx];
-}
-
-function enemyDamageParty(
-  db: GameDb,
-  state: GameState,
-  battle: BattleState,
-  enemy: BattleEnemy,
-  target: PartyMember,
-  power: number,
-  element: string | undefined,
-  events: BattleEvent[],
-  attackLabel?: string,
-): void {
-  const stats = computeStats(db, state, target.id);
-  const def = Math.max(1, Math.floor(stats.def * buffMult(battle, target.id, 'def')));
-  const targetElement = db.characters.find((c) => c.id === target.id)?.element || 'none';
-  const variance = 0.9 + nextRandom(battle) * 0.2;
-  const dmg = computeDamage({
-    atk: enemy.atk,
-    power,
-    def,
-    variance,
-    affinity: incomingAffinity(element, targetElement),
-    defend: Boolean(battle.defending[target.id]),
-  });
-  target.hp = Math.max(0, target.hp - dmg);
-  const targetName = characterName(db, target.id);
-  const note = battle.defending[target.id] ? ' (defending)' : '';
-  if (attackLabel) event(events, `${attackLabel} ${targetName} takes ${dmg} damage.${note}`, 'damage', { target: target.id, amount: dmg });
-  else event(events, `${targetName} takes ${dmg} damage.${note}`, 'damage', { target: target.id, amount: dmg });
-  if (target.hp <= 0) event(events, `${targetName} falls!`, 'damage', { target: target.id });
-}
-
-function doEnemyAction(db: GameDb, state: GameState, battle: BattleState, enemy: BattleEnemy, events: BattleEvent[]): void {
-  // Ward timers tick at the start of the enemy's own turn.
-  if (enemy.wardBreakTurns > 0) {
-    enemy.wardBreakTurns -= 1;
-    if (enemy.wardBreakTurns <= 0 && enemy.wardRegen) {
-      enemy.wardBreakTurns = 0;
-      if (!enemy.ward) {
-        enemy.ward = true;
-        event(events, `The Gloom Ward knits itself back together around ${enemy.name}!`, 'system');
-      }
-    }
-  }
-
-  const pattern = enemy.ai.pattern?.length ? enemy.ai.pattern : ['attack'];
-  const choice = pattern[enemy.turnCount % pattern.length];
-  enemy.turnCount += 1;
-
-  if (choice === 'defend') {
-    event(events, `${enemy.name} guards its weak point.`, 'defend');
-    return;
-  }
-
-  const move = choice === 'attack' ? null : enemy.moves.find((m) => m.id === choice);
-  if (move) {
-    if (move.kind === 'heal') {
-      const before = enemy.hp;
-      enemy.hp = Math.min(enemy.maxHp, enemy.hp + Math.max(1, Math.floor(move.power + enemy.level * 2)));
-      event(events, `${enemy.name} uses ${move.name} and recovers ${enemy.hp - before} HP.`, 'heal', { target: enemy.uid });
-      return;
-    }
-    if (move.target === 'all') {
-      event(events, `${enemy.name} uses ${move.name}!`, 'enemy', { source: enemy.uid });
-      for (const target of [...getAliveParty(state)]) {
-        enemyDamageParty(db, state, battle, enemy, target, move.power, move.element, events);
-      }
-    } else {
-      const target = pickPartyTarget(db, state, battle, enemy, enemy.ai.targeting);
-      if (!target) return;
-      event(events, `${enemy.name} uses ${move.name} on ${characterName(db, target.id)}!`, 'enemy', { source: enemy.uid });
-      enemyDamageParty(db, state, battle, enemy, target, move.power, move.element, events);
-    }
-    return;
-  }
-
-  const target = pickPartyTarget(db, state, battle, enemy, enemy.ai.targeting);
-  if (!target) return;
-  event(events, `${enemy.name} attacks ${characterName(db, target.id)}!`, 'enemy', { source: enemy.uid });
-  enemyDamageParty(db, state, battle, enemy, target, 100, undefined, events);
+function opponentAliveCandidates(units: Record<string, CombatUnit>, order: string[], side: 'party' | 'enemy') {
+  return order
+    .map((k) => units[k])
+    .filter((u): u is CombatUnit => Boolean(u) && u.side === side && u.hp > 0 && u.alive !== false)
+    .sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key))
+    .map((u) => ({ key: u.key, hp: u.hp, maxHp: u.maxHp, alive: u.alive !== false }));
 }
 
 /**
  * Resolve one full round. Every living party member acts (missing actions become Defend),
- * enemies act by their AI pattern, and all actors act in speed order.
+ * enemies act by their AI pattern, and all actors act in speed order from the active
+ * combat module. Each action is resolved by module.resolveAction into events.
  */
 export function resolveRound(
   db: GameDb,
@@ -644,6 +518,9 @@ export function resolveRound(
 ): BattleEvent[] {
   const events: BattleEvent[] = [];
   if (battle.phase !== 'input') return events;
+  const combat: CombatModule = getActiveCombat();
+  const rules = combat.rules;
+  const defs = combatDefs(db, battle);
   battle.round += 1;
   battle.defending = {};
   event(events, `Round ${battle.round}`, 'round');
@@ -654,15 +531,45 @@ export function resolveRound(
     if (m.hp > 0 && action?.type === 'defend') battle.defending[m.id] = true;
   }
 
+  const random = (): number => nextRandom(battle);
   const order = getTurnOrder(db, state, battle);
   for (const actor of order) {
     if (battle.phase !== 'input') break;
     if (actor.side === 'party') {
       const member = state.party.find((m) => m.id === actor.id);
       if (!member || member.hp <= 0) continue;
-      const action = actionsByChar[member.id] || { type: 'defend' };
-      doPartyAction(db, state, battle, member, action, events);
-      if ((battle.phase as BattlePhase) === 'fled') break;
+      const action = actionsByChar[member.id] || { type: 'defend' as const };
+      if (action.type === 'spirit' || action.type === 'summon') {
+        if (action.type === 'spirit') doPartySpirit(db, state, battle, member, action.spiritId, events);
+        else doPartySummon(db, state, battle, member, action.summonId, events);
+      } else {
+        const cstate = makeCombatState(db, state, battle);
+        const res = combat.resolveAction({
+          rules,
+          actorKey: member.id,
+          action: action as CombatAction,
+          state: cstate,
+          defs,
+          random,
+        });
+        for (const ev of res.events || []) events.push(ev as BattleEvent);
+        syncCombatState(state, battle, cstate);
+        if (res.outcome?.status === 'fled') {
+          battle.phase = 'fled';
+          break;
+        }
+        const outcome = combat.checkOutcome({
+          rules,
+          mode: 'battle',
+          units: cstate.units,
+          order: cstate.order,
+        });
+        if (outcome.status === 'victory') {
+          battle.phase = 'victory';
+          event(events, 'Victory!', 'system', { big: true });
+          break;
+        }
+      }
       if (getAliveEnemies(battle).length === 0) {
         battle.phase = 'victory';
         event(events, 'Victory!', 'system', { big: true });
@@ -671,8 +578,65 @@ export function resolveRound(
     } else {
       const enemy = battle.enemies.find((e) => e.uid === actor.uid);
       if (!enemy || !enemy.alive) continue;
-      doEnemyAction(db, state, battle, enemy, events);
-      if (getAliveParty(state).length === 0) {
+
+      // Ward timers tick at the start of the enemy's own turn.
+      if (enemy.wardBreakTurns > 0) {
+        enemy.wardBreakTurns -= 1;
+        if (enemy.wardBreakTurns <= 0 && enemy.wardRegen) {
+          enemy.wardBreakTurns = 0;
+          if (!enemy.ward) {
+            enemy.ward = true;
+            event(events, `The Gloom Ward knits itself back together around ${enemy.name}!`, 'system');
+          }
+        }
+      }
+
+      const pattern = enemy.ai.pattern?.length ? enemy.ai.pattern : ['attack'];
+      const choice = pattern[enemy.turnCount % pattern.length];
+      enemy.turnCount += 1;
+
+      const cstate = makeCombatState(db, state, battle);
+      const partyCandidates = opponentAliveCandidates(cstate.units, cstate.order, 'party');
+      const pickTarget = (): string | undefined =>
+        combat.chooseTarget({
+          rules,
+          actorKey: enemy.uid,
+          candidates: partyCandidates,
+          targeting: enemy.ai.targeting,
+          random,
+        }) || undefined;
+
+      let action: CombatAction;
+      if (choice === 'defend') {
+        action = { type: 'move', moveId: 'defend' };
+      } else {
+        const move = choice === 'attack' ? null : enemy.moves.find((m) => m.id === choice);
+        if (move) {
+          if (move.kind === 'heal') action = { type: 'move', moveId: move.id };
+          else if (move.target === 'all') action = { type: 'move', moveId: move.id };
+          else action = { type: 'move', moveId: move.id, target: pickTarget() };
+        } else {
+          action = { type: 'attack', target: pickTarget() };
+        }
+      }
+
+      const res = combat.resolveAction({
+        rules,
+        actorKey: enemy.uid,
+        action,
+        state: cstate,
+        defs,
+        random,
+      });
+      for (const ev of res.events || []) events.push(ev as BattleEvent);
+      syncCombatState(state, battle, cstate);
+      const outcome = combat.checkOutcome({
+        rules,
+        mode: 'battle',
+        units: cstate.units,
+        order: cstate.order,
+      });
+      if (outcome.status === 'defeat') {
         battle.phase = 'defeat';
         event(events, 'The party falls...', 'system', { big: true });
         break;
@@ -726,9 +690,11 @@ export function awardVictory(db: GameDb, state: GameState, battle: BattleState):
 /** Build a simple auto-action for tests: strongest affordable single-target damage ability, else attack. */
 export function autoActionFor(db: GameDb, state: GameState, battle: BattleState, member: PartyMember, preferSummon = false): BattleAction {
   const target = getAliveEnemies(battle)[0]?.uid;
-  if (preferSummon) {
+  const combat = getActiveCombat();
+  if (preferSummon && combat.rules.spirit.enabled) {
     for (const s of db.summons) {
-      if (getStandbyCount(db, state, s.element) >= s.cost) return { type: 'summon', summonId: s.id };
+      const standby = Object.entries(state.spirits).filter(([id, sp]) => sp.mode === 'standby' && getSpiritDef(db, id)?.element === s.element).length;
+      if (standby >= s.cost) return { type: 'summon', summonId: s.id };
     }
   }
   const abilities = getBattleAbilities(db, state, member.id)
@@ -737,4 +703,3 @@ export function autoActionFor(db: GameDb, state: GameState, battle: BattleState,
   if (abilities.length) return { type: 'ability', abilityId: abilities[0].id, target };
   return { type: 'attack', target };
 }
-

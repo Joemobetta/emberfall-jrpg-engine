@@ -954,6 +954,7 @@ writeJson('lore.json', { entries: loreEntries });
 writeJson('npcs.json', { npcs });
 writeJson('maps/town.json', buildTown());
 writeJson('maps/dungeon.json', buildDungeon());
+writeJson('combat.json', { active: 'sun' });
 
 console.log('Seeded Emberfall Stage 2 demo data:');
 console.log('  data/project.json, characters.json, classes.json, abilities.json, items.json, equipment.json, tools.json');

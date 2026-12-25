@@ -8,6 +8,7 @@
  * a damage number or a fight result.
  */
 import { randomBytes } from 'node:crypto';
+import { getServerCombatInfo } from './combat-runtime.ts';
 import { Room, type Client } from 'colyseus';
 import { DIR_VECTORS, type Dir } from '../../src/engine/types.ts';
 import { hashSeed, makeRng } from '../../src/engine/rng.ts';
@@ -459,6 +460,10 @@ export class DelveRoom extends Room<{ state: DelveState }> {
       loot: withLootNames(player.runLoot, this.content),
       profileItems: getProfileItems(player.guestId),
       result: player.result,
+      combat: (() => {
+        const c = getServerCombatInfo();
+        return { id: c.id, name: c.name, version: c.version, fallback: c.fallback, notice: c.notice };
+      })(),
     };
     client.send('welcome', welcome);
   }

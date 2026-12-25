@@ -227,6 +227,8 @@ export interface DelveWelcomeMessage {
   loot: LootEntry[];
   profileItems: Record<string, number>;
   result?: DelveResult;
+  /** Active combat module on the server (same id as data/combat.json). */
+  combat?: { id: string; name: string; version: string; fallback: boolean; notice?: string | null };
 }
 export interface DelveLootMessage {
   spotId: string;
