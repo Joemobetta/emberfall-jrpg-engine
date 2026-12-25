@@ -1,0 +1,44 @@
+{
+  "encounters": [
+    {
+      "id": "slime_pair",
+      "name": "Moss Slimes",
+      "enemies": [
+        "moss_slime",
+        "moss_slime"
+      ],
+      "expBonus": 2,
+      "goldBonus": 2,
+      "background": "cavern",
+      "music": "battle",
+      "canFlee": true
+    },
+    {
+      "id": "bat_slime",
+      "name": "Gloom Bat & Moss Slime",
+      "enemies": [
+        "gloom_bat",
+        "moss_slime"
+      ],
+      "expBonus": 2,
+      "goldBonus": 2,
+      "background": "cavern",
+      "music": "battle",
+      "canFlee": true
+    },
+    {
+      "id": "bellringer",
+      "name": "The Hollow Bellringer",
+      "enemies": [
+        "hollow_bellringer"
+      ],
+      "expBonus": 0,
+      "goldBonus": 0,
+      "isBoss": true,
+      "canFlee": false,
+      "background": "boss",
+      "music": "boss",
+      "intro": "The bell tolls once. Something turns in the dark."
+    }
+  ]
+}

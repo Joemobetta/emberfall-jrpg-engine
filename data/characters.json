@@ -1,0 +1,180 @@
+{
+  "characters": [
+    {
+      "id": "rin",
+      "name": "Rin",
+      "title": "Wayfarer of the Gale",
+      "element": "gale",
+      "portrait": "rin",
+      "sprite": "rin",
+      "bio": "A calm traveler who reads the wind like a map. Rin keeps the party moving when the road turns strange.",
+      "base": {
+        "maxHp": 52,
+        "maxPp": 22,
+        "atk": 14,
+        "def": 9,
+        "spd": 13,
+        "luck": 6
+      },
+      "growth": {
+        "maxHp": 7,
+        "maxPp": 3,
+        "atk": 2,
+        "def": 1,
+        "spd": 2,
+        "luck": 1
+      },
+      "fieldAbilities": [],
+      "innateAbilities": [
+        "gale_slash"
+      ],
+      "learnset": [
+        {
+          "level": 2,
+          "abilityId": "rally"
+        },
+        {
+          "level": 4,
+          "abilityId": "gale_shear"
+        }
+      ],
+      "startingEquipment": {
+        "weapon": "wanderers_blade",
+        "armor": "cloth_tunic",
+        "accessory": null
+      }
+    },
+    {
+      "id": "mira",
+      "name": "Mira",
+      "title": "Tidecaller",
+      "element": "tide",
+      "portrait": "mira",
+      "sprite": "mira",
+      "bio": "A healer from the coast who came inland chasing a rumor about a singing bell. She worries with her whole heart.",
+      "base": {
+        "maxHp": 44,
+        "maxPp": 28,
+        "atk": 13,
+        "def": 8,
+        "spd": 10,
+        "luck": 6
+      },
+      "growth": {
+        "maxHp": 5,
+        "maxPp": 4,
+        "atk": 1,
+        "def": 1,
+        "spd": 1,
+        "luck": 1
+      },
+      "fieldAbilities": [],
+      "innateAbilities": [
+        "tide_bolt"
+      ],
+      "learnset": [
+        {
+          "level": 2,
+          "abilityId": "mend"
+        },
+        {
+          "level": 4,
+          "abilityId": "tide_crash"
+        }
+      ],
+      "startingEquipment": {
+        "weapon": "tide_rod",
+        "armor": "cloth_tunic",
+        "accessory": null
+      }
+    },
+    {
+      "id": "tobin",
+      "name": "Tobin",
+      "title": "Stoneward",
+      "element": "moss",
+      "portrait": "tobin",
+      "sprite": "tobin",
+      "bio": "A quiet mason with a hammer and an unshakable stance. Tobin trusts floors more than promises.",
+      "base": {
+        "maxHp": 60,
+        "maxPp": 16,
+        "atk": 15,
+        "def": 12,
+        "spd": 7,
+        "luck": 4
+      },
+      "growth": {
+        "maxHp": 8,
+        "maxPp": 2,
+        "atk": 2,
+        "def": 2,
+        "spd": 1,
+        "luck": 1
+      },
+      "fieldAbilities": [],
+      "innateAbilities": [
+        "stone_fist"
+      ],
+      "learnset": [
+        {
+          "level": 2,
+          "abilityId": "bulwark"
+        },
+        {
+          "level": 4,
+          "abilityId": "earth_spire"
+        }
+      ],
+      "startingEquipment": {
+        "weapon": "stone_maul",
+        "armor": "cloth_tunic",
+        "accessory": null
+      }
+    },
+    {
+      "id": "sable",
+      "name": "Sable",
+      "title": "Emberkin",
+      "element": "ember",
+      "portrait": "sable",
+      "sprite": "sable",
+      "bio": "An apprentice lamp-maker with a sharp eye and a sharper temper. Sable collects old keys and older jokes.",
+      "base": {
+        "maxHp": 42,
+        "maxPp": 25,
+        "atk": 13,
+        "def": 8,
+        "spd": 11,
+        "luck": 7
+      },
+      "growth": {
+        "maxHp": 5,
+        "maxPp": 3,
+        "atk": 2,
+        "def": 1,
+        "spd": 2,
+        "luck": 1
+      },
+      "fieldAbilities": [],
+      "innateAbilities": [
+        "ember_dart"
+      ],
+      "learnset": [
+        {
+          "level": 2,
+          "abilityId": "kindle"
+        },
+        {
+          "level": 4,
+          "abilityId": "flare_burst"
+        }
+      ],
+      "startingEquipment": {
+        "weapon": "ember_wand",
+        "armor": "cloth_tunic",
+        "accessory": null
+      }
+    }
+  ]
+}

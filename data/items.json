@@ -1,0 +1,52 @@
+{
+  "items": [
+    {
+      "id": "herb",
+      "name": "Herb",
+      "kind": "consumable",
+      "price": 8,
+      "sell": 4,
+      "usableInField": true,
+      "usableInBattle": true,
+      "target": "ally",
+      "effect": {
+        "healHp": 35
+      },
+      "description": "A bitter mountain leaf. Restores 35 HP to one ally."
+    },
+    {
+      "id": "ether_drop",
+      "name": "Ether Drop",
+      "kind": "consumable",
+      "price": 18,
+      "sell": 9,
+      "usableInField": true,
+      "usableInBattle": true,
+      "target": "ally",
+      "effect": {
+        "healPp": 12
+      },
+      "description": "Sweet sap that hums faintly. Restores 12 PP to one ally."
+    },
+    {
+      "id": "revive_ember",
+      "name": "Revive Ember",
+      "kind": "consumable",
+      "price": 36,
+      "sell": 18,
+      "usableInField": false,
+      "usableInBattle": true,
+      "target": "ally",
+      "effect": {
+        "revive": 0.4
+      },
+      "description": "A coal that remembers its fire. Revives a fallen ally with 40% HP."
+    },
+    {
+      "id": "belfry_key",
+      "name": "Belfry Key",
+      "kind": "key",
+      "description": "An iron key stamped with a bell. It opens the Belfry Door in the aqueduct."
+    }
+  ]
+}

@@ -1,0 +1,307 @@
+{
+  "story": {
+    "chapters": [
+      {
+        "id": "ch1",
+        "title": "The Sunken Bell",
+        "summary": "A wrong note rings beneath Larkspur, and four travelers go down to answer it.",
+        "order": 1,
+        "status": "active"
+      }
+    ],
+    "scenes": [
+      {
+        "id": "opening",
+        "title": "A Bell Out of Tune",
+        "chapterId": "ch1",
+        "order": 1,
+        "status": "complete",
+        "summary": "Maren meets the party in the plaza, explains the wrong bell, and offers supplies.",
+        "mapId": "town",
+        "trigger": "newgame",
+        "links": [
+          "enter_depths",
+          "bellringer_fight"
+        ],
+        "characters": [
+          "rin",
+          "mira",
+          "tobin",
+          "sable",
+          "maren"
+        ],
+        "lore": [],
+        "prose": "Morning comes to Larkspur with a sound no one expects: the Sunken Bell, ringing on its own. Elder Maren feels the note in her teeth. She gives the party herbs and a handful of gold, and asks them to follow the north road down into the old aqueduct.",
+        "event": [
+          {
+            "op": "wait",
+            "ms": 350
+          },
+          {
+            "op": "say",
+            "dialogue": "opening_narration"
+          },
+          {
+            "op": "move",
+            "entity": "npc_maren",
+            "dx": 0,
+            "dy": 2,
+            "wait": true
+          },
+          {
+            "op": "say",
+            "dialogue": "maren_opening"
+          },
+          {
+            "op": "move",
+            "entity": "npc_maren",
+            "dx": 0,
+            "dy": -2,
+            "wait": true
+          },
+          {
+            "op": "giveItem",
+            "itemId": "herb",
+            "count": 1
+          },
+          {
+            "op": "addGold",
+            "amount": 15
+          },
+          {
+            "op": "setVar",
+            "variable": "bells_answered",
+            "value": 1
+          },
+          {
+            "op": "setFlag",
+            "flag": "opening_done"
+          },
+          {
+            "op": "setQuest",
+            "questId": "bell_below",
+            "status": "active"
+          },
+          {
+            "op": "end"
+          }
+        ]
+      },
+      {
+        "id": "accept_quest",
+        "title": "The Elder's Request",
+        "chapterId": "ch1",
+        "order": 2,
+        "status": "complete",
+        "summary": "Choosing \"Yes\" at Maren's offer accepts the quest and gives directions.",
+        "mapId": "town",
+        "links": [
+          "enter_depths"
+        ],
+        "characters": [
+          "maren"
+        ],
+        "lore": [],
+        "prose": "Maren explains the two seals: a block on a switch in the west vault, and a crystal eye in the east hall. The key to the belfry lies beyond the second seal.",
+        "event": [
+          {
+            "op": "setFlag",
+            "flag": "quest_accepted"
+          },
+          {
+            "op": "say",
+            "dialogue": "maren_quest_accept"
+          },
+          {
+            "op": "end"
+          }
+        ]
+      },
+      {
+        "id": "enter_depths",
+        "title": "The Stair Below",
+        "chapterId": "ch1",
+        "order": 3,
+        "status": "complete",
+        "summary": "First step into the aqueduct: marks the quest step and warns the player.",
+        "mapId": "dungeon",
+        "trigger": "step",
+        "triggerFlag": "entered_dungeon",
+        "links": [
+          "bellringer_fight"
+        ],
+        "characters": [
+          "rin"
+        ],
+        "lore": [],
+        "prose": "Cold air rises from the stair. Somewhere below, a bell rope creaks without a hand to pull it.",
+        "event": [
+          {
+            "op": "setFlag",
+            "flag": "entered_dungeon"
+          },
+          {
+            "op": "toast",
+            "text": "The air grows cold. The bell tolls somewhere below."
+          },
+          {
+            "op": "end"
+          }
+        ]
+      },
+      {
+        "id": "bellringer_fight",
+        "title": "The Hollow Bellringer",
+        "chapterId": "ch1",
+        "order": 4,
+        "status": "complete",
+        "summary": "Boss battle in the Belfry. Victory sets boss_down, completes the quest and plays the ending dialogue.",
+        "mapId": "dungeon",
+        "trigger": "step",
+        "triggerFlag": "boss_down",
+        "links": [],
+        "characters": [
+          "rin",
+          "mira",
+          "tobin",
+          "sable"
+        ],
+        "lore": [],
+        "prose": "The thing in the belfry wears a cracked bell for a face. When it falls, the real bell above Larkspur rings true for the first time in forty years.",
+        "event": [
+          {
+            "op": "say",
+            "dialogue": "boss_intro"
+          },
+          {
+            "op": "startBattle",
+            "encounterId": "bellringer"
+          },
+          {
+            "op": "setFlag",
+            "flag": "boss_down"
+          },
+          {
+            "op": "setVar",
+            "variable": "bells_answered",
+            "value": 2
+          },
+          {
+            "op": "setQuest",
+            "questId": "bell_below",
+            "status": "complete"
+          },
+          {
+            "op": "say",
+            "dialogue": "boss_after"
+          },
+          {
+            "op": "end"
+          }
+        ]
+      },
+      {
+        "id": "shop_copper_kettle",
+        "title": "The Copper Kettle",
+        "chapterId": "ch1",
+        "order": 5,
+        "status": "complete",
+        "summary": "Tilda opens her shop. Also used by the shop door.",
+        "mapId": "town",
+        "links": [],
+        "characters": [
+          "tilda"
+        ],
+        "lore": [],
+        "prose": "Copper pots hang from every beam. Tilda sells herbs, tonics and a few pieces of gear she insists are \"practically heirlooms\".",
+        "event": [
+          {
+            "op": "openShop",
+            "shopId": "copper_kettle"
+          },
+          {
+            "op": "end"
+          }
+        ]
+      },
+      {
+        "id": "rest_wayfarer",
+        "title": "Rest at the Wayfarer's Rest",
+        "chapterId": "ch1",
+        "order": 6,
+        "status": "complete",
+        "summary": "Bram rents a room. Resting heals the whole party for 10 gold.",
+        "mapId": "town",
+        "links": [],
+        "characters": [
+          "bram"
+        ],
+        "lore": [],
+        "prose": "Ten gold buys four warm beds and a breakfast that is mostly salt. The party wakes whole.",
+        "event": [
+          {
+            "op": "openInn",
+            "innId": "wayfarer_rest"
+          },
+          {
+            "op": "end"
+          }
+        ]
+      }
+    ],
+    "quests": [
+      {
+        "id": "bell_below",
+        "title": "The Sunken Bell",
+        "summary": "Elder Maren asked you to quiet the bell beneath the old aqueduct.",
+        "steps": [
+          {
+            "id": "speak_maren",
+            "text": "Accept Elder Maren's request",
+            "doneFlag": "quest_accepted"
+          },
+          {
+            "id": "enter_depths",
+            "text": "Enter the aqueduct beneath the north road",
+            "doneFlag": "entered_dungeon"
+          },
+          {
+            "id": "find_bow",
+            "text": "Claim the Larkspur Longbow from the Vault of Stone",
+            "doneFlag": "found_longbow"
+          },
+          {
+            "id": "find_key",
+            "text": "Open the Hall of Echoes and take the Belfry Key",
+            "doneFlag": "found_key"
+          },
+          {
+            "id": "open_belfry",
+            "text": "Unlock the Belfry Door",
+            "doneFlag": "belfry_opened"
+          },
+          {
+            "id": "silence_bell",
+            "text": "Defeat the Hollow Bellringer",
+            "doneFlag": "boss_down"
+          }
+        ],
+        "rewards": {
+          "gold": 0,
+          "items": [],
+          "lore": []
+        },
+        "status": "active"
+      }
+    ],
+    "variables": [
+      {
+        "id": "bells_answered",
+        "type": "number",
+        "initial": 0,
+        "label": "Bells Answered",
+        "description": "0 before the opening, 1 after Maren's plea, 2 after the Hollow Bellringer falls."
+      }
+    ]
+  }
+}

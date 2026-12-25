@@ -1,0 +1,24 @@
+{
+  "name": "emberfall-jrpg-engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Aurelith Engine stage 1: a data-driven, turn-based JRPG engine with a playable demo.",
+  "scripts": {
+    "dev": "node server.mjs --dev",
+    "build": "vite build",
+    "start": "node scripts/launch.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "node tests/e2e/demo.e2e.mjs",
+    "assets": "node scripts/generate-assets.mjs",
+    "seed": "node scripts/seed-demo.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "playwright": "^1.55.0",
+    "typescript": "^5.9.0",
+    "vite": "^7.1.0",
+    "vitest": "^3.2.0"
+  }
+}

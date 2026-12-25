@@ -1,0 +1,131 @@
+{
+  "enemies": [
+    {
+      "id": "moss_slime",
+      "name": "Moss Slime",
+      "sprite": "moss_slime",
+      "level": 1,
+      "exp": 14,
+      "gold": 7,
+      "element": "moss",
+      "affinities": {
+        "ember": 1.5,
+        "tide": 0.6
+      },
+      "stats": {
+        "maxHp": 32,
+        "atk": 11,
+        "def": 5,
+        "spd": 7
+      },
+      "ai": {
+        "pattern": [
+          "attack",
+          "attack",
+          "moss_spit",
+          "attack"
+        ],
+        "targeting": "random"
+      },
+      "moves": [
+        {
+          "id": "moss_spit",
+          "name": "Moss Spit",
+          "kind": "damage",
+          "element": "moss",
+          "power": 110,
+          "target": "single"
+        }
+      ],
+      "description": "A damp clump of walking moss. It spits when nervous, which is always. Weak to Ember."
+    },
+    {
+      "id": "gloom_bat",
+      "name": "Gloom Bat",
+      "sprite": "gloom_bat",
+      "level": 2,
+      "exp": 18,
+      "gold": 9,
+      "element": "gale",
+      "affinities": {
+        "gale": 1.3,
+        "moss": 0.8
+      },
+      "stats": {
+        "maxHp": 26,
+        "atk": 12,
+        "def": 4,
+        "spd": 12
+      },
+      "ai": {
+        "pattern": [
+          "attack",
+          "sonic_screech",
+          "attack"
+        ],
+        "targeting": "random"
+      },
+      "moves": [
+        {
+          "id": "sonic_screech",
+          "name": "Sonic Screech",
+          "kind": "damage",
+          "element": "gale",
+          "power": 105,
+          "target": "single"
+        }
+      ],
+      "description": "A violet cave bat that navigates by complaint. Fast, but thin-skinned."
+    },
+    {
+      "id": "hollow_bellringer",
+      "name": "The Hollow Bellringer",
+      "sprite": "hollow_bellringer",
+      "level": 5,
+      "exp": 220,
+      "gold": 150,
+      "element": "gale",
+      "affinities": {
+        "ember": 1.25,
+        "tide": 0.9,
+        "moss": 0.85,
+        "gale": 0.6
+      },
+      "stats": {
+        "maxHp": 210,
+        "atk": 16,
+        "def": 7,
+        "spd": 10
+      },
+      "boss": true,
+      "ai": {
+        "pattern": [
+          "attack",
+          "gloom_wave",
+          "attack",
+          "toll_drain"
+        ],
+        "targeting": "random"
+      },
+      "moves": [
+        {
+          "id": "gloom_wave",
+          "name": "Gloom Wave",
+          "kind": "damage",
+          "element": "gale",
+          "power": 120,
+          "target": "all"
+        },
+        {
+          "id": "toll_drain",
+          "name": "Toll Drain",
+          "kind": "damage",
+          "element": "gale",
+          "power": 135,
+          "target": "single"
+        }
+      ],
+      "description": "A lamplighter who listened too long to a cracked bell. Its hood hides a golden bell where a face should be. Ember hurts it most."
+    }
+  ]
+}

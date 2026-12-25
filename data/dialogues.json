@@ -1,0 +1,188 @@
+{
+  "dialogues": {
+    "opening_narration": {
+      "speaker": "Narrator",
+      "portrait": null,
+      "pages": [
+        "Larkspur has always measured its days by the old bell beneath the aqueduct.",
+        "This morning, the bell rang at the wrong hour. Then it rang again. And again.",
+        "Four travelers stand in the plaza as the last echo shivers through the cobbles."
+      ]
+    },
+    "maren_opening": {
+      "speaker": "Elder Maren",
+      "portrait": "elder",
+      "pages": [
+        "You heard it too, then. The Sunken Bell has not rung on its own in forty years.",
+        "Something has woken below the north road. I can feel it in my teeth.",
+        "Take these herbs and a little coin. Rest at the inn if you must, then come speak with me."
+      ]
+    },
+    "maren_offer": {
+      "speaker": "Elder Maren",
+      "portrait": "elder",
+      "pages": [
+        "The old aqueduct lies beyond the north road. A stone vault bars the first chamber, and a locked belfry door guards the bell.",
+        "Will you go down, quiet whatever waits there, and bring back the morning's peace?"
+      ],
+      "choices": [
+        {
+          "text": "Yes. We will silence the bell.",
+          "scene": "accept_quest"
+        },
+        {
+          "text": "Not yet. We need to prepare.",
+          "next": "maren_encourage"
+        }
+      ]
+    },
+    "maren_encourage": {
+      "speaker": "Elder Maren",
+      "portrait": "elder",
+      "pages": [
+        "Of course. Tilda keeps the shop by the west houses, and Bram keeps the inn warm. The road north waits when you are ready."
+      ]
+    },
+    "maren_waiting": {
+      "speaker": "Elder Maren",
+      "portrait": "elder",
+      "pages": [
+        "The way down is through the north road. In the first chamber, push the heavy block onto the floor switch to open the vault.",
+        "The Longbow is in that vault. Past the second gate, an arrow can wake the crystal switch in the Hall of Echoes.",
+        "Light both wall torches in the entrance hall if you want the old lamplighters' cache. And mind the bell — it bites."
+      ]
+    },
+    "maren_quest_accept": {
+      "speaker": "Elder Maren",
+      "portrait": "elder",
+      "pages": [
+        "Thank you. Follow the north road out of town and take the stair down.",
+        "The vault gate opens when a heavy block rests on the floor switch. Beyond it, the Hall of Echoes hides a crystal switch. An arrow will wake it.",
+        "The key to the belfry lies past that gate. And the Bellringer itself... well. You will know it when you see it."
+      ]
+    },
+    "maren_after_boss": {
+      "speaker": "Elder Maren",
+      "portrait": "elder",
+      "pages": [
+        "The bell is silent. Larkspur can breathe again.",
+        "You have done more than I could ask. Keep the Longbow. Something tells me you will find more doors worth opening."
+      ]
+    },
+    "tilda_greeting": {
+      "speaker": "Tilda",
+      "portrait": "shopkeep",
+      "pages": [
+        "Welcome to the Copper Kettle! Herbs, tonics, and gear that lasts longer than gossip."
+      ],
+      "choices": [
+        {
+          "text": "Show me your wares.",
+          "scene": "shop_copper_kettle"
+        },
+        {
+          "text": "What do you hear about the bell?",
+          "next": "tilda_rumor"
+        },
+        {
+          "text": "Just passing through.",
+          "next": null
+        }
+      ]
+    },
+    "tilda_rumor": {
+      "speaker": "Tilda",
+      "portrait": "shopkeep",
+      "pages": [
+        "That hum? My copper pots have been singing since dawn. Bram says it is only the wind.",
+        "Bram also thinks his stew is a secret recipe. Between us, the secret is salt."
+      ]
+    },
+    "bram_greeting": {
+      "speaker": "Bram",
+      "portrait": "innkeep",
+      "pages": [
+        "Welcome to the Wayfarer's Rest. You look like people who walked uphill through a bell tower's bad mood."
+      ],
+      "choices": [
+        {
+          "text": "A room for the party? (10 gold)",
+          "next": "bram_rest_offer"
+        },
+        {
+          "text": "Any advice for the aqueduct?",
+          "next": "bram_advice"
+        },
+        {
+          "text": "We are fine, thanks.",
+          "next": null
+        }
+      ]
+    },
+    "bram_rest_offer": {
+      "speaker": "Bram",
+      "portrait": "innkeep",
+      "pages": [
+        "Ten gold, beds for four, and breakfast besides. Shall I warm the rooms?"
+      ],
+      "choices": [
+        {
+          "text": "Yes, please.",
+          "scene": "rest_wayfarer"
+        },
+        {
+          "text": "Maybe later.",
+          "next": null
+        }
+      ]
+    },
+    "bram_advice": {
+      "speaker": "Bram",
+      "portrait": "innkeep",
+      "pages": [
+        "Two puzzle rooms before the belfry. In the west vault, push the block onto the floor switch. In the east hall, shoot the crystal across the water with a bow.",
+        "And mind the torches in the entrance hall. Light both and a hidden cache opens. Old lamplighters loved their little secrets."
+      ]
+    },
+    "hall_door": {
+      "speaker": "Council Hall",
+      "portrait": null,
+      "pages": [
+        "The council hall is dark. A note pinned to the door reads: \"Out inspecting the bell. Back before the second ringing. — Maren\""
+      ]
+    },
+    "sign_town": {
+      "speaker": "Signpost",
+      "portrait": null,
+      "pages": [
+        "LARKSPUR — South: Larkspur Plaza. North: Old Aqueduct Road.",
+        "Copper Kettle: west. The Wayfarer's Rest: east."
+      ]
+    },
+    "sign_dungeon": {
+      "speaker": "Rusted Plaque",
+      "portrait": null,
+      "pages": [
+        "\"VAULT OF STONE — west. HALL OF ECHOES — east. BELFRY — north, key required.\"",
+        "Someone has scratched underneath: \"Do not feed the bell.\""
+      ]
+    },
+    "boss_intro": {
+      "speaker": "???",
+      "portrait": null,
+      "pages": [
+        "The bell hanging where its head should be cracks open with a sound like breaking ice.",
+        "\"TOLL... FOR... ME...\"",
+        "The Hollow Bellringer lifts one pale hand. The dark answers."
+      ]
+    },
+    "boss_after": {
+      "speaker": "The Hollow Bellringer",
+      "portrait": null,
+      "pages": [
+        "The golden bell splits. For a moment, a tired old lamplighter's face looks back at you. Then there is only dust, drifting toward the ceiling.",
+        "Far above, in Larkspur, the morning bell rings once. Clear. True."
+      ]
+    }
+  }
+}

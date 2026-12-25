@@ -1,0 +1,48 @@
+{
+  "summons": [
+    {
+      "id": "cinder_burst",
+      "name": "Cinder Burst",
+      "spiritId": "cinderling",
+      "element": "ember",
+      "cost": 1,
+      "power": 260,
+      "target": "all-enemies",
+      "recoveryTurns": 3,
+      "description": "Cinderling unfolds into a rolling wave of sparks that strikes every enemy."
+    },
+    {
+      "id": "tidal_embrace",
+      "name": "Tidal Embrace",
+      "spiritId": "tidewisp",
+      "element": "tide",
+      "cost": 1,
+      "power": 245,
+      "target": "all-enemies",
+      "recoveryTurns": 3,
+      "description": "Tidewisp becomes a crushing ring of seawater around every enemy."
+    },
+    {
+      "id": "verdant_pulse",
+      "name": "Verdant Pulse",
+      "spiritId": "mosscap",
+      "element": "moss",
+      "cost": 1,
+      "power": 250,
+      "target": "all-enemies",
+      "recoveryTurns": 3,
+      "description": "Mosscap stamps the ground and sends roots surging through every enemy."
+    },
+    {
+      "id": "galewing",
+      "name": "Galewing",
+      "spiritId": "zephyr",
+      "element": "gale",
+      "cost": 1,
+      "power": 240,
+      "target": "all-enemies",
+      "recoveryTurns": 3,
+      "description": "Zephyr spreads into a razored wind that sweeps across every enemy."
+    }
+  ]
+}

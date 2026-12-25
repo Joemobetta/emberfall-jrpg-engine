@@ -1,0 +1,74 @@
+{
+  "id": "emberfall",
+  "title": "Emberfall",
+  "subtitle": "The Sunken Bell",
+  "engine": "Aurelith Engine",
+  "version": "0.1.0-stage1",
+  "description": "A short original JRPG demo: a quiet town, a bell that rings out of tune, and an old aqueduct with two puzzle rooms and a restless spirit.",
+  "start": {
+    "mapId": "town",
+    "x": 14,
+    "y": 15,
+    "direction": "up",
+    "party": [
+      "rin",
+      "mira",
+      "tobin",
+      "sable"
+    ],
+    "level": 1,
+    "gold": 40,
+    "inventory": {
+      "herb": 3,
+      "ether_drop": 1
+    },
+    "tools": [],
+    "flags": {}
+  },
+  "elements": [
+    {
+      "id": "ember",
+      "name": "Ember",
+      "color": "#ff7a45",
+      "description": "Heat, courage and sudden dawn. Strong against Moss."
+    },
+    {
+      "id": "tide",
+      "name": "Tide",
+      "color": "#52b7ff",
+      "description": "Memory, healing and patient water. Strong against Ember."
+    },
+    {
+      "id": "moss",
+      "name": "Moss",
+      "color": "#7bd36b",
+      "description": "Endurance, root and stone. Strong against Tide."
+    },
+    {
+      "id": "gale",
+      "name": "Gale",
+      "color": "#e8d98a",
+      "description": "Motion, luck and the space between notes."
+    }
+  ],
+  "expCurves": {
+    "standard": {
+      "label": "Standard",
+      "base": 16,
+      "power": 1.35,
+      "multiplier": 1,
+      "maxLevel": 30
+    }
+  },
+  "defaultCurve": "standard",
+  "inns": [
+    {
+      "id": "wayfarer_rest",
+      "name": "The Wayfarer's Rest",
+      "price": 10,
+      "greeting": "A warm bed and a hot bowl of stew for 10 gold?",
+      "restText": "You wake to the smell of oatcakes and the morning bell. The whole party is refreshed."
+    }
+  ],
+  "startLore": []
+}

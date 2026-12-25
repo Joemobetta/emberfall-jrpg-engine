@@ -1,0 +1,200 @@
+{
+  "abilities": [
+    {
+      "id": "gale_slash",
+      "name": "Gale Slash",
+      "element": "gale",
+      "kind": "damage",
+      "ppCost": 4,
+      "power": 145,
+      "target": "enemy",
+      "description": "A crescent of wind cuts one enemy."
+    },
+    {
+      "id": "rally",
+      "name": "Rally",
+      "element": "gale",
+      "kind": "buff",
+      "ppCost": 4,
+      "power": 0,
+      "target": "ally",
+      "stat": "atk",
+      "amount": 1,
+      "duration": 3,
+      "description": "Raises one ally's Attack for three rounds."
+    },
+    {
+      "id": "gale_shear",
+      "name": "Gale Shear",
+      "element": "gale",
+      "kind": "damage",
+      "ppCost": 8,
+      "power": 180,
+      "target": "enemy",
+      "description": "A focused blade of storm wind."
+    },
+    {
+      "id": "tide_bolt",
+      "name": "Tide Bolt",
+      "element": "tide",
+      "kind": "damage",
+      "ppCost": 4,
+      "power": 135,
+      "target": "enemy",
+      "description": "A dart of bright water strikes one enemy."
+    },
+    {
+      "id": "mend",
+      "name": "Mend",
+      "element": "tide",
+      "kind": "heal",
+      "ppCost": 5,
+      "power": 42,
+      "target": "ally",
+      "description": "Restores HP to one ally."
+    },
+    {
+      "id": "tide_crash",
+      "name": "Tide Crash",
+      "element": "tide",
+      "kind": "damage",
+      "ppCost": 8,
+      "power": 175,
+      "target": "enemy",
+      "description": "A heavy breaker crashes over one enemy."
+    },
+    {
+      "id": "stone_fist",
+      "name": "Stone Fist",
+      "element": "moss",
+      "kind": "damage",
+      "ppCost": 5,
+      "power": 150,
+      "target": "enemy",
+      "description": "A fist of packed earth slams one enemy."
+    },
+    {
+      "id": "bulwark",
+      "name": "Bulwark",
+      "element": "moss",
+      "kind": "buff",
+      "ppCost": 4,
+      "power": 0,
+      "target": "ally",
+      "stat": "def",
+      "amount": 1,
+      "duration": 3,
+      "description": "Raises one ally's Defense for three rounds."
+    },
+    {
+      "id": "earth_spire",
+      "name": "Earth Spire",
+      "element": "moss",
+      "kind": "damage",
+      "ppCost": 8,
+      "power": 185,
+      "target": "enemy",
+      "description": "A stone spire erupts under one enemy."
+    },
+    {
+      "id": "ember_dart",
+      "name": "Ember Dart",
+      "element": "ember",
+      "kind": "damage",
+      "ppCost": 4,
+      "power": 140,
+      "target": "enemy",
+      "description": "A hot spark streaks toward one enemy."
+    },
+    {
+      "id": "kindle",
+      "name": "Kindle",
+      "element": "ember",
+      "kind": "damage",
+      "ppCost": 7,
+      "power": 165,
+      "target": "enemy",
+      "description": "A burst of flame wraps one enemy."
+    },
+    {
+      "id": "flare_burst",
+      "name": "Flare Burst",
+      "element": "ember",
+      "kind": "damage",
+      "ppCost": 9,
+      "power": 190,
+      "target": "enemy",
+      "description": "A blossom of fire bursts on one enemy."
+    },
+    {
+      "id": "flare",
+      "name": "Flare",
+      "element": "ember",
+      "kind": "damage",
+      "ppCost": 7,
+      "power": 175,
+      "target": "enemy",
+      "description": "Flame Adept ability. A searing lance of fire hits one enemy. Ember damage."
+    },
+    {
+      "id": "frost_lance",
+      "name": "Frost Lance",
+      "element": "tide",
+      "kind": "damage",
+      "ppCost": 7,
+      "power": 170,
+      "target": "enemy",
+      "description": "Wave Sage ability. A spear of ice pierces one enemy. Tide damage."
+    },
+    {
+      "id": "thorn_rush",
+      "name": "Thorn Rush",
+      "element": "moss",
+      "kind": "damage",
+      "ppCost": 7,
+      "power": 180,
+      "target": "enemy",
+      "description": "Root Knight ability. Briars surge into one enemy. Moss damage."
+    },
+    {
+      "id": "thunder_step",
+      "name": "Thunder Step",
+      "element": "gale",
+      "kind": "damage",
+      "ppCost": 7,
+      "power": 175,
+      "target": "enemy",
+      "description": "Storm Dancer ability. A lightning kick strikes one enemy. Gale damage."
+    },
+    {
+      "id": "sunburst",
+      "name": "Sunburst",
+      "element": "ember",
+      "kind": "damage",
+      "ppCost": 12,
+      "power": 150,
+      "target": "all-enemies",
+      "description": "Sunforged ability. Ember light scorches every enemy."
+    },
+    {
+      "id": "life_bloom",
+      "name": "Life Bloom",
+      "element": "tide",
+      "kind": "heal",
+      "ppCost": 12,
+      "power": 70,
+      "target": "all-allies",
+      "description": "Tidebloom ability. Restores HP to every living ally."
+    },
+    {
+      "id": "aether_nova",
+      "name": "Aether Nova",
+      "element": "gale",
+      "kind": "damage",
+      "ppCost": 18,
+      "power": 195,
+      "target": "all-enemies",
+      "description": "Aetherlord ability. A storm of all four elements strikes every enemy."
+    }
+  ]
+}

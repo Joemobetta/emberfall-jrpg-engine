@@ -1,0 +1,209 @@
+{
+  "classes": [
+    {
+      "id": "wanderer",
+      "name": "Wanderer",
+      "character": "rin",
+      "tier": 0,
+      "requirements": {},
+      "multipliers": {
+        "spd": 1.05
+      },
+      "bonuses": {},
+      "abilityIds": [],
+      "description": "Rin at home on the open road. Balanced, quick, and never without a trick up her sleeve."
+    },
+    {
+      "id": "tidecaller",
+      "name": "Tidecaller",
+      "character": "mira",
+      "tier": 0,
+      "requirements": {},
+      "multipliers": {
+        "maxPp": 1.05
+      },
+      "bonuses": {},
+      "abilityIds": [],
+      "description": "Mira before any Aetherling chooses her. A steady healer with a deep well of PP."
+    },
+    {
+      "id": "stoneward",
+      "name": "Stoneward",
+      "character": "tobin",
+      "tier": 0,
+      "requirements": {},
+      "multipliers": {
+        "maxHp": 1.04
+      },
+      "bonuses": {},
+      "abilityIds": [],
+      "description": "Tobin with both boots on the ground. Sturdy and slow to fall."
+    },
+    {
+      "id": "emberkin",
+      "name": "Emberkin",
+      "character": "sable",
+      "tier": 0,
+      "requirements": {},
+      "multipliers": {
+        "atk": 1.03
+      },
+      "bonuses": {},
+      "abilityIds": [],
+      "description": "Sable before the flame answers. A glass cannon with a grin."
+    },
+    {
+      "id": "flame_adept",
+      "name": "Flame Adept",
+      "character": "any",
+      "tier": 1,
+      "requirements": {
+        "ember": 1
+      },
+      "multipliers": {
+        "atk": 1.08,
+        "maxHp": 1.04
+      },
+      "bonuses": {
+        "maxPp": 3
+      },
+      "abilityIds": [
+        "flare"
+      ],
+      "description": "One Ember Aetherling Set. The vessel learns Flare and burns a little brighter."
+    },
+    {
+      "id": "wave_sage",
+      "name": "Wave Sage",
+      "character": "any",
+      "tier": 1,
+      "requirements": {
+        "tide": 1
+      },
+      "multipliers": {
+        "maxPp": 1.06,
+        "def": 1.06
+      },
+      "bonuses": {
+        "maxPp": 4
+      },
+      "abilityIds": [
+        "frost_lance"
+      ],
+      "description": "One Tide Aetherling Set. Deeper PP and the Frost Lance ability."
+    },
+    {
+      "id": "root_knight",
+      "name": "Root Knight",
+      "character": "any",
+      "tier": 1,
+      "requirements": {
+        "moss": 1
+      },
+      "multipliers": {
+        "maxHp": 1.08,
+        "def": 1.08
+      },
+      "bonuses": {
+        "maxHp": 4
+      },
+      "abilityIds": [
+        "thorn_rush"
+      ],
+      "description": "One Moss Aetherling Set. Tougher body, heavier defense, and Thorn Rush."
+    },
+    {
+      "id": "storm_dancer",
+      "name": "Storm Dancer",
+      "character": "any",
+      "tier": 1,
+      "requirements": {
+        "gale": 1
+      },
+      "multipliers": {
+        "spd": 1.15,
+        "atk": 1.06
+      },
+      "bonuses": {
+        "spd": 1
+      },
+      "abilityIds": [
+        "thunder_step"
+      ],
+      "description": "One Gale Aetherling Set. Faster than the eye, with Thunder Step."
+    },
+    {
+      "id": "sunforged",
+      "name": "Sunforged",
+      "character": "any",
+      "tier": 2,
+      "requirements": {
+        "ember": 1,
+        "gale": 1
+      },
+      "multipliers": {
+        "atk": 1.15,
+        "spd": 1.08
+      },
+      "bonuses": {
+        "maxHp": 8
+      },
+      "abilityIds": [
+        "sunburst"
+      ],
+      "description": "Ember and Gale Set together. Learns Sunburst, an Ember strike against every foe."
+    },
+    {
+      "id": "tidebloom",
+      "name": "Tidebloom",
+      "character": "any",
+      "tier": 2,
+      "requirements": {
+        "tide": 1,
+        "moss": 1
+      },
+      "multipliers": {
+        "maxHp": 1.12,
+        "maxPp": 1.15,
+        "def": 1.08
+      },
+      "bonuses": {
+        "maxHp": 8
+      },
+      "abilityIds": [
+        "life_bloom"
+      ],
+      "description": "Tide and Moss Set together. Learns Life Bloom, a healing tide for the whole party."
+    },
+    {
+      "id": "aetherlord",
+      "name": "Aetherlord",
+      "character": "any",
+      "tier": 3,
+      "requirements": {
+        "ember": 1,
+        "tide": 1,
+        "moss": 1,
+        "gale": 1
+      },
+      "multipliers": {
+        "maxHp": 1.12,
+        "maxPp": 1.12,
+        "atk": 1.12,
+        "def": 1.1,
+        "spd": 1.08
+      },
+      "bonuses": {
+        "maxHp": 10,
+        "maxPp": 6,
+        "atk": 2,
+        "def": 2,
+        "spd": 1
+      },
+      "abilityIds": [
+        "aether_nova"
+      ],
+      "description": "All four elements Set on one character. Master of Aether Nova."
+    }
+  ]
+}

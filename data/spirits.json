@@ -1,0 +1,45 @@
+{
+  "spirits": [
+    {
+      "id": "cinderling",
+      "name": "Cinderling",
+      "element": "ember",
+      "bonus": {
+        "maxHp": 6,
+        "atk": 2
+      },
+      "description": "A palm-sized coal with a heartbeat. When Set, it grants HP +6 and ATK +2 and nudges its bearer toward Ember classes. Put it on Standby in battle to summon Cinder Burst."
+    },
+    {
+      "id": "tidewisp",
+      "name": "Tidewisp",
+      "element": "tide",
+      "bonus": {
+        "maxHp": 4,
+        "maxPp": 4,
+        "def": 1
+      },
+      "description": "A bead of floating seawater that hums old songs. When Set: HP +4, PP +4, DEF +1. Powers Tidal Embrace."
+    },
+    {
+      "id": "mosscap",
+      "name": "Mosscap",
+      "element": "moss",
+      "bonus": {
+        "maxHp": 8,
+        "def": 2
+      },
+      "description": "A small stone covered in stubborn green. When Set: HP +8, DEF +2. Powers Verdant Pulse."
+    },
+    {
+      "id": "zephyr",
+      "name": "Zephyr",
+      "element": "gale",
+      "bonus": {
+        "atk": 1,
+        "spd": 2
+      },
+      "description": "A ribbon of wind that never quite touches the ground. When Set: ATK +1, SPD +2. Powers Galewing."
+    }
+  ]
+}

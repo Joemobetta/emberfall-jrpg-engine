@@ -1,0 +1,44 @@
+{
+  "shops": [
+    {
+      "id": "copper_kettle",
+      "name": "The Copper Kettle",
+      "keeper": "Tilda",
+      "greeting": "Fresh herbs, sturdy gear, and a pot always on the boil.",
+      "wares": [
+        {
+          "id": "herb",
+          "type": "item"
+        },
+        {
+          "id": "ether_drop",
+          "type": "item"
+        },
+        {
+          "id": "revive_ember",
+          "type": "item"
+        },
+        {
+          "id": "gale_fan",
+          "type": "equipment"
+        },
+        {
+          "id": "travel_cloak",
+          "type": "equipment"
+        },
+        {
+          "id": "bulwark_mail",
+          "type": "equipment"
+        },
+        {
+          "id": "lucky_koi",
+          "type": "equipment"
+        },
+        {
+          "id": "ember_charm",
+          "type": "equipment"
+        }
+      ]
+    }
+  ]
+}

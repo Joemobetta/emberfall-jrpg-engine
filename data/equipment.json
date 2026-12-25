@@ -1,0 +1,121 @@
+{
+  "equipment": [
+    {
+      "id": "wanderers_blade",
+      "name": "Wanderer's Blade",
+      "slot": "weapon",
+      "price": 40,
+      "bonus": {
+        "atk": 4
+      },
+      "description": "A light saber that has seen a dozen roads."
+    },
+    {
+      "id": "tide_rod",
+      "name": "Tide Rod",
+      "slot": "weapon",
+      "price": 40,
+      "bonus": {
+        "atk": 3,
+        "maxPp": 2
+      },
+      "description": "A driftwood rod set with a blue pearl. ATK +3, PP +2."
+    },
+    {
+      "id": "stone_maul",
+      "name": "Stone Maul",
+      "slot": "weapon",
+      "price": 45,
+      "bonus": {
+        "atk": 5,
+        "spd": -1
+      },
+      "description": "Heavy, honest, and slow. ATK +5, SPD -1."
+    },
+    {
+      "id": "ember_wand",
+      "name": "Ember Wand",
+      "slot": "weapon",
+      "price": 42,
+      "bonus": {
+        "atk": 4,
+        "maxPp": 1
+      },
+      "description": "A brass wand with a coal at its tip. ATK +4, PP +1."
+    },
+    {
+      "id": "gale_fan",
+      "name": "Gale Fan",
+      "slot": "weapon",
+      "price": 90,
+      "bonus": {
+        "atk": 7,
+        "spd": 2
+      },
+      "description": "An iron fan that whistles when drawn. ATK +7, SPD +2."
+    },
+    {
+      "id": "sunsteel_blade",
+      "name": "Sunsteel Blade",
+      "slot": "weapon",
+      "price": 150,
+      "bonus": {
+        "atk": 11
+      },
+      "description": "A bright blade folded from dawn-steel. ATK +11."
+    },
+    {
+      "id": "cloth_tunic",
+      "name": "Cloth Tunic",
+      "slot": "armor",
+      "price": 25,
+      "bonus": {
+        "def": 2
+      },
+      "description": "Simple layered cloth. DEF +2."
+    },
+    {
+      "id": "travel_cloak",
+      "name": "Travel Cloak",
+      "slot": "armor",
+      "price": 60,
+      "bonus": {
+        "def": 4,
+        "spd": 1
+      },
+      "description": "Waxed canvas that turns wind and rain. DEF +4, SPD +1."
+    },
+    {
+      "id": "bulwark_mail",
+      "name": "Bulwark Mail",
+      "slot": "armor",
+      "price": 110,
+      "bonus": {
+        "def": 7
+      },
+      "description": "Interlocking rings from the Larkspur forge. DEF +7."
+    },
+    {
+      "id": "lucky_koi",
+      "name": "Lucky Koi Charm",
+      "slot": "accessory",
+      "price": 35,
+      "bonus": {
+        "luck": 3,
+        "spd": 1
+      },
+      "description": "A painted koi that wriggles in your palm. LUCK +3, SPD +1."
+    },
+    {
+      "id": "ember_charm",
+      "name": "Ember Charm",
+      "slot": "accessory",
+      "price": 70,
+      "bonus": {
+        "atk": 2,
+        "def": 2
+      },
+      "description": "A warm glass bead on a red cord. ATK +2, DEF +2."
+    }
+  ]
+}

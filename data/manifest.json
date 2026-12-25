@@ -1,0 +1,449 @@
+{
+  "version": 1,
+  "tileSize": 32,
+  "tilesets": {
+    "verdant": {
+      "name": "Verdant & Vault",
+      "src": "/assets/tilesets/verdant.png",
+      "columns": 8,
+      "tileSize": 32,
+      "tiles": {
+        "grass": {
+          "index": 0,
+          "solid": false
+        },
+        "grass_alt": {
+          "index": 1,
+          "solid": false
+        },
+        "grass_flowers": {
+          "index": 2,
+          "solid": false
+        },
+        "grass_tuft": {
+          "index": 3,
+          "solid": false
+        },
+        "path": {
+          "index": 4,
+          "solid": false
+        },
+        "path_alt": {
+          "index": 5,
+          "solid": false
+        },
+        "cobble": {
+          "index": 6,
+          "solid": false
+        },
+        "cobble_alt": {
+          "index": 7,
+          "solid": false
+        },
+        "water": {
+          "index": 8,
+          "solid": true
+        },
+        "water_deep": {
+          "index": 9,
+          "solid": true
+        },
+        "void": {
+          "index": 10,
+          "solid": true
+        },
+        "dirt": {
+          "index": 11,
+          "solid": false
+        },
+        "bridge_wood": {
+          "index": 12,
+          "solid": false
+        },
+        "wall_stone": {
+          "index": 13,
+          "solid": true
+        },
+        "wall_window": {
+          "index": 14,
+          "solid": true
+        },
+        "roof_red": {
+          "index": 15,
+          "solid": true
+        },
+        "roof_slate": {
+          "index": 16,
+          "solid": true
+        },
+        "door_wood": {
+          "index": 17,
+          "solid": true
+        },
+        "tree": {
+          "index": 18,
+          "solid": true
+        },
+        "pine": {
+          "index": 19,
+          "solid": true
+        },
+        "bush": {
+          "index": 20,
+          "solid": true
+        },
+        "rock": {
+          "index": 21,
+          "solid": true
+        },
+        "fence": {
+          "index": 22,
+          "solid": true
+        },
+        "sign_post": {
+          "index": 23,
+          "solid": true
+        },
+        "floor_wood": {
+          "index": 24,
+          "solid": false
+        },
+        "floor_stone": {
+          "index": 25,
+          "solid": false
+        },
+        "dungeon_wall": {
+          "index": 26,
+          "solid": true
+        },
+        "dungeon_floor": {
+          "index": 27,
+          "solid": false
+        },
+        "dungeon_floor_alt": {
+          "index": 28,
+          "solid": false
+        },
+        "pillar": {
+          "index": 29,
+          "solid": true
+        },
+        "stairs_up": {
+          "index": 30,
+          "solid": false
+        },
+        "ice": {
+          "index": 31,
+          "solid": false
+        },
+        "torch_wall": {
+          "index": 32,
+          "solid": true
+        },
+        "vine_floor": {
+          "index": 33,
+          "solid": false
+        },
+        "moss_floor": {
+          "index": 34,
+          "solid": false
+        },
+        "bell_pillar": {
+          "index": 35,
+          "solid": true
+        },
+        "rug_red": {
+          "index": 36,
+          "solid": false
+        },
+        "rug_gold": {
+          "index": 37,
+          "solid": false
+        },
+        "window_stained": {
+          "index": 38,
+          "solid": true
+        },
+        "floor_cracked": {
+          "index": 39,
+          "solid": false
+        },
+        "brazier": {
+          "index": 40,
+          "solid": true
+        },
+        "statue": {
+          "index": 41,
+          "solid": true
+        },
+        "flowerbed": {
+          "index": 42,
+          "solid": false
+        },
+        "stump": {
+          "index": 43,
+          "solid": true
+        },
+        "gate_iron": {
+          "index": 44,
+          "solid": true
+        },
+        "stair_down": {
+          "index": 45,
+          "solid": false
+        },
+        "flower_pink": {
+          "index": 46,
+          "solid": false
+        },
+        "flower_blue": {
+          "index": 47,
+          "solid": false
+        }
+      }
+    }
+  },
+  "sprites": {
+    "rin": {
+      "src": "/assets/sprites/rin.png",
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "columns": 4,
+      "rows": 4,
+      "rowOrder": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "animFrames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "label": "Rin"
+    },
+    "mira": {
+      "src": "/assets/sprites/mira.png",
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "columns": 4,
+      "rows": 4,
+      "rowOrder": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "animFrames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "label": "Mira"
+    },
+    "tobin": {
+      "src": "/assets/sprites/tobin.png",
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "columns": 4,
+      "rows": 4,
+      "rowOrder": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "animFrames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "label": "Tobin"
+    },
+    "sable": {
+      "src": "/assets/sprites/sable.png",
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "columns": 4,
+      "rows": 4,
+      "rowOrder": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "animFrames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "label": "Sable"
+    },
+    "elder": {
+      "src": "/assets/sprites/elder.png",
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "columns": 4,
+      "rows": 4,
+      "rowOrder": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "animFrames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "label": "Elder Maren"
+    },
+    "shopkeep": {
+      "src": "/assets/sprites/shopkeep.png",
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "columns": 4,
+      "rows": 4,
+      "rowOrder": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "animFrames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "label": "Tilda"
+    },
+    "innkeep": {
+      "src": "/assets/sprites/innkeep.png",
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "columns": 4,
+      "rows": 4,
+      "rowOrder": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "animFrames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "label": "Bram"
+    }
+  },
+  "portraits": {
+    "rin": "/assets/portraits/rin.png",
+    "mira": "/assets/portraits/mira.png",
+    "tobin": "/assets/portraits/tobin.png",
+    "sable": "/assets/portraits/sable.png",
+    "elder": "/assets/portraits/elder.png",
+    "shopkeep": "/assets/portraits/shopkeep.png",
+    "innkeep": "/assets/portraits/innkeep.png"
+  },
+  "props": {
+    "src": "/assets/sprites/props.png",
+    "columns": 8,
+    "rows": 2,
+    "size": 32,
+    "tiles": {
+      "chest_closed": {
+        "index": 0
+      },
+      "chest_open": {
+        "index": 1
+      },
+      "save_off": {
+        "index": 2
+      },
+      "save_on": {
+        "index": 3
+      },
+      "gate_closed": {
+        "index": 4
+      },
+      "gate_open": {
+        "index": 5
+      },
+      "block": {
+        "index": 6
+      },
+      "switch_off": {
+        "index": 7
+      },
+      "switch_on": {
+        "index": 8
+      },
+      "crystal_off": {
+        "index": 9
+      },
+      "crystal_on": {
+        "index": 10
+      },
+      "torch_off": {
+        "index": 11
+      },
+      "torch_on": {
+        "index": 12
+      },
+      "arrow": {
+        "index": 13
+      },
+      "sign": {
+        "index": 14
+      },
+      "boss_rune": {
+        "index": 15
+      }
+    }
+  },
+  "enemies": {
+    "moss_slime": {
+      "src": "/assets/sprites/enemies.png",
+      "columns": 4,
+      "cell": 64,
+      "col": 0,
+      "row": 0,
+      "scale": 1.5,
+      "label": "Moss Slime"
+    },
+    "gloom_bat": {
+      "src": "/assets/sprites/enemies.png",
+      "columns": 4,
+      "cell": 64,
+      "col": 1,
+      "row": 0,
+      "scale": 1.5,
+      "label": "Gloom Bat"
+    },
+    "hollow_bellringer": {
+      "src": "/assets/sprites/enemies.png",
+      "columns": 4,
+      "cell": 64,
+      "col": 0,
+      "row": 1,
+      "scale": 2.1,
+      "label": "Hollow Bellringer"
+    }
+  },
+  "ui": {
+    "title": "/assets/ui/title.png"
+  },
+  "audio": {
+    "music": {},
+    "sfx": {}
+  }
+}

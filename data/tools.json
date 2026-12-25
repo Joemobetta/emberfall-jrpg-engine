@@ -1,0 +1,17 @@
+{
+  "tools": [
+    {
+      "id": "longbow",
+      "name": "Larkspur Longbow",
+      "description": "A sturdy yew bow left in the vault for someone who might need it. On the map, press F to fire an arrow in the direction you face. It stops at walls and solid objects, but wakes crystal switches. In battle it strikes one foe for heavy damage.",
+      "mapEffect": "arrow",
+      "battle": {
+        "kind": "damage",
+        "power": 120,
+        "element": "gale",
+        "target": "enemy",
+        "description": "Loose an arrow at one enemy. No PP cost."
+      }
+    }
+  ]
+}
