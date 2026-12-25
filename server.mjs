@@ -11,13 +11,28 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
+import {
+  buildRuntimeManifest,
+  checkArtManifest,
+  loadArtManifest,
+  syncArtManifest,
+  writeArtManifest,
+  listAssetImages,
+  normalizeAssetRel,
+  readImageSize,
+  ART_KINDS,
+  IMAGE_EXTS,
+} from './scripts/lib/art-manifest.mjs';
+import { validateProject, validateDataName, roundTripData } from './scripts/lib/project-checks.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(ROOT, 'data');
 const DIST_DIR = path.join(ROOT, 'dist');
+const ASSETS_DIR = path.join(ROOT, 'public', 'assets');
 const args = new Set(process.argv.slice(2));
 const DEV = args.has('--dev');
 const OPEN = args.has('--open');
+const OPEN_EDITOR = args.has('--editor');
 const PORT = Number(process.env.PORT || (DEV ? 3000 : 4173));
 
 const TOP_LEVEL_FILES = {
@@ -84,12 +99,26 @@ function dataPathFor(name) {
   }
   if (name === 'dialogues') return path.join(DATA_DIR, DIALOGUE_FILE);
   if (name === 'story') return path.join(DATA_DIR, STORY_FILE);
+  if (name === 'art-manifest') return path.join(DATA_DIR, 'art-manifest.json');
   return null;
+}
+
+/** Runtime art manifest: built from data/art-manifest.json, falling back to legacy data/manifest.json. */
+async function loadRuntimeArt() {
+  let art = null;
+  try {
+    art = loadArtManifest(ROOT);
+  } catch {
+    art = null;
+  }
+  if (art) return { art, manifest: buildRuntimeManifest(art) };
+  const legacy = (await readJson(path.join(DATA_DIR, 'manifest.json'))) || {};
+  return { art: null, manifest: legacy };
 }
 
 async function buildProjectBundle() {
   const project = (await readJson(path.join(DATA_DIR, 'project.json'))) || {};
-  const manifest = (await readJson(path.join(DATA_DIR, 'manifest.json'))) || {};
+  const { art, manifest } = await loadRuntimeArt();
   const data = {};
   for (const [name, def] of Object.entries(TOP_LEVEL_FILES)) {
     if (name === 'project' || name === 'manifest') continue;
@@ -117,7 +146,7 @@ async function buildProjectBundle() {
   } catch (err) {
     if (!err || err.code !== 'ENOENT') throw err;
   }
-  return { project, manifest, data, maps };
+  return { project, manifest, artManifest: art, data, maps };
 }
 
 function sendJson(res, status, value) {
@@ -130,7 +159,7 @@ function sendJson(res, status, value) {
   res.end(body);
 }
 
-function readBody(req, limit = 5 * 1024 * 1024) {
+function readRawBody(req, limit = 5 * 1024 * 1024) {
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks = [];
@@ -143,9 +172,37 @@ function readBody(req, limit = 5 * 1024 * 1024) {
       }
       chunks.push(chunk);
     });
-    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('end', () => resolve(Buffer.concat(chunks)));
     req.on('error', reject);
   });
+}
+
+async function readBody(req, limit = 5 * 1024 * 1024) {
+  return (await readRawBody(req, limit)).toString('utf8');
+}
+
+function validationReport(name) {
+  return validateDataName({ dataDir: DATA_DIR, assetsDir: ASSETS_DIR, name });
+}
+
+/** Write an uploaded image into public/assets. Returns the normalized relative path. */
+async function saveAssetUpload(relInput, buffer) {
+  const rel = normalizeAssetRel(relInput);
+  if (!rel) throw Object.assign(new Error('Asset path must be a relative image path such as portraits/navi_rin.png'), { status: 400 });
+  if (!buffer || !buffer.length) throw Object.assign(new Error('Upload body is empty.'), { status: 400 });
+  const full = path.join(ASSETS_DIR, ...rel.split('/'));
+  await fsp.mkdir(path.dirname(full), { recursive: true });
+  const tmp = `${full}.upload-${process.pid}-${Date.now()}`;
+  await fsp.writeFile(tmp, buffer);
+  const dims = readImageSize(tmp);
+  const ext = path.posix.extname(rel).toLowerCase();
+  const headerOk = ext === '.svg' ? /<svg[\s>]/i.test(buffer.toString('utf8', 0, 400)) : Boolean(dims);
+  if (!headerOk) {
+    await fsp.rm(tmp, { force: true });
+    throw Object.assign(new Error('File is not a valid PNG, GIF, JPEG, WebP or SVG image.'), { status: 400 });
+  }
+  await fsp.rename(tmp, full);
+  return { rel, path: `/assets/${rel}`, bytes: buffer.length, size: dims ? { width: dims.width, height: dims.height, type: dims.type } : null };
 }
 
 async function handleApi(req, res, url) {
@@ -154,7 +211,7 @@ async function handleApi(req, res, url) {
 
   try {
     if (req.method === 'GET' && pathname === '/api/health') {
-      sendJson(res, 200, { ok: true, name: 'aurelith-engine', stage: 1, mode: DEV ? 'dev' : 'production' });
+      sendJson(res, 200, { ok: true, name: 'aurelith-engine', stage: 2, mode: DEV ? 'dev' : 'production', editor: '/editor.html' });
       return true;
     }
 
@@ -190,7 +247,8 @@ async function handleApi(req, res, url) {
           return true;
         }
         await writeJsonAtomic(file, value);
-        sendJson(res, 200, { ok: true, saved: name });
+        const validation = validationReport(name);
+        sendJson(res, 200, { ok: true, saved: name, validation });
         return true;
       }
       sendJson(res, 405, { ok: false, error: 'Method not allowed' });
@@ -198,30 +256,76 @@ async function handleApi(req, res, url) {
     }
 
     if (req.method === 'GET' && pathname === '/api/assets') {
-      const assetsDir = path.join(ROOT, 'public', 'assets');
-      const out = [];
-      async function walk(dir, rel = '') {
-        let entries = [];
-        try {
-          entries = await fsp.readdir(dir, { withFileTypes: true });
-        } catch {
-          return;
-        }
-        for (const ent of entries) {
-          const r = rel ? `${rel}/${ent.name}` : ent.name;
-          if (ent.isDirectory()) await walk(path.join(dir, ent.name), r);
-          else out.push(r);
-        }
+      const images = listAssetImages(ASSETS_DIR);
+      sendJson(res, 200, { ok: true, files: images.map((i) => i.rel), images });
+      return true;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/assets/upload') {
+      const relInput = url.searchParams.get('path') || '';
+      const buffer = await readRawBody(req, 25 * 1024 * 1024);
+      const saved = await saveAssetUpload(relInput, buffer);
+      sendJson(res, 200, { ok: true, ...saved });
+      return true;
+    }
+
+    for (const method of ['PUT', 'POST']) {
+      if (req.method !== method) continue;
+      const uploadMatch = /^\/api\/assets\/(.+)$/.exec(pathname);
+      if (!uploadMatch || pathname === '/api/assets/sync' || pathname === '/api/assets/upload') continue;
+      const relInput = decodeURIComponent(uploadMatch[1]);
+      const buffer = await readRawBody(req, 25 * 1024 * 1024);
+      const saved = await saveAssetUpload(relInput, buffer);
+      sendJson(res, 200, { ok: true, ...saved });
+      return true;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/assets/sync') {
+      const text = await readBody(req, 1024 * 1024);
+      const body = text ? JSON.parse(text) : {};
+      let art = loadArtManifest(ROOT);
+      if (!art) {
+        const legacy = (await readJson(path.join(DATA_DIR, 'manifest.json'))) || {};
+        const { createArtManifestFromLegacy } = await import('./scripts/lib/art-manifest.mjs');
+        art = createArtManifestFromLegacy(legacy, ASSETS_DIR);
       }
-      await walk(assetsDir);
-      sendJson(res, 200, { ok: true, files: out.sort() });
+      let added = [];
+      if (body.addMissing !== false) {
+        const synced = syncArtManifest(art, { assetsDir: ASSETS_DIR });
+        art = synced.manifest;
+        added = synced.added;
+      }
+      await writeArtManifest(ROOT, art);
+      const check = checkArtManifest(art, { assetsDir: ASSETS_DIR });
+      sendJson(res, 200, { ok: check.ok, added, manifest: art, check });
+      return true;
+    }
+
+    if (req.method === 'GET' && pathname === '/api/checks') {
+      const report = validateProject({ dataDir: DATA_DIR, assetsDir: ASSETS_DIR });
+      const art = loadArtManifest(ROOT);
+      const artCheck = art ? checkArtManifest(art, { assetsDir: ASSETS_DIR }) : null;
+      sendJson(res, 200, { ok: report.ok, ...report, artCheck });
+      return true;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/checks/roundtrip') {
+      sendJson(res, 200, await roundTripData({ dataDir: DATA_DIR }));
+      return true;
+    }
+
+    if (req.method === 'GET' && pathname === '/api/meta') {
+      const images = listAssetImages(ASSETS_DIR);
+      const art = loadArtManifest(ROOT);
+      sendJson(res, 200, { ok: true, assetKinds: ART_KINDS, imageExts: [...IMAGE_EXTS], images, artManifestLoaded: Boolean(art) });
       return true;
     }
 
     sendJson(res, 404, { ok: false, error: 'Unknown API route' });
     return true;
   } catch (err) {
-    sendJson(res, 500, { ok: false, error: err instanceof Error ? err.message : String(err) });
+    const status = typeof err?.status === 'number' ? err.status : 500;
+    sendJson(res, status, { ok: false, error: err instanceof Error ? err.message : String(err) });
     return true;
   }
 }
@@ -229,39 +333,51 @@ async function handleApi(req, res, url) {
 async function serveStatic(req, res, url) {
   let rel = decodeURIComponent(url.pathname);
   if (rel === '/') rel = '/index.html';
-  const file = path.normalize(path.join(DIST_DIR, rel));
-  if (!file.startsWith(DIST_DIR)) {
+  // Built files come from dist/. Art under /assets/ also falls back to public/assets,
+  // so images uploaded or replaced in the editor show up without a rebuild.
+  const candidates = [];
+  const distFile = path.normalize(path.join(DIST_DIR, rel));
+  if (distFile.startsWith(DIST_DIR)) candidates.push(distFile);
+  if (rel.startsWith('/assets/')) {
+    const publicFile = path.normalize(path.join(ASSETS_DIR, rel.slice('/assets/'.length)));
+    if (publicFile.startsWith(ASSETS_DIR)) candidates.push(publicFile);
+  }
+  for (const file of candidates) {
+    try {
+      const stat = await fsp.stat(file);
+      if (stat.isDirectory()) continue;
+      const ext = path.extname(file).toLowerCase();
+      res.writeHead(200, {
+        'Content-Type': MIME[ext] || 'application/octet-stream',
+        'Content-Length': stat.size,
+        'Cache-Control': rel.startsWith('/assets/') ? 'public, max-age=3600' : 'no-cache',
+      });
+      if (req.method === 'HEAD') return res.end();
+      fs.createReadStream(file).pipe(res);
+      return;
+    } catch {
+      /* try next candidate */
+    }
+  }
+  if (candidates.length === 0) {
     res.writeHead(403);
     res.end('Forbidden');
     return;
   }
-  try {
-    const stat = await fsp.stat(file);
-    if (stat.isDirectory()) throw Object.assign(new Error('dir'), { code: 'ENOENT' });
-    const ext = path.extname(file).toLowerCase();
-    res.writeHead(200, {
-      'Content-Type': MIME[ext] || 'application/octet-stream',
-      'Content-Length': stat.size,
-      'Cache-Control': rel.startsWith('/assets/') ? 'public, max-age=3600' : 'no-cache',
-    });
-    if (req.method === 'HEAD') return res.end();
-    fs.createReadStream(file).pipe(res);
-  } catch {
-    // SPA fallback for extension-less paths. Stage 2 adds /editor.html as a real file.
-    const ext = path.extname(rel);
-    if (!ext) {
-      try {
-        const html = await fsp.readFile(path.join(DIST_DIR, 'index.html'));
-        res.writeHead(200, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache' });
-        res.end(html);
-        return;
-      } catch {
-        /* fall through */
-      }
+  // SPA fallback for extension-less paths. Stage 2 adds /editor.html as a real file.
+  const ext = path.extname(rel);
+  if (!ext) {
+    try {
+      const html = await fsp.readFile(path.join(DIST_DIR, 'index.html'));
+      res.writeHead(200, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache' });
+      res.end(html);
+      return;
+    } catch {
+      /* fall through */
     }
-    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-    res.end('Not found');
   }
+  res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+  res.end('Not found');
 }
 
 function openBrowser(targetUrl) {
@@ -315,11 +431,14 @@ async function main() {
     server.listen(PORT, '0.0.0.0', resolve);
   });
   const shownHost = DEV ? 'http://localhost:3000' : `http://localhost:${PORT}`;
+  const editorUrl = `${shownHost}/editor.html`;
   console.log(`\n  Aurelith Engine (${DEV ? 'dev' : 'production'})`);
-  console.log(`  Game:    ${DEV ? 'http://localhost:3000' : `http://localhost:${PORT}`}`);
+  console.log(`  Game:    ${shownHost}`);
+  console.log(`  Editor:  ${editorUrl}`);
   console.log(`  Health:  http://localhost:${PORT}/api/health`);
   console.log(`  Data:    ${DATA_DIR}\n`);
-  if (OPEN) openBrowser(shownHost);
+  if (OPEN_EDITOR) openBrowser(editorUrl);
+  else if (OPEN) openBrowser(shownHost);
 
   const shutdown = async () => {
     try {

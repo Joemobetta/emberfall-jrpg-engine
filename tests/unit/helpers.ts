@@ -1,7 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { buildDb, type Dir, type GameDb, type GameState, type ProjectBundle } from '../../src/engine/types';
+import { buildDb, type Dir, type GameDb, type GameState, type Manifest, type ProjectBundle } from '../../src/engine/types';
 import { createNewGame } from '../../src/engine/state';
+// @ts-ignore - shared plain-JS helper used by the server and the CLI.
+import { buildRuntimeManifest } from '../../scripts/lib/art-manifest.mjs';
 
 const ROOT = process.cwd();
 
@@ -11,7 +13,8 @@ function readJson<T = any>(rel: string): T {
 
 export function loadDb(): GameDb {
   const project = readJson('data/project.json');
-  const manifest = readJson('data/manifest.json');
+  // The runtime manifest is derived from the swap-friendly art manifest, exactly like the server does.
+  const manifest = buildRuntimeManifest(readJson('data/art-manifest.json')) as Manifest;
   const data: any = {
     characters: readJson('data/characters.json').characters,
     classes: readJson('data/classes.json').classes,

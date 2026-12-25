@@ -1,31 +1,107 @@
-# Aurelith Engine — Stage 1
+# Aurelith Engine — Stage 2
 
-**Emberfall: The Sunken Bell** is the playable Stage 1 demo of the **Aurelith Engine**: a small, data-driven, turn-based JRPG core written in TypeScript with a 480×320 canvas renderer, a plain-JSON content folder, a Node server, and a launcher. All art is original and drawn in code. No game framework is used.
+**Emberfall: The Sunken Bell** is the playable demo of the **Aurelith Engine**: a small, data-driven, turn-based JRPG core written in TypeScript with a 480×320 canvas renderer, a plain-JSON content folder, a Node server, a launcher, and a desktop-style **content editor** at `/editor.html`.
 
-This repository contains **Stage 1 only** (the playable core). The Stage 2 editor is not built yet. Repository: <https://github.com/Joemobetta/emberfall-jrpg-engine>.
+All art is original and drawn in code. No game framework is used. Repository: <https://github.com/Joemobetta/emberfall-jrpg-engine>.
+
+Stage 2 adds the editor, the in-game world wiki (lore reader), NPC records, the swappable art manifest and project checks. The Stage 1 demo still runs unchanged, and the same `npm start` launcher starts both the game and the editor.
 
 ![Title screen](docs/screenshots/title.jpg)
 
+## The editor
+
+The editor writes plain JSON to `data/` through the local server. It has seven pages: **Characters**, **Classes**, **Story**, **Lore**, **NPCs**, **Assets** and **Project checks**.
+
 | | |
-|---|---|
-| ![Dialogue with a choice](docs/screenshots/dialogue-choice.jpg) | ![Block and floor-switch puzzle](docs/screenshots/vault-puzzle.jpg) |
-| ![Longbow crystal puzzle](docs/screenshots/echo-crystal.jpg) | ![Turn-based battle](docs/screenshots/battle.jpg) |
-| ![Victory rewards](docs/screenshots/victory.jpg) | ![Party menu](docs/screenshots/party-menu.jpg) |
+| --- | --- |
+| ![Characters editor](docs/screenshots/editor-characters.jpg) | ![Classes editor](docs/screenshots/editor-classes.jpg) |
+| ![Story editor](docs/screenshots/editor-story.jpg) | ![Flow graph](docs/screenshots/editor-story-flow.jpg) |
+| ![Lore editor](docs/screenshots/editor-lore.jpg) | ![NPCs editor](docs/screenshots/editor-npcs.jpg) |
+| ![Assets browser](docs/screenshots/editor-assets.jpg) | ![Project checks](docs/screenshots/editor-checks.jpg) |
+
+![In-game lore reader](docs/screenshots/editor-game-lore.jpg)
+
+### Open the editor
+
+```bash
+npm install
+npm run editor       # builds if needed, starts the server and opens http://localhost:4173/editor.html
+```
+
+Other ways:
+
+```bash
+npm start            # game + editor: http://localhost:4173 (editor at /editor.html)
+npm run dev          # Vite dev server with hot reload: http://localhost:3000/editor.html
+node server.mjs      # production server on http://localhost:4173 (run `npm run build` first)
+npm run editor -- --build   # force a fresh build first
+```
+
+The server prints both URLs at startup:
+
+```
+  Game:    http://localhost:4173
+  Editor:  http://localhost:4173/editor.html
+```
+
+The game's title screen has an **Open Editor** link. The editor has an **Open the game** link in its sidebar. If you use a headless session, set `BROWSER_OPEN=0` so the launcher does not try to open a desktop browser.
+
+See [docs/WORLD_BUILDING.md](docs/WORLD_BUILDING.md) for a guided tour of every editor page.
 
 ## What works
 
-- **Project setup** — TypeScript, Vite dev server, canvas rendering, Node server for game + data API, plain JSON under `data/`. No heavy game framework.
-- **Tile maps** — `ground`, `detail` and `overlay` layers, tile/object/entity collision, plate obstacles, map warps, smooth camera follow, 4-direction walk animation, and **one follower** that trails the leader tile by tile.
+### Stage 1 core (still working)
+
+- **Project setup** — TypeScript, Vite, canvas rendering, Node server for game + data API + editor, plain JSON under `data/`. No heavy game framework.
+- **Tile maps** — `ground`, `detail` and `overlay` layers, tile/object/entity collision, plate obstacles, map warps, smooth camera follow, 4-direction walk animation, and one follower that trails the leader tile by tile.
 - **Interaction** — examine signs, open chests, enter doors, use a save point, talk to NPCs; text box with speaker name, pixel portrait, page breaks and yes/no (or multiple) choices.
-- **Event scripts** — `say`, `wait`, `move`, `giveItem`, `removeItem`, `addGold`, `setFlag`, `setVar`, `unlockLore`, `setQuest`, `startBattle`, `openShop`, `openInn`, `healParty`, `warp`, `if`, `choice`, `toast`, `end`. The opening cutscene moves Elder Maren, gives items, sets flags and starts the quest.
+- **Event scripts** — `say`, `wait`, `move`, `giveItem`, `removeItem`, `addGold`, `setFlag`, `setVar`, `unlockLore`, `setQuest`, `startBattle`, `openShop`, `openInn`, `healParty`, `warp`, `if`, `choice`, `toast`, `end`.
 - **Dungeon basics** — pushable block on a floor switch, crystal switch shot with the **Larkspur Longbow** (tool found in a chest, used on the map with `F`), two torches that open a reliquary cache, a locked belfry door with a key item, and a bridge gate.
-- **Turn-based battle** — party of four, HP/PP, Attack, Ability, Item, Tool, Aetherling (Set/Standby), Summon, Defend, Flee; turn order by speed; enemy AI patterns; elemental affinities; EXP, gold, level-ups, ability learning, victory and defeat (retry or return to title).
-- **Aetherlings (elemental spirits)** — `Set` gives a passive stat bonus and counts toward class requirements; `Standby` gives up the bonus but makes the spirit usable for battle summons; `Summon` spends Standby spirits, hits hard, then sends them to `Recovery`. Class, stats and abilities update when spirits change mode. All four elements and their classes/summons exist in data; the demo chest holds **Cinderling** (ember).
-- **Saves** — two slots in `localStorage` (`aurelith.save.1`, `aurelith.save.2`) storing party, flags, items, spirits, map and position (plus objects, quests, tools, gold, play time). Slot cards appear on the title screen, at the waystone and in the pause menu.
+- **Turn-based battle** — party of four, HP/PP, Attack, Ability, Item, Tool, Aetherling (Set/Standby), Summon, Defend, Flee; turn order by speed; enemy AI patterns; elemental affinities; EXP, gold, level-ups, ability learning, victory and defeat.
+- **Aetherlings (elemental spirits)** — `Set` gives a passive stat bonus and counts toward class requirements; `Standby` gives up the bonus but makes the spirit usable for battle summons; `Summon` spends Standby spirits, hits hard, then sends them to `Recovery`. Class, stats and abilities update when spirits change mode.
+- **Saves** — two slots in `localStorage` (`aurelith.save.1`, `aurelith.save.2`) storing party, flags, items, spirits, map and position (plus objects, quests, tools, gold, play time).
 - **Demo content** — Larkspur town with three NPCs (Elder Maren, Tilda, Bram), shop and inn, one Old Aqueduct map with an entrance hall, two puzzle rooms, a vault, a belfry and a boss room; a chest with one spirit; winnable battles including **The Hollow Bellringer** boss; and waystones in town and the dungeon.
-- **Launcher** — `npm start` builds when needed, starts the local server and opens the browser URL.
-- **Original pixel art in code** — `scripts/generate-assets.mjs` draws every tile, sprite, portrait, prop, enemy and the title backdrop itself, then writes `data/manifest.json`.
-- **Tests** — 41 unit tests for engine logic and one headless Chromium end-to-end test.
+- **Generated pixel art** — `scripts/generate-assets.mjs` draws every tile, sprite, portrait, prop, enemy and the title backdrop itself. The PNGs are the fallback art set.
+
+### Stage 2 additions
+
+- **Editor shell** — `/editor.html` served by the same Node server, built by the same Vite build. Hash routes, top-bar Save changes, per-page save notices with validation errors by file and field, unsaved-change guard, toasts, and live previews.
+- **Characters** — name, title, bio, element affinity, **default class**, portrait/sprite keys, base stats, growth per level, starting equipment, field and innate abilities, learned abilities by level, and a **live stat preview** at any level (1–30). Add and save heroes to `data/characters.json`.
+- **Classes** — spirit → class mapping summary, tier, hero, spirit requirements, stat multipliers, flat bonuses, granted abilities and description. Edit and save `data/classes.json`. The engine uses a hero's `defaultClass` when no spirit requirement is active, and still upgrades (for example Cinderling Set on Rin → Flame Adept).
+- **Story** — chapters, scenes, quests and a flow graph. The **event-script builder** edits `say`, `move`, `wait`, `giveItem`, `setFlag`, `startBattle`, `openShop` and the other engine commands with typed fields. Quests have steps with done flags, rewards and status. The **Flow graph** draws every scene node and its "Leads to" links; click a node to edit that scene. **Test play** saves and opens `/index.html?testplay=<sceneId>`, which starts a fresh party and runs that scene first.
+- **Lore (world wiki)** — entries in six categories (**Places**, **Factions**, **Elements & Gods**, **History**, **Items**, **Magic**) with summary, tags, rich body text (`**bold**`, `[[label|lore_id]]` links), an in-game reader preview with clickable links, lore backlinks and dialogue backlinks, search and category/tag filters. `data/lore.json` now holds 13 linked demo entries. In the game, gold **lore terms** in dialogue open a lore popup with links and backlinks; the pause menu has a **Lore** tab with search and backlinks; `project.startLore` gives the party `larkspur`, `sunken_bell` and `aetherlings` at the start.
+- **NPCs** — full NPC records in `data/npcs.json` for Elder Maren, Tilda and Bram: appearance text, sprite/portrait, **home map placement picker**, home facing and label, **schedule by time of day**, dialogue with **conditional branches** on flags, lore and time of day, relationships to NPCs and factions, shop/inn/quest/side activity, likes and dislikes, personal lore entry. Saving an NPC syncs its map entity (`npc_<id>`) on the home map and removes it from other maps. In the game, the NPC record wins for map sprite and dialogue.
+- **Assets** — lists every image under `public/assets/` (18 images, 35 manifest assets) with preview, size, files, manifest ids and **where it is used**. Upload new images, **replace** existing files, search/filter, **sync manifest** and see manifest status. Uploading or replacing art needs no code change and no rebuild of the game bundle on the production server.
+- **Project checks** — validates all 20 JSON files with errors grouped by file and field, shows the **art manifest** check (assets checked, images on disk, errors, warnings), and runs the **round trip**: load → save → reload → compare for every JSON file (20 of 20 pass).
+- **Swappable art** — `data/art-manifest.json` (v2) is the single source of truth for paths, frame sizes, grids, anchors and tile/prop/enemy cells. The server derives the runtime manifest from it (`buildRuntimeManifest`); game code has no hard-coded art paths or frame sizes. The legacy `data/manifest.json` stays as a fallback. See **[docs/ART_SPEC.md](docs/ART_SPEC.md)**.
+
+### New server and launcher helpers
+
+- `GET /api/health` reports `stage: 2` and the editor URL.
+- `GET/PUT /api/data/art-manifest` reads and writes the art manifest; every `PUT /api/data/:name` returns `{ ok, saved, validation }`.
+- `GET /api/assets`, `POST /api/assets/upload?path=<rel>`, `PUT /api/assets/<rel>`, `POST /api/assets/sync`.
+- `GET /api/checks`, `POST /api/checks/roundtrip`, `GET /api/meta`.
+- `POST /api/data/:name` also accepts writes. The production server serves `/assets/*` from `public/assets/` when the file is not in the built bundle, so uploaded art appears immediately.
+- `scripts/lib/art-manifest.mjs` and `scripts/lib/project-checks.mjs` are shared by the server, the CLI tools, the editor and the tests.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run editor` | Build if needed, start the server, open the editor |
+| `npm start` | Build if needed, start the server, open the game (editor at `/editor.html`) |
+| `npm run dev` | Vite dev server + data API on port 3000 |
+| `npm run build` | Production build of the game and the editor (`dist/`) |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm test` | Vitest unit tests |
+| `npm run test:e2e` | Build, start a temporary server on port 4317, run the game walkthrough in headless Chromium |
+| `npm run test:editor` | Build, start a temporary server on port 4318, run the editor + game confirmation test in headless Chromium |
+| `npm run art:check` | Validate `data/art-manifest.json` against `public/assets/` |
+| `npm run art:sync` | Add untracked images under `public/assets/` to the art manifest, then check |
+| `npm run seed` | Regenerate the Emberfall demo JSON files (does not touch art or `art-manifest.json`) |
+| `npm run assets` | Regenerate the original pixel art PNGs and legacy `data/manifest.json` |
+
+The launcher (`scripts/launch.mjs`) also accepts `--build` (force a fresh build), `--editor` (open the editor), `--no-open` (do not open a browser) and `--` pass-through to the server. `node server.mjs --open` and `node server.mjs --editor` work directly.
 
 ## Start it
 
@@ -33,16 +109,7 @@ Requirements: Node.js 20 or newer and npm.
 
 ```bash
 npm install
-npm start          # launcher: builds if needed, serves http://localhost:4173, opens the browser
-```
-
-Other ways to run:
-
-```bash
-npm run dev        # Vite dev server + data API at http://localhost:3000
-node server.mjs    # production build on http://localhost:4173 (run `npm run build` first)
-npm start -- --build   # force a fresh build before launching
-BROWSER_OPEN=0 npm start   # do not try to open a desktop browser
+npm start          # game at http://localhost:4173, editor at http://localhost:4173/editor.html
 ```
 
 `http://localhost:4173/api/health` reports the server mode; `/api/project` returns the normalized data bundle used by the game.
@@ -54,11 +121,11 @@ BROWSER_OPEN=0 npm start   # do not try to open a desktop browser
 | Arrow keys / `W` `A` `S` `D` | Move (hold to keep walking) |
 | `Shift` | Run |
 | `Z` / `Enter` / `Space` | Talk, confirm, advance dialogue, close message (clicking also advances dialogue and presses buttons) |
-| `X` / `Esc` | Pause menu (Party, Items, Aetherlings, Equipment, Quests, Save / Load) |
+| `X` / `Esc` | Pause menu (Party, Items, Aetherlings, Equipment, Quests, Lore, Save / Load) |
 | `F` | Fire the Longbow in the facing direction (after finding it) |
 | `1`–`9` | Pick a visible numbered dialogue choice |
 
-The HUD also has `Menu · X` and a tool button. The game saves only through the waystone or the pause menu.
+The HUD also has `Menu · X` and a tool button. Clicking a gold lore term in dialogue opens the world wiki popup; **Back · Esc** closes it. The game saves only through the waystone or the pause menu.
 
 ## Demo walkthrough (light spoilers)
 
@@ -80,9 +147,13 @@ If the party falls, the defeat screen offers **Retry Battle** (restores the part
 
 ```bash
 npm run typecheck   # tsc --noEmit
-npm test            # vitest: 6 files, 41 unit tests
-npm run test:e2e    # builds, starts a temporary production server on port 4317, runs headless Chromium
+npm test            # vitest: 8 files, 58 unit tests
+npm run test:e2e    # game walkthrough (headless Chromium, temporary server on port 4317)
+npm run test:editor # editor edits + game confirmation (headless Chromium, temporary server on port 4318)
+npm run art:check   # art manifest check
 ```
+
+Current results: **58 unit tests pass**, the **game E2E test passes**, the **editor E2E test passes**, and `npm run art:check` reports **35 assets checked, 18 images on disk, 0 errors, 0 warnings**.
 
 Playwright needs a Chromium binary. If it is not installed yet:
 
@@ -92,38 +163,73 @@ npx playwright install chromium
 npx playwright install-deps chromium
 ```
 
-The E2E test (`tests/e2e/demo.e2e.mjs`) boots the game, starts a new game, walks, talks to Elder Maren, picks the yes choice, enters the dungeon stairs, solves both puzzles, opens the spirit chest and the tool chest, unlocks the belfry door, wins the boss battle with Standby + Summon, saves to slot 1 at the waystone, reloads the page and loads slot 1 back. It checks that all state matches and that the browser reported no errors. Useful environment switches:
+The game E2E test (`tests/e2e/demo.e2e.mjs`) boots the game, starts a new game, walks, talks to Elder Maren, picks the yes choice, enters the dungeon stairs, solves both puzzles, opens the spirit chest and the tool chest, unlocks the belfry door, wins the boss battle with Standby + Summon, saves to slot 1 at the waystone, reloads the page and loads slot 1 back. It checks that all state matches and that the browser reported no errors.
 
-- `E2E_URL=http://localhost:3000` — run against an already-running server (skips build/start).
-- `E2E_PORT=4317` — port for the temporary server.
-- `E2E_SCREENSHOTS=docs/screenshots` — save PNG screenshots during the run.
+The editor E2E test (`tests/e2e/editor.e2e.mjs`) backs up `data/`, opens `/editor.html` and then:
+
+1. Edits Rin's name and base ATK (30), checks the live preview (ATK 30 at level 1, 38 at level 5), saves, and confirms `data/characters.json` on disk.
+2. Checks the Classes page spirit → class mapping (Cinderling → Flame Adept), multipliers and requirements.
+3. Checks the Story page scenes, event-script steps, quests, chapters, flow graph and **Test play** (opens the game, runs `enter_depths`, confirms the `entered_dungeon` flag).
+4. Searches lore, follows a `[[label|id]]` preview link, checks lore and dialogue backlinks, creates a linked entry and confirms `data/lore.json`.
+5. Edits Tilda (name, sprite, default dialogue `maren_opening`), adds and removes a dialogue branch, picks home tile `(9, 8)` in the map picker, saves, and confirms both `data/npcs.json` and the synced town entity in `data/maps/town.json`.
+6. Checks the asset list and usage, uploads a new portrait (`portrait.e2e_upload` is registered and valid), replaces it, and confirms the manifest stays valid with 36 assets.
+7. Runs Project checks (PASS, 0 errors) and the round trip (20 of 20 files).
+8. Opens the game with `?testplay=enter_depths`, confirms the HUD and pause menu show **Rin E2E** with ATK 34 (30 base + 4 from the Wanderer's Blade), DEF 11, class Wanderer; opens the Lore tab and filters with search; teleports to `(9, 9)` facing Tilda's new tile, confirms the NPC record's dialogue (`maren_opening`, speaker **Elder Maren**) plays, and clicks the gold **The Sunken Bell** lore term to open the in-game wiki popup.
+9. Confirms there were no browser errors or failed requests, then removes the uploaded test image and restores `data/` so the committed demo data stays unchanged.
+
+Useful environment switches (the editor test supports `E2E_URL`, `E2E_PORT` and `E2E_HEADED`; the game test also supports `E2E_SCREENSHOTS`):
+
+- `E2E_URL=http://localhost:3000` — run against an already-running server (skips build/start; the editor test still backs up and restores `data/`).
+- `E2E_PORT=4317` / `E2E_PORT=4318` — port for the temporary server.
 - `E2E_HEADED=1` — show the browser window.
+- `E2E_SCREENSHOTS=docs/screenshots` — save PNG screenshots during the game E2E run.
 
-Unit coverage: battle damage and turn order, spirit Set/Standby/Summon and class changes, flags/items/shop/save round trip, collision/warps/block pushing/gates, puzzle responses (block switch, torches, crystal shot, key gate), and event-script flow.
+Unit coverage (`tests/unit/`): battle damage and turn order, spirit Set/Standby/Summon and class changes (including `defaultClass`), flags/items/shop/save round trip, collision/warps/block pushing/gates, puzzle responses, event-script flow, editor data round trip, art-manifest checks and runtime derivation, validation errors by file/field, lore links/backlinks/search, NPC schedule/dialogue branches, and in-game lore/NPC engine helpers.
+
+## Documentation
+
+| Document | Contents |
+| --- | --- |
+| [docs/WORLD_BUILDING.md](docs/WORLD_BUILDING.md) | How to use the editor: open it, then characters, classes, story and test play, lore and links, NPCs and map placement, assets, checks, common tasks |
+| [docs/ART_SPEC.md](docs/ART_SPEC.md) | Artist-facing art specification: every file, size, grid, anchor, tile/prop/enemy layout, `art-manifest.json` schema, how to swap/upload art, validation rules and fallbacks |
+| [docs/DATA_FORMATS.md](docs/DATA_FORMATS.md) | Every JSON file: project, characters (`defaultClass`), classes, items, dialogues (`[[label|id]]` lore terms), story and scripts, `lore.json`, `npcs.json`, maps, `art-manifest.json`, validation/round trip and server API |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Engine modules, server, browser shell, renderer and debug hook |
 
 ## Project layout
 
 ```
-data/                 plain JSON content: project, characters, classes, abilities, items,
-                      equipment, tools, enemies, encounters, shops, spirits, summons,
-                      dialogues, story, lore (empty), npcs (empty), manifest, maps/
+data/                 plain JSON content: project, art-manifest (v2), manifest (legacy fallback),
+                      characters, classes, abilities, items, equipment, tools, enemies, encounters,
+                      shops, spirits, summons, dialogues, story, lore (13 entries), npcs (3 records),
+                      maps/town.json, maps/dungeon.json
 public/assets/        code-generated PNGs (tilesets, sprites, portraits, props, enemies, UI)
 scripts/
   generate-assets.mjs   draws all pixel art and writes data/manifest.json (npm run assets)
-  seed-demo.mjs         writes the Emberfall demo JSON files (npm run seed)
-  launch.mjs            launcher used by npm start
-server.mjs            Node server: data API, dev Vite middleware, production static server
+  seed-demo.mjs         writes the Emberfall demo JSON files incl. lore/npcs (npm run seed)
+  art-manifest.mjs      art manifest CLI: --check, --write (sync), --init
+  lib/art-manifest.mjs  art manifest load/check/sync/runtime derivation
+  lib/project-checks.mjs validation and round-trip checks shared by server, editor and tests
+  launch.mjs            launcher used by npm start and npm run editor
+server.mjs            Node server: data API, assets upload, checks, dev Vite middleware, production static server
+editor.html           editor entry page (/editor.html)
 src/engine/           pure TypeScript game logic (no DOM): types, rng, stats, spirits, state,
-                      maps, field, battle, events, dialogue
+                      maps, field, battle, events, dialogue, lore, npcs
 src/game/             browser shell: main.ts, renderer.ts, overlays.ts, battle-ui.ts
-src/style.css         UI styling
-index.html            page shell and layers
-tests/unit/           Vitest tests
-tests/e2e/            Playwright headless walkthrough
-docs/                 architecture, data formats, screenshots
+src/editor/           editor shell: main.ts, api.ts, store.ts, ui.ts, pages/* (7 pages), editor.css
+src/style.css         UI styling for the game and editor previews
+index.html            game page shell and layers
+tests/unit/           Vitest tests (8 files, 58 tests)
+tests/e2e/            demo.e2e.mjs (game walkthrough), editor.e2e.mjs (editor + game confirmation)
+docs/                 WORLD_BUILDING.md, ART_SPEC.md, DATA_FORMATS.md, ARCHITECTURE.md, screenshots/
 ```
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the pieces fit and [docs/DATA_FORMATS.md](docs/DATA_FORMATS.md) for every JSON file.
+## Art workflow (short version)
+
+- `data/art-manifest.json` lists every asset with its file path, frame grid, anchor and kind. The runtime manifest is derived from it.
+- Open **Assets** in the editor to see every image under `public/assets/` with its usage, upload new images, replace existing files and sync the manifest.
+- From the command line: `npm run art:check` validates the manifest against the files; `npm run art:sync` registers untracked images.
+- To swap art, keep the same pixel size and grid and overwrite the file (or use **Replace**). The asset key and all references stay the same.
+- Full spec, including every tile/prop/enemy cell and all manifest fields: **[docs/ART_SPEC.md](docs/ART_SPEC.md)**.
 
 ## Saves
 
@@ -138,22 +244,9 @@ The browser stores two slots as `aurelith.save.<slot>` with:
 }
 ```
 
-`aurelith.save.1` and `aurelith.save.2` are the only save keys. `state` carries party, flags, variables, inventory, equipment bag, key items, tools, spirits, quests, map objects/entities/circuits, map id, position, facing and play step count.
+`aurelith.save.1` and `aurelith.save.2` are the only save keys. `state` carries party, flags, variables, inventory, equipment bag, key items, tools, spirits, quests, known lore, map objects/entities/circuits, map id, position, facing and play step count.
 
 ![Waystone save point](docs/screenshots/savepoint.jpg)
-
-## What is left for Stage 2 (the editor)
-
-Stage 2 is the content editor. It is **not** part of this repository state yet. Planned scope:
-
-- **Editor shell** — an `/editor.html` app served by the same Node server, using the existing read/write data API (`GET/PUT /api/data/:name`) plus validation, preview and save feedback.
-- **Characters** — create and edit heroes and classes: name, title, element, stats, growth, portrait/sprite binding, starting equipment, innate abilities, level learnset, field abilities; class tiers, element requirements, multipliers, bonuses and granted abilities.
-- **Story** — chapters, scenes and a visual event-script builder for the script operations the engine already runs; quests with flag-driven steps and rewards; test-play a scene from the editor.
-- **Lore** — entries with title, category, summary, body and tags; wire lore unlocks, `[[label|lore_id]]` links in dialogue, and an in-game journal/reader (the data file `data/lore.json` exists but is empty in Stage 1).
-- **NPCs** — NPC records (`data/npcs.json` is an empty placeholder), dialogue trees with conditional branches, portraits and sprites, shop/inn keeper links, and placing NPCs on maps; the editor will need its own NPC authoring screen beyond today's hand-written map entities.
-- **Supporting editor tools** — asset browser/upload for new portraits and sprites, project health checks, and round-trip tests.
-
-The engine already keeps its content in plain JSON and separates `src/engine` from the browser shell, so the editor can write those files without changing combat, map or save logic.
 
 ## License / credits
 

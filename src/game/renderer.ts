@@ -102,17 +102,23 @@ export class Renderer {
     return this.images.get(src) || null;
   }
 
+  /** Draw a prop, placing its anchor at the tile's bottom centre. */
   private drawProp(name: string, dx: number, dy: number): void {
     const m = this.manifest;
     if (!m?.props) return;
-    const img = this.image(m.props.src);
     const def = m.props.tiles?.[name];
+    const img = this.image(def?.src || m.props.src);
     if (!img || !def) return;
     const size = m.props.size || 32;
     const cols = m.props.columns || 8;
-    const sx = (def.index % cols) * size;
-    const sy = Math.floor(def.index / cols) * size;
-    this.ctx.drawImage(img, sx, sy, size, size, Math.round(dx), Math.round(dy), size, size);
+    const fw = def.frameWidth || size;
+    const fh = def.frameHeight || size;
+    const sx = (def.col ?? def.index % cols) * fw;
+    const sy = (def.row ?? Math.floor(def.index / cols)) * fh;
+    const anchor = def.anchor || { x: 0.5, y: 1 };
+    const destX = dx + 16 - anchor.x * fw;
+    const destY = dy + TILE - anchor.y * fh;
+    this.ctx.drawImage(img, sx, sy, fw, fh, Math.round(destX), Math.round(destY), fw, fh);
   }
 
   private drawCharacter(spriteId: string, dir: Dir, frame: number, px: number, py: number, alpha = 1): void {
@@ -126,14 +132,19 @@ export class Renderer {
     const row = Math.max(0, def.rowOrder.indexOf(dir));
     const col = ((frame % def.columns) + def.columns) % def.columns;
     const ctx = this.ctx;
+    const anchor = def.anchor || { x: 0.5, y: 1 };
+    const footX = px + 16;
+    const footY = py + 30;
+    const destX = footX - anchor.x * fw;
+    const destY = footY - anchor.y * fh;
     ctx.save();
     ctx.globalAlpha = alpha;
-    // ground shadow
+    // ground shadow at the anchor point
     ctx.fillStyle = 'rgba(4, 8, 18, 0.34)';
     ctx.beginPath();
-    ctx.ellipse(Math.round(px + 16), Math.round(py + 29), 10, 4, 0, 0, Math.PI * 2);
+    ctx.ellipse(Math.round(footX), Math.round(footY), 10, 4, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.drawImage(img, col * fw, row * fh, fw, fh, Math.round(px), Math.round(py - 16), fw, fh);
+    ctx.drawImage(img, col * fw, row * fh, fw, fh, Math.round(destX), Math.round(destY), fw, fh);
     ctx.restore();
   }
 
@@ -144,21 +155,25 @@ export class Renderer {
     const img = this.image(def.src);
     if (!img) return { w: 80, h: 80 };
     const cell = def.cell || 64;
+    const fw = def.frameWidth || cell;
+    const fh = def.frameHeight || cell;
     const size = cell * (def.scale ?? 1.5) * scaleMul;
     const bob = Math.sin(time / 520 + cx * 0.05) * 2.2;
+    const anchor = def.anchor || { x: 0.5, y: 0.5 };
+    const footY = cy + (0.92 - anchor.y) * size;
     const ctx = this.ctx;
-    // shadow
+    // shadow under the sprite's anchor
     ctx.save();
     ctx.globalAlpha = 0.4 * alpha;
     ctx.fillStyle = '#04060f';
     ctx.beginPath();
-    ctx.ellipse(cx, cy + size * 0.42, size * 0.32, size * 0.09, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, footY, size * 0.32, size * 0.09, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(img, def.col * cell, def.row * cell, cell, cell, Math.round(cx - size / 2), Math.round(cy - size / 2 + bob), size, size);
+    ctx.drawImage(img, def.col * fw, def.row * fh, fw, fh, Math.round(cx - anchor.x * size), Math.round(cy + bob - anchor.y * size), size * (fw / cell), size * (fh / cell));
     ctx.restore();
     return { w: size * 0.74, h: size * 0.86 };
   }
@@ -180,6 +195,7 @@ export class Renderer {
     const ts = m.tilesets[map.tileset];
     const tileImg = ts ? this.image(ts.src) : null;
     const cols = ts?.columns || 8;
+    const srcTile = ts?.frameWidth || TILE;
     if (ts && tileImg) {
       const startCol = Math.max(0, Math.floor(camX / TILE));
       const endCol = Math.min(map.width - 1, Math.floor((camX + VIEW_W) / TILE));
@@ -193,9 +209,9 @@ export class Renderer {
             if (!id) continue;
             const def = ts.tiles[id];
             if (!def) continue;
-            const sx = (def.index % cols) * TILE;
-            const sy = Math.floor(def.index / cols) * TILE;
-            ctx.drawImage(tileImg, sx, sy, TILE, TILE, x * TILE - camX, y * TILE - camY, TILE, TILE);
+            const sx = (def.index % cols) * srcTile;
+            const sy = Math.floor(def.index / cols) * srcTile;
+            ctx.drawImage(tileImg, sx, sy, srcTile, srcTile, x * TILE - camX, y * TILE - camY, TILE, TILE);
           }
         }
       }
@@ -238,7 +254,8 @@ export class Renderer {
       const ov = input.entityOverrides?.[ent.id];
       const dir: Dir = (ov?.dir as Dir) || (ent.facing as Dir) || 'down';
       const frame = ov?.frame ?? 0;
-      this.drawCharacter(ent.sprite || 'shopkeep', dir, frame, px, py);
+      const npcDef = ent.npcId ? db.npcs.find((n) => n.id === ent.npcId) : undefined;
+      this.drawCharacter(npcDef?.sprite || ent.sprite || 'shopkeep', dir, frame, px, py);
     };
 
     const addEntity = (ent: MapEntity) => {

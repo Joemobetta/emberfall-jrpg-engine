@@ -1,10 +1,11 @@
-# Architecture (Stage 1)
+# Architecture (Stage 2)
 
-The project has three layers:
+The project has four layers:
 
 1. **Pure engine** (`src/engine/*`) — all rules and state transitions. No DOM, no timers, no fetch. Unit-testable under Node.
 2. **Browser shell** (`src/game/*`) — canvas rendering, keyboard input, cutscene movement, DOM overlays, battle UI and browser debug hooks.
-3. **Server + content** (`server.mjs`, `data/`, `public/assets/`) — serves the built game, exposes the JSON content API, and (in Stage 2) will host the editor.
+3. **Desktop editor** (`editor.html`, `src/editor/*`) — a plain TypeScript + DOM single-page app at `/editor.html` with seven pages that edit the same JSON through `/api/data/*`.
+4. **Server + content + shared checks** (`server.mjs`, `data/`, `public/assets/`, `scripts/lib/*`) — serves the built game and editor, exposes the JSON content, asset and check APIs, derives the runtime manifest from `data/art-manifest.json`, and validates/round-trips every data file.
 
 ## Engine modules
 
@@ -19,7 +20,9 @@ The project has three layers:
 | `field.ts` | Facing-tile interaction, chests, gates/keys, torches, signs, save points, doors, NPCs, trigger lookup, Longbow arrow shot. |
 | `battle.ts` | Damage formula, affinities, buffs, turn order, party actions, enemy AI, round resolution, victory rewards, defeat, flee, auto-action helper. |
 | `events.ts` | Script interpreter (`runScript`, `runScene`) against an `EventContext` supplied by the host. |
-| `dialogue.ts` | Placeholder formatting (`{leader}`, `{gold}`) and `[[label|lore_id]]` tokenizer. |
+| `dialogue.ts` | Placeholder formatting (`{leader}`, `{gold}`), `[[label|lore_id]]` tokenizer and `formatDialogueTokens` (keeps lore tokens clickable). |
+| `lore.ts` | Lore links, backlinks (from lore and dialogues), broken-link finder, search by text/category and tag collection. |
+| `npcs.ts` | NPC lookup, schedule/time-of-day checks and `npcDialogueFor` (conditional dialogue branches on flags, lore, variables and time). |
 
 ### Rules worth knowing
 
@@ -35,7 +38,7 @@ Changing a spirit between Set and Standby, changing equipment or changing class 
 
 **Class resolution** (`resolveClass`)
 
-A class is a candidate when `character` is `"any"` or the hero id, and every element requirement is met by the hero's **Set** spirits. The winner is the candidate with the highest `tier`, then the largest sum of requirements, then data order. If none match, an implicit `Novice` class is used. Class abilities replace abilities from lower classes (via the resolution), while innate abilities and level-up learnings are always included.
+A class is a candidate when `character` is `"any"` or the hero id, and every element requirement is met by the hero's **Set** spirits. The winner is the candidate with the highest `tier`, then the largest sum of requirements, then data order. When no requirement-based candidate exists, the hero's `defaultClass` (if it resolves to a valid class for that hero) is used; otherwise an implicit `Novice` class is the last fallback. Class abilities replace abilities from lower classes (via the resolution), while innate abilities and level-up learnings are always included.
 
 **Damage** (`computeDamage`)
 
@@ -69,28 +72,35 @@ All living party members and living enemies are sorted by effective SPD (descend
 
 ## Server (`server.mjs`)
 
-- `--dev`: starts Vite in middleware mode on `PORT` (default 3000) so the game is served with HMR. `ALLOWED_HOSTS` adds comma-separated preview hostnames.
-- Production: serves `dist/` on `PORT` (default 4173) with SPA fallback to `index.html`.
-- `BROWSER_OPEN=0` disables auto-opening in the launcher and the server; `--open` asks the server to open the URL. The launcher passes `--open` unless `BROWSER_OPEN=0` or `--no-open` is set.
-- Launcher `scripts/launch.mjs` builds when `dist/index.html` is missing or `--build` is passed, then spawns `server.mjs`.
+- `--dev`: starts Vite in middleware mode on `PORT` (default 3000) so the game and `/editor.html` are served with HMR. `ALLOWED_HOSTS` adds comma-separated preview hostnames.
+- Production: serves `dist/` on `PORT` (default 4173) with SPA fallback to `index.html`. `/assets/*` that is not in the built bundle falls back to `public/assets/`, so images uploaded or replaced in the editor show up without a rebuild.
+- `BROWSER_OPEN=0` disables auto-opening in the launcher and the server; `--open` asks the server to open the game URL; `--editor` opens `/editor.html` instead. The launcher passes `--open` unless `BROWSER_OPEN=0` or `--no-open` is set.
+- Launcher `scripts/launch.mjs` builds when `dist/index.html` or `dist/editor.html` is missing (or `--build` is passed), then spawns `server.mjs`. `npm run editor` runs it with `--editor`.
+- `scripts/lib/art-manifest.mjs` loads, validates, syncs and converts `data/art-manifest.json` into the runtime manifest. `scripts/lib/project-checks.mjs` validates every data file and runs the round-trip check. Both are shared by the server, the CLI, the editor and the tests.
 
 ### HTTP API
 
 | Method + path | Purpose |
 | --- | --- |
-| `GET /api/health` | `{ ok, name, stage, mode }`. |
-| `GET /api/project` | Normalized bundle `{ project, manifest, data, maps }`. Top-level collections stored as `{ key: [...] }` are unwrapped; `story` and `dialogues` are returned raw. |
-| `GET /api/data/:name` | Raw JSON file for a known name (`characters`, `maps/dungeon`, `dialogues`, …). |
-| `PUT` or `POST /api/data/:name` | Validate JSON and atomically write the file (`tmp` + rename). Rejects unknown names and path traversal. |
-| `GET /api/assets` | `{ ok: true, files: [...] }` — sorted list of paths under `public/assets`. |
+| `GET /api/health` | `{ ok, name, stage: 2, mode, editor: "/editor.html" }`. |
+| `GET /api/project` | Normalized bundle `{ project, manifest, artManifest, data, maps }`. `manifest` is derived from `art-manifest.json` (legacy `manifest.json` fallback); top-level collections are unwrapped. |
+| `GET /api/data/:name` | Raw stored JSON for a known name (`characters`, `maps/dungeon`, `dialogues`, `art-manifest`, …). |
+| `PUT` or `POST /api/data/:name` | Parse JSON, atomically write the file (`tmp` + rename) and return `{ ok, saved, validation }` for that file. Rejects unknown names and path traversal. |
+| `GET /api/assets` | `{ ok, files, images }` — sorted list of images under `public/assets` with pixel size and byte count. |
+| `POST /api/assets/upload?path=<rel>` | Binary image body; validates the image header, writes `public/assets/<rel>` and returns `{ ok, rel, path, bytes, size }`. |
+| `PUT`/`POST /api/assets/:rel` | Same as upload using an asset-relative path. |
+| `POST /api/assets/sync` | Register untracked images in `data/art-manifest.json` and return `{ ok, added, manifest, check }`. |
+| `GET /api/checks` | `validateProject` report plus `artCheck` from `checkArtManifest`. |
+| `POST /api/checks/roundtrip` | Load → save → reload → compare every JSON file under `data/`. |
+| `GET /api/meta` | Supported art kinds, image extensions, image list and `artManifestLoaded`. |
 
-The write endpoint exists in Stage 1 and is unused by the game; it is the persistence path for the Stage 2 editor.
+Saving through the data API is the persistence path for the editor. The game itself only reads `/api/project`.
 
 ## Browser shell
 
 ### `main.ts` — game loop and state machine
 
-`Game` has modes `boot`, `title`, `map`, `battle`. On boot it fetches `/api/project`, builds `GameDb`, preloads every manifest image into the `Renderer`, creates the UI manager, installs input listeners and the debug hook, then shows the title screen.
+`Game` has modes `boot`, `title`, `map`, `battle`. On boot it fetches `/api/project`, builds `GameDb`, preloads every manifest image into the `Renderer`, creates the UI manager, installs input listeners and the debug hook, then shows the title screen. `/index.html?testplay=<sceneId>` (used by the editor's **Test play** button) starts a new game and runs that scene first instead of `opening`.
 
 **Map loop**
 
@@ -127,7 +137,11 @@ Battle UI never computes damage or turn order; it only renders state and collect
 
 ### `overlays.ts` — DOM UI
 
-`UIManager` owns the title screen, dialogue box, numbered choice buttons, pause shell (Party, Items, Aetherlings, Equipment, Quests, Save/Load), waystone modal, shop, inn, event-choice modal, toasts and HUD.
+`UIManager` owns the title screen, dialogue box, numbered choice buttons, pause shell (Party, Items, Aetherlings, Equipment, Quests, Lore, Save/Load), the lore popup, waystone modal, shop, inn, event-choice modal, toasts and HUD.
+
+- Dialogue pages are rendered with `formatDialogueTokens`: `{leader}`/`{gold}` placeholders fill in, and `[[label|lore_id]]` becomes a gold `.lore-term` button. Clicking a term opens `openLorePopup`, which shows the entry, links and backlinks; **Back · Esc** closes it without closing the dialogue.
+- The pause **Lore** tab lists unlocked entries (`state.lore`), filters them live by search (title, category, tags, summary, body), and shows the selected entry with clickable links and backlinks.
+- Tests use stable `data-testid` attributes on key controls (`dialogue-box`, `dialogue-speaker`, `lore-popup`, `pause-tab-lore`, `lore-entry`, `party-card-<id>`, `hud-party`, …).
 
 - The whole stage uses a 3:2 aspect ratio and container-query sizing so the 480×320 canvas and DOM UI scale together.
 - While an overlay is open, `isBlocking()` is true and keyboard events route to `UIManager.handleKey` (advance/pick choices, close modal with `Esc`/`X`).
@@ -136,9 +150,9 @@ Battle UI never computes damage or turn order; it only renders state and collect
 
 ### `renderer.ts`
 
-- Loads every image named in `data/manifest.json` (`tilesets`, `sprites`, `portraits`, `props`, `enemies`, `ui`).
-- Draws map layers from flat arrays, props by manifest index, character frames from 4-direction sprite sheets, the arrow trail for the Longbow, and the lighting pass.
-- Draws battle scenes procedurally (arches, floor ellipses, motes, ward aura, target bracket) and enemy sprites from the enemy sheet.
+- Loads every image in the runtime manifest derived from `data/art-manifest.json` (`tilesets`, `sprites`, `portraits`, `props.tiles`, `enemies`, `ui`). No image paths or frame sizes are hard-coded.
+- Draws map layers from flat arrays, props from their own frame `src`/`col`/`row`/`anchor`, character frames from 4-direction sheets using `frameWidth`, `frameHeight`, `rowOrder` and `anchor`, the arrow trail for the Longbow, and the lighting pass. NPC entities with an `npcId` draw the NPC record's sprite.
+- Draws battle scenes procedurally (arches, floor ellipses, motes, ward aura, target bracket) and enemy sprites from the enemy sheet using the manifest frame, col/row, scale and anchor.
 
 ### Debug hook
 
@@ -159,14 +173,18 @@ Battle UI never computes damage or turn order; it only renders state and collect
 
 ## Assets
 
-`scripts/generate-assets.mjs` contains a small PNG encoder (zlib + CRC) and pixel-drawing routines. It produces `public/assets/tilesets/verdant.png` (48 tiles), seven 4-direction character sheets, seven 96×96 portraits, a 16-prop sheet, three enemy sprites, and a 480×320 title painting, then writes `data/manifest.json`. Re-run `npm run assets` after changing art; game code never hard-codes sheet layouts.
+`scripts/generate-assets.mjs` contains a small PNG encoder (zlib + CRC) and pixel-drawing routines. It produces the 18 original PNGs under `public/assets/` (tileset, seven 4-direction character sheets, seven 96×96 portraits, prop sheet, enemy sheet, title painting), then writes the legacy `data/manifest.json`. Re-run `npm run assets` to restore the fallback art.
 
-`scripts/seed-demo.mjs` writes the Emberfall data files (including both tile maps with hand-placed objects, entities and warps) and leaves `manifest.json` untouched. Stage 2's editor will replace hand edits to these JSON files.
+`data/art-manifest.json` (v2) is the canonical art manifest: 35 assets across those 18 image files, with kind, key, path, frame grid, anchor and kind-specific cells. `scripts/art-manifest.mjs` (`npm run art:check`, `npm run art:sync`, `--init`) and the editor's **Assets** page maintain it. See [ART_SPEC.md](ART_SPEC.md).
 
-## Stage 2 seams
+`scripts/seed-demo.mjs` writes the Emberfall data files: project, characters, classes, abilities, items, equipment, tools, enemies, encounters, shops, spirits, summons, dialogues, story, 13 lore entries, 3 NPC records and both tile maps. It leaves `art-manifest.json` and `manifest.json` untouched.
 
-- Plain JSON under `data/` plus the Node write API and atomic writes are already in place.
-- Empty `data/lore.json` (`{ entries: [] }`) and `data/npcs.json` (`{ npcs: [] }`) are reserved for the Lore and NPC editors.
-- Dialogue text already has placeholder and lore-markup helpers; a lore reader UI is a Stage 2 addition.
-- `server.mjs` SPA fallback is ready for a static `editor.html` entry point.
-- Engine rules stay UI-agnostic so the editor can preview changes through the same `buildDb`/engine functions.
+## Stage 2 editor
+
+- `editor.html` loads `/src/editor/main.ts`; Vite builds it as a second HTML entry (`dist/editor.html`).
+- `src/editor/store.ts` loads `/api/data/*` and `/api/project` once, tracks dirty files, saves one file or all dirty files, and refreshes dependent state. `src/editor/api.ts` wraps the data, asset and check endpoints. `src/editor/ui.ts` holds shared helpers (`esc`, `field`, stat labels, lore categories, save notices).
+- Seven pages in `src/editor/pages/`: `characters.ts`, `classes.ts`, `story.ts`, `lore.ts`, `npcs.ts`, `assets.ts`, `checks.ts`. Each page renders into its own root element and saves through the same store.
+- The editor mirrors the game formulas (character stat preview, NPC dialogue tree, lore links/backlinks) and uses engine helpers (`npcDialogueFor`, `searchLore`, `loreBacklinks`, `dialogueLoreBacklinks`); edits are checked with `validateProject` on the server.
+- Playwright coverage: `tests/e2e/editor.e2e.mjs` exercises all seven pages, the test-play flow and the game load confirmation, then restores `data/`.
+
+Engine rules stay UI-agnostic; the editor and the game share types, checks and formulas.

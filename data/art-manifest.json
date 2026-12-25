@@ -1,0 +1,850 @@
+{
+  "version": 2,
+  "tileSize": 32,
+  "assets": {
+    "tileset.verdant": {
+      "kind": "tileset",
+      "key": "verdant",
+      "name": "Verdant & Vault",
+      "path": "/assets/tilesets/verdant.png",
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "columns": 8,
+      "rows": 6,
+      "frameCount": 48,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "tiles": {
+        "grass": {
+          "index": 0,
+          "solid": false
+        },
+        "grass_alt": {
+          "index": 1,
+          "solid": false
+        },
+        "grass_flowers": {
+          "index": 2,
+          "solid": false
+        },
+        "grass_tuft": {
+          "index": 3,
+          "solid": false
+        },
+        "path": {
+          "index": 4,
+          "solid": false
+        },
+        "path_alt": {
+          "index": 5,
+          "solid": false
+        },
+        "cobble": {
+          "index": 6,
+          "solid": false
+        },
+        "cobble_alt": {
+          "index": 7,
+          "solid": false
+        },
+        "water": {
+          "index": 8,
+          "solid": true
+        },
+        "water_deep": {
+          "index": 9,
+          "solid": true
+        },
+        "void": {
+          "index": 10,
+          "solid": true
+        },
+        "dirt": {
+          "index": 11,
+          "solid": false
+        },
+        "bridge_wood": {
+          "index": 12,
+          "solid": false
+        },
+        "wall_stone": {
+          "index": 13,
+          "solid": true
+        },
+        "wall_window": {
+          "index": 14,
+          "solid": true
+        },
+        "roof_red": {
+          "index": 15,
+          "solid": true
+        },
+        "roof_slate": {
+          "index": 16,
+          "solid": true
+        },
+        "door_wood": {
+          "index": 17,
+          "solid": true
+        },
+        "tree": {
+          "index": 18,
+          "solid": true
+        },
+        "pine": {
+          "index": 19,
+          "solid": true
+        },
+        "bush": {
+          "index": 20,
+          "solid": true
+        },
+        "rock": {
+          "index": 21,
+          "solid": true
+        },
+        "fence": {
+          "index": 22,
+          "solid": true
+        },
+        "sign_post": {
+          "index": 23,
+          "solid": true
+        },
+        "floor_wood": {
+          "index": 24,
+          "solid": false
+        },
+        "floor_stone": {
+          "index": 25,
+          "solid": false
+        },
+        "dungeon_wall": {
+          "index": 26,
+          "solid": true
+        },
+        "dungeon_floor": {
+          "index": 27,
+          "solid": false
+        },
+        "dungeon_floor_alt": {
+          "index": 28,
+          "solid": false
+        },
+        "pillar": {
+          "index": 29,
+          "solid": true
+        },
+        "stairs_up": {
+          "index": 30,
+          "solid": false
+        },
+        "ice": {
+          "index": 31,
+          "solid": false
+        },
+        "torch_wall": {
+          "index": 32,
+          "solid": true
+        },
+        "vine_floor": {
+          "index": 33,
+          "solid": false
+        },
+        "moss_floor": {
+          "index": 34,
+          "solid": false
+        },
+        "bell_pillar": {
+          "index": 35,
+          "solid": true
+        },
+        "rug_red": {
+          "index": 36,
+          "solid": false
+        },
+        "rug_gold": {
+          "index": 37,
+          "solid": false
+        },
+        "window_stained": {
+          "index": 38,
+          "solid": true
+        },
+        "floor_cracked": {
+          "index": 39,
+          "solid": false
+        },
+        "brazier": {
+          "index": 40,
+          "solid": true
+        },
+        "statue": {
+          "index": 41,
+          "solid": true
+        },
+        "flowerbed": {
+          "index": 42,
+          "solid": false
+        },
+        "stump": {
+          "index": 43,
+          "solid": true
+        },
+        "gate_iron": {
+          "index": 44,
+          "solid": true
+        },
+        "stair_down": {
+          "index": 45,
+          "solid": false
+        },
+        "flower_pink": {
+          "index": 46,
+          "solid": false
+        },
+        "flower_blue": {
+          "index": 47,
+          "solid": false
+        }
+      }
+    },
+    "sprite.elder": {
+      "kind": "sprite",
+      "key": "elder",
+      "label": "Elder Maren",
+      "path": "/assets/sprites/elder.png",
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "columns": 4,
+      "rows": 4,
+      "frameCount": 16,
+      "rowOrder": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "animFrames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      }
+    },
+    "sprite.innkeep": {
+      "kind": "sprite",
+      "key": "innkeep",
+      "label": "Bram",
+      "path": "/assets/sprites/innkeep.png",
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "columns": 4,
+      "rows": 4,
+      "frameCount": 16,
+      "rowOrder": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "animFrames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      }
+    },
+    "sprite.mira": {
+      "kind": "sprite",
+      "key": "mira",
+      "label": "Mira",
+      "path": "/assets/sprites/mira.png",
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "columns": 4,
+      "rows": 4,
+      "frameCount": 16,
+      "rowOrder": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "animFrames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      }
+    },
+    "sprite.rin": {
+      "kind": "sprite",
+      "key": "rin",
+      "label": "Rin",
+      "path": "/assets/sprites/rin.png",
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "columns": 4,
+      "rows": 4,
+      "frameCount": 16,
+      "rowOrder": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "animFrames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      }
+    },
+    "sprite.sable": {
+      "kind": "sprite",
+      "key": "sable",
+      "label": "Sable",
+      "path": "/assets/sprites/sable.png",
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "columns": 4,
+      "rows": 4,
+      "frameCount": 16,
+      "rowOrder": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "animFrames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      }
+    },
+    "sprite.shopkeep": {
+      "kind": "sprite",
+      "key": "shopkeep",
+      "label": "Tilda",
+      "path": "/assets/sprites/shopkeep.png",
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "columns": 4,
+      "rows": 4,
+      "frameCount": 16,
+      "rowOrder": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "animFrames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      }
+    },
+    "sprite.tobin": {
+      "kind": "sprite",
+      "key": "tobin",
+      "label": "Tobin",
+      "path": "/assets/sprites/tobin.png",
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "columns": 4,
+      "rows": 4,
+      "frameCount": 16,
+      "rowOrder": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "animFrames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      }
+    },
+    "portrait.elder": {
+      "kind": "portrait",
+      "key": "elder",
+      "label": "elder",
+      "path": "/assets/portraits/elder.png",
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "columns": 1,
+      "rows": 1,
+      "frameCount": 1,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "portrait.innkeep": {
+      "kind": "portrait",
+      "key": "innkeep",
+      "label": "innkeep",
+      "path": "/assets/portraits/innkeep.png",
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "columns": 1,
+      "rows": 1,
+      "frameCount": 1,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "portrait.mira": {
+      "kind": "portrait",
+      "key": "mira",
+      "label": "mira",
+      "path": "/assets/portraits/mira.png",
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "columns": 1,
+      "rows": 1,
+      "frameCount": 1,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "portrait.rin": {
+      "kind": "portrait",
+      "key": "rin",
+      "label": "rin",
+      "path": "/assets/portraits/rin.png",
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "columns": 1,
+      "rows": 1,
+      "frameCount": 1,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "portrait.sable": {
+      "kind": "portrait",
+      "key": "sable",
+      "label": "sable",
+      "path": "/assets/portraits/sable.png",
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "columns": 1,
+      "rows": 1,
+      "frameCount": 1,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "portrait.shopkeep": {
+      "kind": "portrait",
+      "key": "shopkeep",
+      "label": "shopkeep",
+      "path": "/assets/portraits/shopkeep.png",
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "columns": 1,
+      "rows": 1,
+      "frameCount": 1,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "portrait.tobin": {
+      "kind": "portrait",
+      "key": "tobin",
+      "label": "tobin",
+      "path": "/assets/portraits/tobin.png",
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "columns": 1,
+      "rows": 1,
+      "frameCount": 1,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "prop.arrow": {
+      "kind": "prop",
+      "key": "arrow",
+      "label": "arrow",
+      "path": "/assets/sprites/props.png",
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "columns": 8,
+      "rows": 2,
+      "frameCount": 1,
+      "col": 5,
+      "row": 1,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      }
+    },
+    "prop.block": {
+      "kind": "prop",
+      "key": "block",
+      "label": "block",
+      "path": "/assets/sprites/props.png",
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "columns": 8,
+      "rows": 2,
+      "frameCount": 1,
+      "col": 6,
+      "row": 0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      }
+    },
+    "prop.boss_rune": {
+      "kind": "prop",
+      "key": "boss_rune",
+      "label": "boss_rune",
+      "path": "/assets/sprites/props.png",
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "columns": 8,
+      "rows": 2,
+      "frameCount": 1,
+      "col": 7,
+      "row": 1,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      }
+    },
+    "prop.chest_closed": {
+      "kind": "prop",
+      "key": "chest_closed",
+      "label": "chest_closed",
+      "path": "/assets/sprites/props.png",
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "columns": 8,
+      "rows": 2,
+      "frameCount": 1,
+      "col": 0,
+      "row": 0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      }
+    },
+    "prop.chest_open": {
+      "kind": "prop",
+      "key": "chest_open",
+      "label": "chest_open",
+      "path": "/assets/sprites/props.png",
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "columns": 8,
+      "rows": 2,
+      "frameCount": 1,
+      "col": 1,
+      "row": 0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      }
+    },
+    "prop.crystal_off": {
+      "kind": "prop",
+      "key": "crystal_off",
+      "label": "crystal_off",
+      "path": "/assets/sprites/props.png",
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "columns": 8,
+      "rows": 2,
+      "frameCount": 1,
+      "col": 1,
+      "row": 1,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      }
+    },
+    "prop.crystal_on": {
+      "kind": "prop",
+      "key": "crystal_on",
+      "label": "crystal_on",
+      "path": "/assets/sprites/props.png",
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "columns": 8,
+      "rows": 2,
+      "frameCount": 1,
+      "col": 2,
+      "row": 1,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      }
+    },
+    "prop.gate_closed": {
+      "kind": "prop",
+      "key": "gate_closed",
+      "label": "gate_closed",
+      "path": "/assets/sprites/props.png",
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "columns": 8,
+      "rows": 2,
+      "frameCount": 1,
+      "col": 4,
+      "row": 0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      }
+    },
+    "prop.gate_open": {
+      "kind": "prop",
+      "key": "gate_open",
+      "label": "gate_open",
+      "path": "/assets/sprites/props.png",
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "columns": 8,
+      "rows": 2,
+      "frameCount": 1,
+      "col": 5,
+      "row": 0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      }
+    },
+    "prop.save_off": {
+      "kind": "prop",
+      "key": "save_off",
+      "label": "save_off",
+      "path": "/assets/sprites/props.png",
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "columns": 8,
+      "rows": 2,
+      "frameCount": 1,
+      "col": 2,
+      "row": 0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      }
+    },
+    "prop.save_on": {
+      "kind": "prop",
+      "key": "save_on",
+      "label": "save_on",
+      "path": "/assets/sprites/props.png",
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "columns": 8,
+      "rows": 2,
+      "frameCount": 1,
+      "col": 3,
+      "row": 0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      }
+    },
+    "prop.sign": {
+      "kind": "prop",
+      "key": "sign",
+      "label": "sign",
+      "path": "/assets/sprites/props.png",
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "columns": 8,
+      "rows": 2,
+      "frameCount": 1,
+      "col": 6,
+      "row": 1,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      }
+    },
+    "prop.switch_off": {
+      "kind": "prop",
+      "key": "switch_off",
+      "label": "switch_off",
+      "path": "/assets/sprites/props.png",
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "columns": 8,
+      "rows": 2,
+      "frameCount": 1,
+      "col": 7,
+      "row": 0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      }
+    },
+    "prop.switch_on": {
+      "kind": "prop",
+      "key": "switch_on",
+      "label": "switch_on",
+      "path": "/assets/sprites/props.png",
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "columns": 8,
+      "rows": 2,
+      "frameCount": 1,
+      "col": 0,
+      "row": 1,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      }
+    },
+    "prop.torch_off": {
+      "kind": "prop",
+      "key": "torch_off",
+      "label": "torch_off",
+      "path": "/assets/sprites/props.png",
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "columns": 8,
+      "rows": 2,
+      "frameCount": 1,
+      "col": 3,
+      "row": 1,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      }
+    },
+    "prop.torch_on": {
+      "kind": "prop",
+      "key": "torch_on",
+      "label": "torch_on",
+      "path": "/assets/sprites/props.png",
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "columns": 8,
+      "rows": 2,
+      "frameCount": 1,
+      "col": 4,
+      "row": 1,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      }
+    },
+    "enemy.gloom_bat": {
+      "kind": "enemy",
+      "key": "gloom_bat",
+      "label": "Gloom Bat",
+      "path": "/assets/sprites/enemies.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "columns": 4,
+      "rows": 2,
+      "frameCount": 1,
+      "col": 1,
+      "row": 0,
+      "scale": 1.5,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "enemy.hollow_bellringer": {
+      "kind": "enemy",
+      "key": "hollow_bellringer",
+      "label": "Hollow Bellringer",
+      "path": "/assets/sprites/enemies.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "columns": 4,
+      "rows": 2,
+      "frameCount": 1,
+      "col": 0,
+      "row": 1,
+      "scale": 2.1,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "enemy.moss_slime": {
+      "kind": "enemy",
+      "key": "moss_slime",
+      "label": "Moss Slime",
+      "path": "/assets/sprites/enemies.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "columns": 4,
+      "rows": 2,
+      "frameCount": 1,
+      "col": 0,
+      "row": 0,
+      "scale": 1.5,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "ui.title": {
+      "kind": "ui",
+      "key": "title",
+      "label": "title",
+      "path": "/assets/ui/title.png",
+      "frameWidth": 480,
+      "frameHeight": 320,
+      "columns": 1,
+      "rows": 1,
+      "frameCount": 1,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      }
+    }
+  }
+}

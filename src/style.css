@@ -2901,3 +2901,255 @@ kbd {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* ---------------------------------------------------------------------- */
+/* Stage 2: world wiki / lore reader                                      */
+/* ---------------------------------------------------------------------- */
+.lore-term {
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.16em;
+  transition: color 0.12s ease, background 0.12s ease;
+  border-radius: 0.2em;
+}
+
+.lore-term:hover,
+.lore-term:focus-visible {
+  color: #fff6dc;
+  background: rgba(240, 199, 126, 0.16);
+  outline: none;
+}
+
+.title-editor-link {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.lore-popup-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.1em;
+  background: rgba(3, 2, 10, 0.74);
+  backdrop-filter: blur(3px);
+}
+
+.lore-popup {
+  width: min(34em, 94%);
+  max-height: 88%;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, rgba(26, 19, 54, 0.99), rgba(11, 8, 26, 0.995));
+  border: 1px solid rgba(240, 199, 126, 0.42);
+  border-radius: 0.8em;
+  box-shadow: 0 1.2em 3.4em rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  overflow: hidden;
+}
+
+.lore-popup-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6em;
+  padding: 0.7em 0.95em;
+  border-bottom: 1px solid rgba(240, 199, 126, 0.18);
+  background: rgba(240, 199, 126, 0.06);
+}
+
+.lore-popup-brand {
+  font-size: 0.68em;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.lore-popup-scroll {
+  padding: 0.95em 1.15em 1.15em;
+  overflow-y: auto;
+}
+
+.lore-kicker {
+  font-size: 0.64em;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 0.25em;
+}
+
+.lore-title {
+  margin: 0 0 0.3em;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.55em;
+  color: #fff3da;
+}
+
+.lore-summary {
+  margin: 0 0 0.6em;
+  font-style: italic;
+  color: #cfc6e6;
+  line-height: 1.5;
+  font-size: 0.86em;
+}
+
+.lore-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35em;
+  margin-bottom: 0.7em;
+}
+
+.lore-tag {
+  font-size: 0.62em;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 0.22em 0.55em;
+  border-radius: 999px;
+  border: 1px solid rgba(160, 140, 220, 0.4);
+  color: #d7cdf2;
+  background: rgba(120, 96, 200, 0.16);
+}
+
+.lore-body {
+  font-size: 0.86em;
+  line-height: 1.65;
+  color: #e6dff5;
+}
+
+.lore-body strong {
+  color: #fff0cf;
+}
+
+.lore-link {
+  font: inherit;
+  color: var(--gold-bright);
+  background: rgba(240, 199, 126, 0.08);
+  border: 1px solid rgba(240, 199, 126, 0.3);
+  border-radius: 0.3em;
+  padding: 0.05em 0.35em;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.15em;
+}
+
+.lore-link:hover {
+  background: rgba(240, 199, 126, 0.2);
+  color: #fff;
+}
+
+.lore-related {
+  margin-top: 0.85em;
+  padding-top: 0.6em;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.lore-related h4 {
+  margin: 0 0 0.35em;
+  font-size: 0.66em;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #b9addb;
+}
+
+.lore-backlinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35em;
+}
+
+.lore-layout {
+  display: grid;
+  grid-template-columns: minmax(9.5em, 0.85fr) minmax(0, 1.7fr);
+  gap: 0.9em;
+  min-height: 0;
+}
+
+.lore-side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5em;
+  min-width: 0;
+}
+
+.lore-search {
+  font: inherit;
+  font-size: 0.76em;
+  color: #f1ecfb;
+  background: rgba(5, 4, 14, 0.7);
+  border: 1px solid rgba(240, 199, 126, 0.26);
+  border-radius: 0.4em;
+  padding: 0.5em 0.65em;
+  width: 100%;
+}
+
+.lore-search:focus {
+  outline: none;
+  border-color: rgba(240, 199, 126, 0.65);
+}
+
+.lore-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3em;
+  max-height: 19em;
+  overflow-y: auto;
+  padding-right: 0.15em;
+}
+
+.lore-list-item {
+  font: inherit;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1em;
+  padding: 0.45em 0.55em;
+  border-radius: 0.4em;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.03);
+  color: #ded6f2;
+  cursor: pointer;
+}
+
+.lore-list-item[hidden],
+.lore-no-results[hidden] {
+  display: none;
+}
+
+.lore-list-item:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.lore-list-item.active {
+  border-color: rgba(240, 199, 126, 0.48);
+  background: linear-gradient(90deg, rgba(240, 199, 126, 0.2), rgba(240, 199, 126, 0.04));
+  color: #fff2d8;
+}
+
+.lore-item-cat {
+  font-size: 0.58em;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.lore-entry {
+  min-width: 0;
+  max-height: 19em;
+  overflow-y: auto;
+  padding-right: 0.25em;
+}
+
+@media (max-width: 720px) {
+  .lore-layout {
+    grid-template-columns: 1fr;
+  }
+  .lore-list,
+  .lore-entry {
+    max-height: 14em;
+  }
+}

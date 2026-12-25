@@ -4,7 +4,7 @@
       "speaker": "Narrator",
       "portrait": null,
       "pages": [
-        "Larkspur has always measured its days by the old bell beneath the aqueduct.",
+        "Larkspur has always measured its days by [[the Sunken Bell|sunken_bell]] beneath the old aqueduct.",
         "This morning, the bell rang at the wrong hour. Then it rang again. And again.",
         "Four travelers stand in the plaza as the last echo shivers through the cobbles."
       ]
@@ -13,7 +13,7 @@
       "speaker": "Elder Maren",
       "portrait": "elder",
       "pages": [
-        "You heard it too, then. The Sunken Bell has not rung on its own in forty years.",
+        "You heard it too, then. [[The Sunken Bell|sunken_bell]] has not rung on its own in forty years.",
         "Something has woken below the north road. I can feel it in my teeth.",
         "Take these herbs and a little coin. Rest at the inn if you must, then come speak with me."
       ]
@@ -22,7 +22,7 @@
       "speaker": "Elder Maren",
       "portrait": "elder",
       "pages": [
-        "The old aqueduct lies beyond the north road. A stone vault bars the first chamber, and a locked belfry door guards the bell.",
+        "[[The Old Aqueduct|old_aqueduct]] lies beyond the north road. A stone vault bars the first chamber, and a locked belfry door guards the bell.",
         "Will you go down, quiet whatever waits there, and bring back the morning's peace?"
       ],
       "choices": [
@@ -65,7 +65,7 @@
       "speaker": "Elder Maren",
       "portrait": "elder",
       "pages": [
-        "The bell is silent. Larkspur can breathe again.",
+        "The bell is silent. [[Larkspur|larkspur]] can breathe again.",
         "You have done more than I could ask. Keep the Longbow. Something tells me you will find more doors worth opening."
       ]
     },
@@ -73,7 +73,7 @@
       "speaker": "Tilda",
       "portrait": "shopkeep",
       "pages": [
-        "Welcome to the Copper Kettle! Herbs, tonics, and gear that lasts longer than gossip."
+        "Welcome to the [[Copper Kettle|copper_kettle]]! Herbs, tonics, and gear that lasts longer than gossip."
       ],
       "choices": [
         {
@@ -102,7 +102,7 @@
       "speaker": "Bram",
       "portrait": "innkeep",
       "pages": [
-        "Welcome to the Wayfarer's Rest. You look like people who walked uphill through a bell tower's bad mood."
+        "Welcome to the [[Wayfarer's Rest|wayfarer_rest]]. You look like people who walked uphill through a bell tower's bad mood."
       ],
       "choices": [
         {

@@ -192,6 +192,13 @@ export class Game {
       document.getElementById('loading')?.classList.add('hidden');
       window.setTimeout(() => document.getElementById('loading')?.remove(), 300);
       if (window.__ember) window.__ember.ready = true;
+      // Editor test-play: /index.html?testplay=<sceneId> starts a fresh game and runs that scene.
+      const params = new URLSearchParams(window.location.search);
+      const testScene = params.get('testplay');
+      if (testScene && this.db.story.scenes.some((s) => s.id === testScene)) {
+        this.ui.hideTitle();
+        this.startNewGame(testScene);
+      }
     } catch (err) {
       console.error('[boot] failed', err);
       const el = document.getElementById('loading');
@@ -609,7 +616,7 @@ export class Game {
     window.setTimeout(() => this.ui.updateHud(), 0);
   }
 
-  startNewGame(): void {
+  startNewGame(firstScene = 'opening'): void {
     this.ui.hideToasts();
     this.state = createNewGame(this.db);
     syncPartyStats(this.db, this.state);
@@ -622,7 +629,7 @@ export class Game {
     this.resetActors();
     this.cameraSnap = true;
     this.ui.updateHud();
-    void this.runSceneWithLock('opening');
+    void this.runSceneWithLock(firstScene);
   }
 
   saveSlot(slot: number): boolean {

@@ -28,6 +28,11 @@ export interface TilesetDef {
   tiles: Record<string, TileDef>;
 }
 
+export interface AnchorPoint {
+  x: number;
+  y: number;
+}
+
 export interface SpriteDef {
   src: string;
   frameWidth: number;
@@ -36,6 +41,8 @@ export interface SpriteDef {
   rows: number;
   rowOrder: Dir[];
   animFrames?: number[];
+  anchor?: AnchorPoint;
+  frameCount?: number;
   label?: string;
 }
 
@@ -44,7 +51,7 @@ export interface PropTilesDef {
   columns: number;
   rows?: number;
   size: number;
-  tiles: Record<string, { index: number }>;
+  tiles: Record<string, { index: number; col?: number; row?: number; frameWidth?: number; frameHeight?: number; anchor?: AnchorPoint; src?: string }>;
 }
 
 export interface EnemySpriteDef {
@@ -54,19 +61,57 @@ export interface EnemySpriteDef {
   col: number;
   row: number;
   scale?: number;
+  anchor?: AnchorPoint;
+  frameWidth?: number;
+  frameHeight?: number;
+  frameCount?: number;
   label?: string;
+}
+
+export interface TilesetRuntimeDef extends TilesetDef {
+  rows?: number;
+  frameWidth?: number;
+  frameCount?: number;
+  anchor?: AnchorPoint;
 }
 
 export interface Manifest {
   version: number;
   tileSize: number;
-  tilesets: Record<string, TilesetDef>;
+  tilesets: Record<string, TilesetRuntimeDef>;
   sprites: Record<string, SpriteDef>;
   portraits: Record<string, string>;
   props: PropTilesDef;
   enemies: Record<string, EnemySpriteDef>;
   ui?: Record<string, string>;
   audio?: { music: Record<string, string>; sfx: Record<string, string> };
+}
+
+// Art manifest v2 (data/art-manifest.json). The server turns this into Manifest at runtime.
+export interface ArtAssetDef {
+  kind: 'tileset' | 'sprite' | 'portrait' | 'prop' | 'enemy' | 'ui' | 'image';
+  key: string;
+  label?: string;
+  name?: string;
+  path: string;
+  frameWidth: number;
+  frameHeight: number;
+  columns: number;
+  rows: number;
+  frameCount: number;
+  anchor: AnchorPoint;
+  col?: number;
+  row?: number;
+  scale?: number;
+  rowOrder?: Dir[];
+  animFrames?: number[];
+  tiles?: Record<string, TileDef>;
+}
+
+export interface ArtManifest {
+  version: number;
+  tileSize: number;
+  assets: Record<string, ArtAssetDef>;
 }
 
 // ---------------------------------------------------------------------------
@@ -86,6 +131,7 @@ export interface CharacterDef {
   innateAbilities: string[];
   learnset?: { level: number; abilityId: string }[];
   startingEquipment?: Partial<Record<EquipSlot, string>>;
+  defaultClass?: string;
 }
 
 export interface ClassDef {
@@ -480,6 +526,70 @@ export interface ComputedStats extends BaseStats {
   counts: Record<string, number>;
 }
 
+export interface LoreEntry {
+  id: string;
+  title: string;
+  category: string;
+  summary?: string;
+  body?: string;
+  tags?: string[];
+  related?: string[];
+}
+
+export interface NpcRelationship {
+  npcId?: string;
+  factionId?: string;
+  relation?: string;
+  notes?: string;
+}
+
+export interface NpcScheduleEntry {
+  from: string;
+  to: string;
+  mapId: string;
+  x: number;
+  y: number;
+  facing?: Dir;
+  activity?: string;
+}
+
+export interface NpcActivity {
+  kind: 'none' | 'shop' | 'inn' | 'quest' | 'side';
+  id?: string;
+  label?: string;
+  description?: string;
+}
+
+export interface NpcHome {
+  mapId: string;
+  x: number;
+  y: number;
+  facing?: Dir;
+  label?: string;
+}
+
+export interface NpcDef {
+  id: string;
+  name: string;
+  title?: string;
+  pronouns?: string;
+  age?: string;
+  appearance?: string;
+  bio?: string;
+  sprite: string;
+  portrait?: string;
+  tags?: string[];
+  home: NpcHome;
+  schedule?: NpcScheduleEntry[];
+  dialogue: string | { default?: string; branches?: { condition?: Condition; dialogue: string }[] };
+  relationships?: NpcRelationship[];
+  shopId?: string | null;
+  activity?: NpcActivity | null;
+  likes?: string[];
+  dislikes?: string[];
+  loreId?: string;
+}
+
 export interface GameDb {
   project: ProjectDef;
   manifest: Manifest;
@@ -496,14 +606,15 @@ export interface GameDb {
   summons: SummonDef[];
   dialogues: Dialogues;
   story: StoryDef;
-  lore: { id: string; title: string; category?: string; summary?: string; body?: string; tags?: string[] }[];
-  npcs: any[];
+  lore: LoreEntry[];
+  npcs: NpcDef[];
   maps: Record<string, GameMap>;
 }
 
 export interface ProjectBundle {
   project: ProjectDef;
   manifest: Manifest;
+  artManifest?: ArtManifest;
   data: Omit<Partial<GameDb>, 'project' | 'manifest' | 'maps'>;
   maps: Record<string, GameMap>;
 }

@@ -25,7 +25,7 @@ const project = {
   title: 'Emberfall',
   subtitle: 'The Sunken Bell',
   engine: 'Aurelith Engine',
-  version: '0.1.0-stage1',
+  version: '0.2.0-stage2',
   description:
     'A short original JRPG demo: a quiet town, a bell that rings out of tune, and an old aqueduct with two puzzle rooms and a restless spirit.',
   start: {
@@ -59,7 +59,7 @@ const project = {
       restText: 'You wake to the smell of oatcakes and the morning bell. The whole party is refreshed.',
     },
   ],
-  startLore: [],
+  startLore: ['larkspur', 'sunken_bell', 'aetherlings'],
 };
 
 const characters = [
@@ -80,6 +80,7 @@ const characters = [
       { level: 4, abilityId: 'gale_shear' },
     ],
     startingEquipment: { weapon: 'wanderers_blade', armor: 'cloth_tunic', accessory: null },
+    defaultClass: 'wanderer',
   },
   {
     id: 'mira',
@@ -98,6 +99,7 @@ const characters = [
       { level: 4, abilityId: 'tide_crash' },
     ],
     startingEquipment: { weapon: 'tide_rod', armor: 'cloth_tunic', accessory: null },
+    defaultClass: 'tidecaller',
   },
   {
     id: 'tobin',
@@ -116,6 +118,7 @@ const characters = [
       { level: 4, abilityId: 'earth_spire' },
     ],
     startingEquipment: { weapon: 'stone_maul', armor: 'cloth_tunic', accessory: null },
+    defaultClass: 'stoneward',
   },
   {
     id: 'sable',
@@ -134,6 +137,7 @@ const characters = [
       { level: 4, abilityId: 'flare_burst' },
     ],
     startingEquipment: { weapon: 'ember_wand', armor: 'cloth_tunic', accessory: null },
+    defaultClass: 'emberkin',
   },
 ];
 
@@ -324,7 +328,7 @@ const dialogues = {
   opening_narration: {
     speaker: 'Narrator', portrait: null,
     pages: [
-      'Larkspur has always measured its days by the old bell beneath the aqueduct.',
+      'Larkspur has always measured its days by [[the Sunken Bell|sunken_bell]] beneath the old aqueduct.',
       'This morning, the bell rang at the wrong hour. Then it rang again. And again.',
       'Four travelers stand in the plaza as the last echo shivers through the cobbles.',
     ],
@@ -332,7 +336,7 @@ const dialogues = {
   maren_opening: {
     speaker: 'Elder Maren', portrait: 'elder',
     pages: [
-      'You heard it too, then. The Sunken Bell has not rung on its own in forty years.',
+      'You heard it too, then. [[The Sunken Bell|sunken_bell]] has not rung on its own in forty years.',
       'Something has woken below the north road. I can feel it in my teeth.',
       'Take these herbs and a little coin. Rest at the inn if you must, then come speak with me.',
     ],
@@ -340,7 +344,7 @@ const dialogues = {
   maren_offer: {
     speaker: 'Elder Maren', portrait: 'elder',
     pages: [
-      'The old aqueduct lies beyond the north road. A stone vault bars the first chamber, and a locked belfry door guards the bell.',
+      '[[The Old Aqueduct|old_aqueduct]] lies beyond the north road. A stone vault bars the first chamber, and a locked belfry door guards the bell.',
       'Will you go down, quiet whatever waits there, and bring back the morning\'s peace?',
     ],
     choices: [
@@ -371,13 +375,13 @@ const dialogues = {
   maren_after_boss: {
     speaker: 'Elder Maren', portrait: 'elder',
     pages: [
-      'The bell is silent. Larkspur can breathe again.',
+      'The bell is silent. [[Larkspur|larkspur]] can breathe again.',
       'You have done more than I could ask. Keep the Longbow. Something tells me you will find more doors worth opening.',
     ],
   },
   tilda_greeting: {
     speaker: 'Tilda', portrait: 'shopkeep',
-    pages: ['Welcome to the Copper Kettle! Herbs, tonics, and gear that lasts longer than gossip.'],
+    pages: ['Welcome to the [[Copper Kettle|copper_kettle]]! Herbs, tonics, and gear that lasts longer than gossip.'],
     choices: [
       { text: 'Show me your wares.', scene: 'shop_copper_kettle' },
       { text: 'What do you hear about the bell?', next: 'tilda_rumor' },
@@ -393,7 +397,7 @@ const dialogues = {
   },
   bram_greeting: {
     speaker: 'Bram', portrait: 'innkeep',
-    pages: ['Welcome to the Wayfarer\'s Rest. You look like people who walked uphill through a bell tower\'s bad mood.'],
+    pages: ['Welcome to the [[Wayfarer\'s Rest|wayfarer_rest]]. You look like people who walked uphill through a bell tower\'s bad mood.'],
     choices: [
       { text: 'A room for the party? (10 gold)', next: 'bram_rest_offer' },
       { text: 'Any advice for the aqueduct?', next: 'bram_advice' },
@@ -771,6 +775,166 @@ function buildDungeon() {
 }
 
 // ---------------------------------------------------------------------------
+// World wiki (lore) and NPC records (Stage 2)
+// ---------------------------------------------------------------------------
+const loreEntries = [
+  {
+    id: 'larkspur', title: 'Larkspur', category: 'Places',
+    summary: 'A quiet town in a green vale, known for its bell and its stubborn morning fog.',
+    tags: ['town', 'larkspur vale'],
+    body: 'Larkspur sits in a shallow vale where the north road bends toward the hills. Its people measure the day by [[the Sunken Bell|sunken_bell]], an old bronze bell that hangs in the belfry beneath the [[Old Aqueduct|old_aqueduct]].\n\nThe town is led by [[the Larkspur Council|larkspur_council]], though most business is settled over tea at [[the Copper Kettle|copper_kettle]] or a bowl of stew at [[the Wayfarer\'s Rest|wayfarer_rest]].',
+  },
+  {
+    id: 'old_aqueduct', title: 'The Old Aqueduct', category: 'Places',
+    summary: 'A cold stone waterway beneath Larkspur, sealed for forty years.',
+    tags: ['dungeon', 'stone', 'ruin'],
+    body: 'The Old Aqueduct once carried spring water from the hills into [[Larkspur|larkspur]]. Its halls now hold old lamps, [[the Bell Wardens|bell_wardens]] carvings, and a vault that no one has opened since [[the Sunken Bell|sunken_bell]] first fell silent.\n\nThe locals divide it into the Entrance Hall, the Vault of Stone, the Hall of Echoes and the Belfry. The Vault of Stone shelters [[the Larkspur Longbow|larkspur_longbow]], and the Hall of Echoes hides [[the Belfry Key|belfry_key]] beyond the canal bridge. The aqueduct is also the resting place of [[the Hollow Bellringer|hollow_bellringer]].',
+  },
+  {
+    id: 'larkspur_council', title: 'The Larkspur Council', category: 'Factions',
+    summary: 'The town elders and guild keepers who settle disputes in Larkspur.',
+    tags: ['town', 'politics'],
+    body: 'The Council is a small circle of elders, merchants and keepers drawn from [[Larkspur|larkspur]]. Elder Maren speaks for the town, while Tilda of [[the Copper Kettle|copper_kettle]] and Bram of [[the Wayfarer\'s Rest|wayfarer_rest]] hold seats as licensed keepers.\n\nThe Council keeps the peace, collects the market tithe, and quietly keeps the history of [[the Bell Wardens|bell_wardens]] alive in its records.',
+  },
+  {
+    id: 'bell_wardens', title: 'The Bell Wardens', category: 'Factions',
+    summary: 'An old order that tended the Sunken Bell and sealed the aqueduct.',
+    tags: ['order', 'history', 'lamplighters'],
+    body: 'The Bell Wardens were lamplighters and stone-masons who kept [[the Old Aqueduct|old_aqueduct]] lit and maintained [[the Sunken Bell|sunken_bell]]. They held that [[Aetherlings|aetherlings]] were not tools but guests, and that a bell should only be rung by a willing hand.\n\nWhen the Bellringer woke, the Wardens sealed the aqueduct and scattered. Only fragments of their lamps and carvings remain.',
+  },
+  {
+    id: 'four_elements', title: 'The Four Elements', category: 'Elements & Gods',
+    summary: 'Ember, Tide, Moss and Gale: the four forces that shape the world.',
+    tags: ['ember', 'tide', 'moss', 'gale', 'gods'],
+    body: 'The people of the vale name four elemental powers. **Ember** is heat, courage and sudden dawn. **Tide** is memory, healing and patient water. **Moss** is endurance, root and stone. **Gale** is motion, luck and the space between notes.\n\nEmber burns through Moss, Moss drinks Tide, and Tide quenches Ember. Gale belongs to no cycle. Each element gathers into living spirits called [[Aetherlings|aetherlings]].',
+  },
+  {
+    id: 'aetherlings', title: 'Aetherlings', category: 'Magic',
+    summary: 'Elemental spirits that bind to a hero, change their class, and answer summons.',
+    tags: ['spirits', 'magic', 'classes'],
+    body: 'Aetherlings are elemental spirits born where an element gathers with a memory. When one is **Set** on a hero it lends a passive bonus and shapes the hero\'s class. When put on **Standby** it gives up that bonus so it can be called as a summon in battle.\n\nAfter a summon the spirit falls into **Recovery** for a few rounds, then returns to Set. The four elements of [[the Four Elements|four_elements]] each have their own Aetherlings; the demo vault shelters [[Cinderling|cinderling]], a spark of Ember.',
+  },
+  {
+    id: 'sunken_bell', title: 'The Sunken Bell', category: 'History',
+    summary: 'The bronze bell beneath Larkspur that rang out of tune forty years ago.',
+    tags: ['bell', 'history', 'belfry'],
+    body: 'The Sunken Bell hangs in the belfry beneath [[the Old Aqueduct|old_aqueduct]]. It was cast for [[Larkspur|larkspur]] by [[the Bell Wardens|bell_wardens]] and rang each dawn to mark the day.\n\nForty years ago it rang at the wrong hour and would not stop. The Wardens sealed the aqueduct. Now the bell rings again, and the old story says a **Hollow Bellringer** walks when a bell rings without a hand to pull it.',
+  },
+  {
+    id: 'hollow_bellringer', title: 'The Hollow Bellringer', category: 'History',
+    summary: 'A restless guardian wearing a cracked bell for a face.',
+    tags: ['boss', 'spirit', 'belfry'],
+    body: 'The Hollow Bellringer is what remains of a Bell Warden who could not let go of [[the Sunken Bell|sunken_bell]]. It waits in the belfry of [[the Old Aqueduct|old_aqueduct]], wrapped in a cracked bronze bell.\n\nIt strikes with **Gloom Wave** and **Toll Drain**, and shrugs off wind and root. Ember and fire hurt it most. When it falls, the real bell rings true again.',
+  },
+  {
+    id: 'copper_kettle', title: 'The Copper Kettle', category: 'Places',
+    summary: 'Tilda\'s shop near the west houses of Larkspur.',
+    tags: ['shop', 'market'],
+    body: 'The Copper Kettle is a small shop and kitchen in [[Larkspur|larkspur]], run by Tilda. Copper pots hang from every beam and, according to Tilda, hum whenever the bell is restless. She sells herbs, tonics, and sturdy travel gear.\n\nTravelers often compare it with [[the Wayfarer\'s Rest|wayfarer_rest]] across the plaza: Tilda says the pots are older, and Bram says the stew is better.',
+  },
+  {
+    id: 'wayfarer_rest', title: 'The Wayfarer\'s Rest', category: 'Places',
+    summary: 'Bram\'s inn on the east side of Larkspur plaza.',
+    tags: ['inn', 'rest'],
+    body: 'The Wayfarer\'s Rest is an inn in [[Larkspur|larkspur]] kept by Bram. Ten gold buys four warm beds and a breakfast that is mostly salt. Adventurers stop here before taking the north road toward [[the Old Aqueduct|old_aqueduct]].\n\nBram claims his stew recipe is a secret passed down from [[the Bell Wardens|bell_wardens]]. Tilda of [[the Copper Kettle|copper_kettle]] says the secret is salt.',
+  },
+  {
+    id: 'larkspur_longbow', title: 'The Larkspur Longbow', category: 'Items',
+    summary: 'A yew bow kept in the Vault of Stone for whoever might need it.',
+    tags: ['tool', 'weapon', 'bow'],
+    body: 'The Larkspur Longbow is a sturdy yew bow left in the Vault of Stone of [[the Old Aqueduct|old_aqueduct]]. [[the Bell Wardens|bell_wardens]] made it to wake crystal switches from a distance.\n\nOn the map, press **F** to loose an arrow in the direction the leader faces. In battle it strikes one foe for heavy Gale damage and costs no PP.',
+  },
+  {
+    id: 'belfry_key', title: 'The Belfry Key', category: 'Items',
+    summary: 'An iron key stamped with a bell, kept beyond the Echo Bridge.',
+    tags: ['key', 'belfry'],
+    body: 'The Belfry Key is an old iron key stamped with a bell. It lies in a chest in the Hall of Echoes, across the canal bridge in [[the Old Aqueduct|old_aqueduct]].\n\nThe key opens the Belfry Door, the last seal before [[the Sunken Bell|sunken_bell]]. The lock was cut by the same Wardens who built the aqueduct.',
+  },
+  {
+    id: 'cinderling', title: 'Cinderling', category: 'Magic',
+    summary: 'A palm-sized coal with a heartbeat and an Ember Aetherling.',
+    tags: ['aetherling', 'ember', 'spirit'],
+    body: 'Cinderling is an Ember Aetherling: a palm-sized coal with a heartbeat. When **Set** it grants HP +6 and ATK +2, and it pushes its bearer toward Ember classes such as **Flame Adept**.\n\nOn **Standby** it powers the summon **Cinder Burst**, a wave of sparks that strikes every enemy. It is one of the [[Aetherlings|aetherlings]] tied to [[the Four Elements|four_elements]] and rests in the vault of [[the Old Aqueduct|old_aqueduct]].',
+  },
+];
+
+const npcs = [
+  {
+    id: 'maren', name: 'Elder Maren', title: 'Keeper of Larkspur', pronouns: 'she/her', age: 'late sixties',
+    appearance: 'White hair under a slate-blue shawl, a lantern warm at her side, and eyes that miss nothing in the plaza.',
+    bio: 'Elder Maren has kept Larkspur steady for thirty years. She hears the wrong bell in her teeth and knows more about the old aqueduct than she usually says.',
+    sprite: 'elder', portrait: 'elder', tags: ['elder', 'quest', 'council'],
+    home: { mapId: 'town', x: 14, y: 12, facing: 'down', label: 'Council Hall steps' },
+    schedule: [
+      { from: '06:00', to: '12:00', mapId: 'town', x: 14, y: 12, facing: 'down', activity: 'Watches the plaza from the council steps' },
+      { from: '12:00', to: '18:00', mapId: 'town', x: 14, y: 12, facing: 'down', activity: 'Receives townsfolk and hears petitions' },
+      { from: '18:00', to: '23:00', mapId: 'town', x: 14, y: 12, facing: 'down', activity: 'Inspects the council hall door before dusk' },
+    ],
+    dialogue: {
+      default: 'maren_offer',
+      branches: [
+        { condition: { flag: 'boss_down' }, dialogue: 'maren_after_boss' },
+        { condition: { all: [{ flag: 'quest_accepted' }, { notFlag: 'boss_down' }] }, dialogue: 'maren_waiting' },
+      ],
+    },
+    relationships: [
+      { npcId: 'tilda', relation: 'trusted neighbor', notes: 'Shares tea and town news most mornings.' },
+      { npcId: 'bram', relation: 'old friend', notes: 'Argues with him about the weather and the bell.' },
+      { factionId: 'larkspur_council', relation: 'Keeper and speaker', notes: 'Calls the council and keeps its records.' },
+    ],
+    shopId: null,
+    activity: { kind: 'quest', id: 'bell_below', label: 'The Sunken Bell', description: 'Maren asks the party to quiet the bell beneath the aqueduct.' },
+    likes: ['quiet mornings', 'herb tea', 'honest answers'],
+    dislikes: ['the wrong bell', 'haste'],
+    loreId: 'larkspur',
+  },
+  {
+    id: 'tilda', name: 'Tilda', title: 'Proprietor of the Copper Kettle', pronouns: 'she/her', age: 'forties',
+    appearance: 'Copper-brown apron, rolled sleeves and a scarf bright as a kettle flame. Flour on one cheek, a wooden spoon in her belt.',
+    bio: 'Tilda runs the Copper Kettle shop and kitchen. She knows the price of every herb in the vale and the rumor behind every copper pot.',
+    sprite: 'shopkeep', portrait: 'shopkeep', tags: ['merchant', 'shop'],
+    home: { mapId: 'town', x: 8, y: 9, facing: 'down', label: 'Copper Kettle stall' },
+    schedule: [
+      { from: '07:00', to: '19:00', mapId: 'town', x: 8, y: 9, facing: 'down', activity: 'Tends the Copper Kettle stall' },
+      { from: '19:00', to: '22:00', mapId: 'town', x: 8, y: 9, facing: 'down', activity: 'Counts the day\'s coins and polishes pots' },
+    ],
+    dialogue: 'tilda_greeting',
+    relationships: [
+      { npcId: 'maren', relation: 'trusted neighbor', notes: 'Saves the first herbs of the day for her.' },
+      { npcId: 'bram', relation: 'friendly rival', notes: 'Claims her pots sing better than his stew.' },
+      { factionId: 'larkspur_council', relation: 'licensed merchant', notes: 'Holds a market seat for the west quarter.' },
+    ],
+    shopId: 'copper_kettle',
+    activity: { kind: 'shop', id: 'copper_kettle', label: 'The Copper Kettle', description: 'Sells herbs, tonics and travel gear.' },
+    likes: ['copper pots', 'salt', 'fair trade'],
+    dislikes: ['rust', 'haggling'],
+    loreId: 'copper_kettle',
+  },
+  {
+    id: 'bram', name: 'Bram', title: 'Innkeeper of the Wayfarer\'s Rest', pronouns: 'he/him', age: 'fifties',
+    appearance: 'Broad shoulders, a well-worn vest and a towel over one arm. Grey at the temples and always halfway to a story.',
+    bio: 'Bram keeps the Wayfarer\'s Rest and knows every road out of Larkspur. He claims his stew recipe comes from the Bell Wardens and will not hear otherwise.',
+    sprite: 'innkeep', portrait: 'innkeep', tags: ['innkeeper', 'inn', 'stories'],
+    home: { mapId: 'town', x: 22, y: 9, facing: 'down', label: 'Wayfarer\'s Rest doorstep' },
+    schedule: [
+      { from: '06:00', to: '11:00', mapId: 'town', x: 22, y: 9, facing: 'down', activity: 'Air out the rooms and starts the morning stew' },
+      { from: '11:00', to: '23:00', mapId: 'town', x: 22, y: 9, facing: 'down', activity: 'Keeps the inn and trades road stories' },
+    ],
+    dialogue: 'bram_greeting',
+    relationships: [
+      { npcId: 'tilda', relation: 'friendly rival', notes: 'Trades jabs about pots and stew.' },
+      { npcId: 'maren', relation: 'old friend', notes: 'Keeps a warm room ready for council guests.' },
+      { factionId: 'larkspur_council', relation: 'innkeeper', notes: 'Lodges travelers and reports road news.' },
+    ],
+    shopId: null,
+    activity: { kind: 'inn', id: 'wayfarer_rest', label: 'The Wayfarer\'s Rest', description: 'Rest and restore the whole party for 10 gold.' },
+    likes: ['salt', 'travelers\' stories', 'rainy evenings'],
+    dislikes: ['empty bowls', 'the wrong bell'],
+    loreId: 'wayfarer_rest',
+  },
+];
+
+// ---------------------------------------------------------------------------
 // Write files
 // ---------------------------------------------------------------------------
 writeJson('project.json', project);
@@ -787,13 +951,13 @@ writeJson('spirits.json', { spirits });
 writeJson('summons.json', { summons });
 writeJson('dialogues.json', { dialogues });
 writeJson('story.json', { story });
-writeJson('lore.json', { entries: [] });
-writeJson('npcs.json', { npcs: [] });
+writeJson('lore.json', { entries: loreEntries });
+writeJson('npcs.json', { npcs });
 writeJson('maps/town.json', buildTown());
 writeJson('maps/dungeon.json', buildDungeon());
 
-console.log('Seeded Emberfall Stage 1 demo data:');
+console.log('Seeded Emberfall Stage 2 demo data:');
 console.log('  data/project.json, characters.json, classes.json, abilities.json, items.json, equipment.json, tools.json');
 console.log('  data/enemies.json, encounters.json, shops.json, spirits.json, summons.json, dialogues.json, story.json');
-console.log('  data/maps/town.json, data/maps/dungeon.json');
+console.log('  data/lore.json, data/npcs.json, data/maps/town.json, data/maps/dungeon.json');
 console.log('  (data/manifest.json is generated by npm run assets and was not touched)');

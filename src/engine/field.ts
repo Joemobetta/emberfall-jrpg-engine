@@ -14,6 +14,7 @@ import {
   type CircuitResult,
 } from './maps';
 import { addGold, evalCondition, giveItem, itemName, pickDialogue, setFlag } from './state';
+import { findNpc } from './npcs';
 import { collectSpirit, getSpiritDef } from './spirits';
 import { getClassFor } from './stats';
 
@@ -108,9 +109,11 @@ function interactEntity(db: GameDb, state: GameState, map: GameMap, ent: MapEnti
       return { type: 'messages', messages: [ent.lockedMessage || 'The door is firmly shut.'], entityId: ent.id };
     }
     case 'npc': {
-      const dialogueId = pickDialogue(ent.dialogue, state, {});
+      // data/npcs.json is the source of truth for an NPC's dialogue when linked by npcId.
+      const npc = findNpc(db, ent.npcId);
+      const dialogueId = pickDialogue(npc ? npc.dialogue : ent.dialogue, state, {});
       if (dialogueId) return { type: 'dialogue', dialogueId, messages: [], entityId: ent.id };
-      return { type: 'messages', messages: [ent.greeting || `${ent.name || 'Someone'} has nothing to say.`], entityId: ent.id };
+      return { type: 'messages', messages: [ent.greeting || `${npc?.name || ent.name || 'Someone'} has nothing to say.`], entityId: ent.id };
     }
     case 'trigger': {
       if (ent.trigger === 'interact' && ent.sceneId) return { type: 'scene', sceneId: ent.sceneId, messages: [], entityId: ent.id };

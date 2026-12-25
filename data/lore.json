@@ -1,3 +1,157 @@
 {
-  "entries": []
+  "entries": [
+    {
+      "id": "larkspur",
+      "title": "Larkspur",
+      "category": "Places",
+      "summary": "A quiet town in a green vale, known for its bell and its stubborn morning fog.",
+      "tags": [
+        "town",
+        "larkspur vale"
+      ],
+      "body": "Larkspur sits in a shallow vale where the north road bends toward the hills. Its people measure the day by [[the Sunken Bell|sunken_bell]], an old bronze bell that hangs in the belfry beneath the [[Old Aqueduct|old_aqueduct]].\n\nThe town is led by [[the Larkspur Council|larkspur_council]], though most business is settled over tea at [[the Copper Kettle|copper_kettle]] or a bowl of stew at [[the Wayfarer's Rest|wayfarer_rest]]."
+    },
+    {
+      "id": "old_aqueduct",
+      "title": "The Old Aqueduct",
+      "category": "Places",
+      "summary": "A cold stone waterway beneath Larkspur, sealed for forty years.",
+      "tags": [
+        "dungeon",
+        "stone",
+        "ruin"
+      ],
+      "body": "The Old Aqueduct once carried spring water from the hills into [[Larkspur|larkspur]]. Its halls now hold old lamps, [[the Bell Wardens|bell_wardens]] carvings, and a vault that no one has opened since [[the Sunken Bell|sunken_bell]] first fell silent.\n\nThe locals divide it into the Entrance Hall, the Vault of Stone, the Hall of Echoes and the Belfry. The Vault of Stone shelters [[the Larkspur Longbow|larkspur_longbow]], and the Hall of Echoes hides [[the Belfry Key|belfry_key]] beyond the canal bridge. The aqueduct is also the resting place of [[the Hollow Bellringer|hollow_bellringer]]."
+    },
+    {
+      "id": "larkspur_council",
+      "title": "The Larkspur Council",
+      "category": "Factions",
+      "summary": "The town elders and guild keepers who settle disputes in Larkspur.",
+      "tags": [
+        "town",
+        "politics"
+      ],
+      "body": "The Council is a small circle of elders, merchants and keepers drawn from [[Larkspur|larkspur]]. Elder Maren speaks for the town, while Tilda of [[the Copper Kettle|copper_kettle]] and Bram of [[the Wayfarer's Rest|wayfarer_rest]] hold seats as licensed keepers.\n\nThe Council keeps the peace, collects the market tithe, and quietly keeps the history of [[the Bell Wardens|bell_wardens]] alive in its records."
+    },
+    {
+      "id": "bell_wardens",
+      "title": "The Bell Wardens",
+      "category": "Factions",
+      "summary": "An old order that tended the Sunken Bell and sealed the aqueduct.",
+      "tags": [
+        "order",
+        "history",
+        "lamplighters"
+      ],
+      "body": "The Bell Wardens were lamplighters and stone-masons who kept [[the Old Aqueduct|old_aqueduct]] lit and maintained [[the Sunken Bell|sunken_bell]]. They held that [[Aetherlings|aetherlings]] were not tools but guests, and that a bell should only be rung by a willing hand.\n\nWhen the Bellringer woke, the Wardens sealed the aqueduct and scattered. Only fragments of their lamps and carvings remain."
+    },
+    {
+      "id": "four_elements",
+      "title": "The Four Elements",
+      "category": "Elements & Gods",
+      "summary": "Ember, Tide, Moss and Gale: the four forces that shape the world.",
+      "tags": [
+        "ember",
+        "tide",
+        "moss",
+        "gale",
+        "gods"
+      ],
+      "body": "The people of the vale name four elemental powers. **Ember** is heat, courage and sudden dawn. **Tide** is memory, healing and patient water. **Moss** is endurance, root and stone. **Gale** is motion, luck and the space between notes.\n\nEmber burns through Moss, Moss drinks Tide, and Tide quenches Ember. Gale belongs to no cycle. Each element gathers into living spirits called [[Aetherlings|aetherlings]]."
+    },
+    {
+      "id": "aetherlings",
+      "title": "Aetherlings",
+      "category": "Magic",
+      "summary": "Elemental spirits that bind to a hero, change their class, and answer summons.",
+      "tags": [
+        "spirits",
+        "magic",
+        "classes"
+      ],
+      "body": "Aetherlings are elemental spirits born where an element gathers with a memory. When one is **Set** on a hero it lends a passive bonus and shapes the hero's class. When put on **Standby** it gives up that bonus so it can be called as a summon in battle.\n\nAfter a summon the spirit falls into **Recovery** for a few rounds, then returns to Set. The four elements of [[the Four Elements|four_elements]] each have their own Aetherlings; the demo vault shelters [[Cinderling|cinderling]], a spark of Ember."
+    },
+    {
+      "id": "sunken_bell",
+      "title": "The Sunken Bell",
+      "category": "History",
+      "summary": "The bronze bell beneath Larkspur that rang out of tune forty years ago.",
+      "tags": [
+        "bell",
+        "history",
+        "belfry"
+      ],
+      "body": "The Sunken Bell hangs in the belfry beneath [[the Old Aqueduct|old_aqueduct]]. It was cast for [[Larkspur|larkspur]] by [[the Bell Wardens|bell_wardens]] and rang each dawn to mark the day.\n\nForty years ago it rang at the wrong hour and would not stop. The Wardens sealed the aqueduct. Now the bell rings again, and the old story says a **Hollow Bellringer** walks when a bell rings without a hand to pull it."
+    },
+    {
+      "id": "hollow_bellringer",
+      "title": "The Hollow Bellringer",
+      "category": "History",
+      "summary": "A restless guardian wearing a cracked bell for a face.",
+      "tags": [
+        "boss",
+        "spirit",
+        "belfry"
+      ],
+      "body": "The Hollow Bellringer is what remains of a Bell Warden who could not let go of [[the Sunken Bell|sunken_bell]]. It waits in the belfry of [[the Old Aqueduct|old_aqueduct]], wrapped in a cracked bronze bell.\n\nIt strikes with **Gloom Wave** and **Toll Drain**, and shrugs off wind and root. Ember and fire hurt it most. When it falls, the real bell rings true again."
+    },
+    {
+      "id": "copper_kettle",
+      "title": "The Copper Kettle",
+      "category": "Places",
+      "summary": "Tilda's shop near the west houses of Larkspur.",
+      "tags": [
+        "shop",
+        "market"
+      ],
+      "body": "The Copper Kettle is a small shop and kitchen in [[Larkspur|larkspur]], run by Tilda. Copper pots hang from every beam and, according to Tilda, hum whenever the bell is restless. She sells herbs, tonics, and sturdy travel gear.\n\nTravelers often compare it with [[the Wayfarer's Rest|wayfarer_rest]] across the plaza: Tilda says the pots are older, and Bram says the stew is better."
+    },
+    {
+      "id": "wayfarer_rest",
+      "title": "The Wayfarer's Rest",
+      "category": "Places",
+      "summary": "Bram's inn on the east side of Larkspur plaza.",
+      "tags": [
+        "inn",
+        "rest"
+      ],
+      "body": "The Wayfarer's Rest is an inn in [[Larkspur|larkspur]] kept by Bram. Ten gold buys four warm beds and a breakfast that is mostly salt. Adventurers stop here before taking the north road toward [[the Old Aqueduct|old_aqueduct]].\n\nBram claims his stew recipe is a secret passed down from [[the Bell Wardens|bell_wardens]]. Tilda of [[the Copper Kettle|copper_kettle]] says the secret is salt."
+    },
+    {
+      "id": "larkspur_longbow",
+      "title": "The Larkspur Longbow",
+      "category": "Items",
+      "summary": "A yew bow kept in the Vault of Stone for whoever might need it.",
+      "tags": [
+        "tool",
+        "weapon",
+        "bow"
+      ],
+      "body": "The Larkspur Longbow is a sturdy yew bow left in the Vault of Stone of [[the Old Aqueduct|old_aqueduct]]. [[the Bell Wardens|bell_wardens]] made it to wake crystal switches from a distance.\n\nOn the map, press **F** to loose an arrow in the direction the leader faces. In battle it strikes one foe for heavy Gale damage and costs no PP."
+    },
+    {
+      "id": "belfry_key",
+      "title": "The Belfry Key",
+      "category": "Items",
+      "summary": "An iron key stamped with a bell, kept beyond the Echo Bridge.",
+      "tags": [
+        "key",
+        "belfry"
+      ],
+      "body": "The Belfry Key is an old iron key stamped with a bell. It lies in a chest in the Hall of Echoes, across the canal bridge in [[the Old Aqueduct|old_aqueduct]].\n\nThe key opens the Belfry Door, the last seal before [[the Sunken Bell|sunken_bell]]. The lock was cut by the same Wardens who built the aqueduct."
+    },
+    {
+      "id": "cinderling",
+      "title": "Cinderling",
+      "category": "Magic",
+      "summary": "A palm-sized coal with a heartbeat and an Ember Aetherling.",
+      "tags": [
+        "aetherling",
+        "ember",
+        "spirit"
+      ],
+      "body": "Cinderling is an Ember Aetherling: a palm-sized coal with a heartbeat. When **Set** it grants HP +6 and ATK +2, and it pushes its bearer toward Ember classes such as **Flame Adept**.\n\nOn **Standby** it powers the summon **Cinder Burst**, a wave of sparks that strikes every enemy. It is one of the [[Aetherlings|aetherlings]] tied to [[the Four Elements|four_elements]] and rests in the vault of [[the Old Aqueduct|old_aqueduct]]."
+    }
+  ]
 }

@@ -19,15 +19,20 @@ export function tokenizeRichText(input: string): TextToken[] {
   return tokens;
 }
 
-/** Replace dynamic placeholders like {leader}, {gold} and turn lore markup into plain labels. */
-export function formatDialogueText(text: string, db?: GameDb, state?: GameState): string {
+/** Replace dynamic placeholders like {leader}, {gold} while keeping [[label|lore_id]] tokens clickable. */
+export function formatDialogueTokens(text: string, db?: GameDb, state?: GameState): TextToken[] {
   let out = text || '';
   if (state) {
     const leaderId = state.party[0]?.id;
     const leaderName = leaderId ? db?.characters.find((c) => c.id === leaderId)?.name || leaderId : 'Traveler';
     out = out.replace(/\{leader\}/g, leaderName).replace(/\{gold\}/g, String(state.gold));
   }
-  return tokenizeRichText(out).map((t) => (t.type === 'text' ? t.text : t.label)).join('');
+  return tokenizeRichText(out);
+}
+
+/** Replace dynamic placeholders like {leader}, {gold} and turn lore markup into plain labels. */
+export function formatDialogueText(text: string, db?: GameDb, state?: GameState): string {
+  return formatDialogueTokens(text, db, state).map((t) => (t.type === 'text' ? t.text : t.label)).join('');
 }
 
 export function hasLoreLinks(text: string): boolean {

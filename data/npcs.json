@@ -1,3 +1,269 @@
 {
-  "npcs": []
+  "npcs": [
+    {
+      "id": "maren",
+      "name": "Elder Maren",
+      "title": "Keeper of Larkspur",
+      "pronouns": "she/her",
+      "age": "late sixties",
+      "appearance": "White hair under a slate-blue shawl, a lantern warm at her side, and eyes that miss nothing in the plaza.",
+      "bio": "Elder Maren has kept Larkspur steady for thirty years. She hears the wrong bell in her teeth and knows more about the old aqueduct than she usually says.",
+      "sprite": "elder",
+      "portrait": "elder",
+      "tags": [
+        "elder",
+        "quest",
+        "council"
+      ],
+      "home": {
+        "mapId": "town",
+        "x": 14,
+        "y": 12,
+        "facing": "down",
+        "label": "Council Hall steps"
+      },
+      "schedule": [
+        {
+          "from": "06:00",
+          "to": "12:00",
+          "mapId": "town",
+          "x": 14,
+          "y": 12,
+          "facing": "down",
+          "activity": "Watches the plaza from the council steps"
+        },
+        {
+          "from": "12:00",
+          "to": "18:00",
+          "mapId": "town",
+          "x": 14,
+          "y": 12,
+          "facing": "down",
+          "activity": "Receives townsfolk and hears petitions"
+        },
+        {
+          "from": "18:00",
+          "to": "23:00",
+          "mapId": "town",
+          "x": 14,
+          "y": 12,
+          "facing": "down",
+          "activity": "Inspects the council hall door before dusk"
+        }
+      ],
+      "dialogue": {
+        "default": "maren_offer",
+        "branches": [
+          {
+            "condition": {
+              "flag": "boss_down"
+            },
+            "dialogue": "maren_after_boss"
+          },
+          {
+            "condition": {
+              "all": [
+                {
+                  "flag": "quest_accepted"
+                },
+                {
+                  "notFlag": "boss_down"
+                }
+              ]
+            },
+            "dialogue": "maren_waiting"
+          }
+        ]
+      },
+      "relationships": [
+        {
+          "npcId": "tilda",
+          "relation": "trusted neighbor",
+          "notes": "Shares tea and town news most mornings."
+        },
+        {
+          "npcId": "bram",
+          "relation": "old friend",
+          "notes": "Argues with him about the weather and the bell."
+        },
+        {
+          "factionId": "larkspur_council",
+          "relation": "Keeper and speaker",
+          "notes": "Calls the council and keeps its records."
+        }
+      ],
+      "shopId": null,
+      "activity": {
+        "kind": "quest",
+        "id": "bell_below",
+        "label": "The Sunken Bell",
+        "description": "Maren asks the party to quiet the bell beneath the aqueduct."
+      },
+      "likes": [
+        "quiet mornings",
+        "herb tea",
+        "honest answers"
+      ],
+      "dislikes": [
+        "the wrong bell",
+        "haste"
+      ],
+      "loreId": "larkspur"
+    },
+    {
+      "id": "tilda",
+      "name": "Tilda",
+      "title": "Proprietor of the Copper Kettle",
+      "pronouns": "she/her",
+      "age": "forties",
+      "appearance": "Copper-brown apron, rolled sleeves and a scarf bright as a kettle flame. Flour on one cheek, a wooden spoon in her belt.",
+      "bio": "Tilda runs the Copper Kettle shop and kitchen. She knows the price of every herb in the vale and the rumor behind every copper pot.",
+      "sprite": "shopkeep",
+      "portrait": "shopkeep",
+      "tags": [
+        "merchant",
+        "shop"
+      ],
+      "home": {
+        "mapId": "town",
+        "x": 8,
+        "y": 9,
+        "facing": "down",
+        "label": "Copper Kettle stall"
+      },
+      "schedule": [
+        {
+          "from": "07:00",
+          "to": "19:00",
+          "mapId": "town",
+          "x": 8,
+          "y": 9,
+          "facing": "down",
+          "activity": "Tends the Copper Kettle stall"
+        },
+        {
+          "from": "19:00",
+          "to": "22:00",
+          "mapId": "town",
+          "x": 8,
+          "y": 9,
+          "facing": "down",
+          "activity": "Counts the day's coins and polishes pots"
+        }
+      ],
+      "dialogue": "tilda_greeting",
+      "relationships": [
+        {
+          "npcId": "maren",
+          "relation": "trusted neighbor",
+          "notes": "Saves the first herbs of the day for her."
+        },
+        {
+          "npcId": "bram",
+          "relation": "friendly rival",
+          "notes": "Claims her pots sing better than his stew."
+        },
+        {
+          "factionId": "larkspur_council",
+          "relation": "licensed merchant",
+          "notes": "Holds a market seat for the west quarter."
+        }
+      ],
+      "shopId": "copper_kettle",
+      "activity": {
+        "kind": "shop",
+        "id": "copper_kettle",
+        "label": "The Copper Kettle",
+        "description": "Sells herbs, tonics and travel gear."
+      },
+      "likes": [
+        "copper pots",
+        "salt",
+        "fair trade"
+      ],
+      "dislikes": [
+        "rust",
+        "haggling"
+      ],
+      "loreId": "copper_kettle"
+    },
+    {
+      "id": "bram",
+      "name": "Bram",
+      "title": "Innkeeper of the Wayfarer's Rest",
+      "pronouns": "he/him",
+      "age": "fifties",
+      "appearance": "Broad shoulders, a well-worn vest and a towel over one arm. Grey at the temples and always halfway to a story.",
+      "bio": "Bram keeps the Wayfarer's Rest and knows every road out of Larkspur. He claims his stew recipe comes from the Bell Wardens and will not hear otherwise.",
+      "sprite": "innkeep",
+      "portrait": "innkeep",
+      "tags": [
+        "innkeeper",
+        "inn",
+        "stories"
+      ],
+      "home": {
+        "mapId": "town",
+        "x": 22,
+        "y": 9,
+        "facing": "down",
+        "label": "Wayfarer's Rest doorstep"
+      },
+      "schedule": [
+        {
+          "from": "06:00",
+          "to": "11:00",
+          "mapId": "town",
+          "x": 22,
+          "y": 9,
+          "facing": "down",
+          "activity": "Air out the rooms and starts the morning stew"
+        },
+        {
+          "from": "11:00",
+          "to": "23:00",
+          "mapId": "town",
+          "x": 22,
+          "y": 9,
+          "facing": "down",
+          "activity": "Keeps the inn and trades road stories"
+        }
+      ],
+      "dialogue": "bram_greeting",
+      "relationships": [
+        {
+          "npcId": "tilda",
+          "relation": "friendly rival",
+          "notes": "Trades jabs about pots and stew."
+        },
+        {
+          "npcId": "maren",
+          "relation": "old friend",
+          "notes": "Keeps a warm room ready for council guests."
+        },
+        {
+          "factionId": "larkspur_council",
+          "relation": "innkeeper",
+          "notes": "Lodges travelers and reports road news."
+        }
+      ],
+      "shopId": null,
+      "activity": {
+        "kind": "inn",
+        "id": "wayfarer_rest",
+        "label": "The Wayfarer's Rest",
+        "description": "Rest and restore the whole party for 10 gold."
+      },
+      "likes": [
+        "salt",
+        "travelers' stories",
+        "rainy evenings"
+      ],
+      "dislikes": [
+        "empty bowls",
+        "the wrong bell"
+      ],
+      "loreId": "wayfarer_rest"
+    }
+  ]
 }

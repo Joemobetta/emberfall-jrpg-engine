@@ -3,7 +3,7 @@
   "title": "Emberfall",
   "subtitle": "The Sunken Bell",
   "engine": "Aurelith Engine",
-  "version": "0.1.0-stage1",
+  "version": "0.2.0-stage2",
   "description": "A short original JRPG demo: a quiet town, a bell that rings out of tune, and an old aqueduct with two puzzle rooms and a restless spirit.",
   "start": {
     "mapId": "town",
@@ -70,5 +70,9 @@
       "restText": "You wake to the smell of oatcakes and the morning bell. The whole party is refreshed."
     }
   ],
-  "startLore": []
+  "startLore": [
+    "larkspur",
+    "sunken_bell",
+    "aetherlings"
+  ]
 }

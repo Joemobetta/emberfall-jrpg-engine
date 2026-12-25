@@ -1,5 +1,8 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
+const rootDir = path.dirname(fileURLToPath(import.meta.url));
 const extraHosts = (process.env.ALLOWED_HOSTS || '')
   .split(',')
   .map((h) => h.trim())
@@ -20,6 +23,12 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
     target: 'es2022',
+    rollupOptions: {
+      input: {
+        main: path.resolve(rootDir, 'index.html'),
+        editor: path.resolve(rootDir, 'editor.html'),
+      },
+    },
   },
   test: {
     include: ['tests/unit/**/*.test.ts'],

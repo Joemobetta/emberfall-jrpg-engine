@@ -68,7 +68,17 @@ export function resolveClass(db: GameDb, charId: string, counts: Record<string, 
   if (candidates.length === 0) {
     return { id: 'novice', name: 'Novice', character: charId, tier: 0, requirements: {}, abilityIds: [] };
   }
-  const sorted = [...candidates].sort((a, b) => {
+  const withRequirements = candidates.filter((c) => Object.keys(c.requirements || {}).length > 0);
+  if (withRequirements.length === 0) {
+    // No specialised class is active: honour the hero's authored default class when it is valid.
+    const char = db.characters.find((c) => c.id === charId);
+    const defaultCls = char?.defaultClass
+      ? candidates.find((c) => c.id === char.defaultClass)
+      : undefined;
+    if (defaultCls) return defaultCls;
+  }
+  const pool = withRequirements.length > 0 ? withRequirements : candidates;
+  const sorted = [...pool].sort((a, b) => {
     if (b.tier !== a.tier) return b.tier - a.tier;
     const sumA = Object.values(a.requirements || {}).reduce((s, n) => s + n, 0);
     const sumB = Object.values(b.requirements || {}).reduce((s, n) => s + n, 0);

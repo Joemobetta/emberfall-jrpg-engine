@@ -1,6 +1,6 @@
 # Data Formats
 
-All game content lives in plain JSON under `data/`. The server loads these files, and `src/engine/types.ts` (`buildDb`) turns the `/api/project` bundle into the typed `GameDb` used by the engine. Art is referenced from `data/manifest.json`.
+All game content lives in plain JSON under `data/`. The server loads these files, and `src/engine/types.ts` (`buildDb`) turns the `/api/project` bundle into the typed `GameDb` used by the engine. Art is registered in `data/art-manifest.json`; the legacy `data/manifest.json` is kept as a runtime fallback. Game code never hard-codes art paths or frame sizes.
 
 ## Conventions
 
@@ -9,12 +9,13 @@ All game content lives in plain JSON under `data/`. The server loads these files
 - `dialogues.json` is `{ "dialogues": { "<id>": DialogueNode } }`.
 - `story.json` is `{ "story": { chapters, scenes, quests, variables } }`.
 - Map files in `data/maps/*.json` are raw map objects (no envelope).
-- A top-level reference that points to missing data is not validated in Stage 1; the engine falls back where it can. The Stage 2 editor should add validation.
+- References between files are validated by `scripts/lib/project-checks.mjs` (`validateProject`). The editor shows the errors in its save notices and on the **Project checks** page. Saving through `PUT /api/data/:name` writes the file and returns the validation report for that file.
 
 | File | Stored shape | Loaded into `GameDb` as |
 | --- | --- | --- |
 | `project.json` | raw object | `project` |
-| `manifest.json` | raw object | `manifest` |
+| `art-manifest.json` | raw object (art manifest v2) | `artManifest` (runtime `manifest` is derived from it) |
+| `manifest.json` | raw object (legacy runtime manifest) | fallback `manifest` if `art-manifest.json` is absent |
 | `characters.json` | `{ "characters": [] }` | `characters` |
 | `classes.json` | `{ "classes": [] }` | `classes` |
 | `abilities.json` | `{ "abilities": [] }` | `abilities` |
@@ -26,8 +27,8 @@ All game content lives in plain JSON under `data/`. The server loads these files
 | `shops.json` | `{ "shops": [] }` | `shops` |
 | `spirits.json` | `{ "spirits": [] }` | `spirits` |
 | `summons.json` | `{ "summons": [] }` | `summons` |
-| `lore.json` | `{ "entries": [] }` | `lore` (empty in Stage 1) |
-| `npcs.json` | `{ "npcs": [] }` | `npcs` (empty in Stage 1) |
+| `lore.json` | `{ "entries": [] }` | `lore` (13 entries in the demo) |
+| `npcs.json` | `{ "npcs": [] }` | `npcs` (3 NPCs in the demo) |
 | `dialogues.json` | `{ "dialogues": { id: node } }` | `dialogues` |
 | `story.json` | `{ "story": { ... } }` | `story` |
 | `maps/<id>.json` | raw map object | `maps[id]` |
@@ -40,7 +41,7 @@ All game content lives in plain JSON under `data/`. The server loads these files
   "title": "Emberfall",
   "subtitle": "The Sunken Bell",
   "engine": "Aurelith Engine",
-  "version": "0.1.0-stage1",
+  "version": "0.2.0-stage2",
   "description": "A short original JRPG demo…",
   "start": {
     "mapId": "town", "x": 14, "y": 15, "direction": "up",
@@ -51,11 +52,12 @@ All game content lives in plain JSON under `data/`. The server loads these files
   "expCurves": { "standard": { "label": "Standard", "base": 16, "power": 1.35, "multiplier": 1, "maxLevel": 30 } },
   "defaultCurve": "standard",
   "inns": [{ "id": "wayfarer_rest", "name": "The Wayfarer's Rest", "price": 10, "restText": "…" }],
-  "startLore": []
+  "startLore": ["larkspur", "sunken_bell", "aetherlings"]
 }
 ```
 
 - `start.party[0]` is the leader on the map. `start.inventory` holds consumables; `start.tools` lists owned tool ids; `start.flags` are initial flags.
+- `startLore`: lore entry ids the party knows at the start of a new game. They appear in the pause-menu **Lore** reader immediately. All ids must exist in `lore.json`. Scripts add more with `unlockLore`.
 - `elements`: `ember`, `tide`, `moss`, `gale`. The damage cycle (`ELEMENT_BEATS` in `battle.ts`) is Ember → Moss → Tide → Ember; Gale is neutral.
 - `inns` are referenced by map `door` entities (`action: "inn"`) and the `openInn` script op.
 
@@ -64,7 +66,7 @@ All game content lives in plain JSON under `data/`. The server loads these files
 ```json
 {
   "id": "rin", "name": "Rin", "title": "Wayfarer of the Gale", "element": "gale",
-  "portrait": "rin", "sprite": "rin", "bio": "…",
+  "portrait": "rin", "sprite": "rin", "bio": "…", "defaultClass": "wanderer",
   "base":  { "maxHp": 52, "maxPp": 22, "atk": 14, "def": 9, "spd": 13, "luck": 6 },
   "growth":{ "maxHp": 7,  "maxPp": 3,  "atk": 2,  "def": 1, "spd": 2,  "luck": 1 },
   "fieldAbilities": [],
@@ -75,7 +77,8 @@ All game content lives in plain JSON under `data/`. The server loads these files
 ```
 
 - `base`/`growth` cover `maxHp, maxPp, atk, def, spd, luck`. A level-`L` hero uses `base + growth * (L - 1)` before class, equipment and spirit modifiers.
-- `portrait` and `sprite` keys must exist in `manifest.portraits` and `manifest.sprites`.
+- `portrait` and `sprite` keys must exist as `portrait.<key>` and `sprite.<key>` assets in `data/art-manifest.json`.
+- `defaultClass` is the class id (`classes.json`) used when the hero has no active spirit-based class requirement. The demo values are `wanderer` (Rin), `tidecaller` (Mira), `stoneward` (Tobin) and `emberkin` (Sable). When an Aetherling Set on the hero satisfies a higher class requirement, that class wins (for example Rin + Set Cinderling → `flame_adept`). If the id is missing or unknown, class resolution falls back to the best matching class or `Novice`.
 - `learnset` entries are learned when the hero reaches `level`; battle abilities are innate + learned + current class abilities.
 
 ## classes.json
@@ -94,7 +97,7 @@ All game content lives in plain JSON under `data/`. The server loads these files
 - `character`: a hero id (base class) or `"any"` (shared class).
 - `requirements`: map of element → number of **Set** spirits of that element the hero needs. An empty map always matches.
 - `multipliers` and `bonuses` apply to stats after the level formula; `abilityIds` are granted while the class is active.
-- Resolution picks the matching class with the highest `tier`, then the largest total requirements, then file order. No match falls back to `Novice`.
+- Resolution picks the matching class with the highest `tier`, then the largest total requirements, then file order. A hero's `defaultClass` is used when no requirement-based class is active; with no match at all the fallback is `Novice`.
 - Demo data: base classes (tier 0) for each hero, tier 1 element classes (`flame_adept`, `wave_sage`, `root_knight`, `storm_dancer`), tier 2 dual-element classes (`sunforged`, `tidebloom`) and tier 3 `aetherlord`.
 
 ## abilities.json
@@ -151,7 +154,7 @@ All game content lives in plain JSON under `data/`. The server loads these files
 
 - Runtime spirit state (`state.spirits[spiritId]`) is `{ "owner": charId, "mode": "set" | "standby" | "recovery", "recoveryTurns": number }`. A spirit becomes owned when collected (demo: chest `spiritId: "cinderling"`, optional `spiritOwner`; default owner is the party leader).
 - `bonus` is added only while the mode is `set`, and set spirits count for class requirements. Summons require `cost` standby spirits of the summon's element; they are spent into `recovery` for `recoveryTurns` rounds.
-- Demo data supplies four spirits (`cinderling`, `tidewisp`, `mosscap`, `zephyr`) and four summons (`cinder_burst`, `tidal_embrace`, `verdant_pulse`, `galewing`); only Cinderling is obtainable in the Stage 1 demo.
+- Demo data supplies four spirits (`cinderling`, `tidewisp`, `mosscap`, `zephyr`) and four summons (`cinder_burst`, `tidal_embrace`, `verdant_pulse`, `galewing`); only Cinderling is obtainable in the demo.
 
 ## enemies.json and encounters.json
 
@@ -166,7 +169,7 @@ All game content lives in plain JSON under `data/`. The server loads these files
 }
 ```
 
-- `sprite` keys must exist in `manifest.enemies`.
+- `sprite` keys must exist as `enemy.<key>` assets in `data/art-manifest.json`.
 - `affinities` multiply **outgoing** damage against this enemy per element (1.5 = weak, 0.6 = resistant). The boss `hollow_bellringer` has `"boss": true`, 210 HP, and Ember 1.25 / Gale 0.6.
 - `ai.pattern` is a repeating list of move ids or `"attack"`; `targeting` is `"random"`, `"lowest"` (lowest current HP) or `"first"` (first living party member). The pattern advances once per enemy turn. Optional `ai.wardRegen` and species/instance `ward` reduce incoming damage to 10% until broken.
 - `encounters.json` entries: `{ id, name, enemies: [speciesId…], expBonus, goldBonus, canFlee, isBoss?, intro?, background: "cavern" | "boss", music }`. EXP and gold are the sum of the enemies' values plus bonuses.
@@ -202,9 +205,10 @@ All game content lives in plain JSON under `data/`. The server loads these files
 }
 ```
 
-- `pages`: one or more pages shown one at a time with `Z`/click. `speaker` and `portrait` are optional (`portrait` keys are in `manifest.portraits`; `null` hides the portrait).
+- `pages`: one or more pages shown one at a time with `Z`/click. `speaker` and `portrait` are optional (`portrait` keys are `portrait.<key>` assets in the art manifest; `null` hides the portrait).
 - `choices`: each has `text`, optional `condition`, and a destination: `next` (another dialogue id or `null` to close) or `scene` (a scene id from `story.scenes`). Empty visible choices are skipped; if all are filtered out, the node behaves as text-only. A node without choices can use `next` or `scene` instead.
-- Plain text placeholders: `{leader}` (leader's name) and `{gold}` (current gold). Lore markup `[[label|lore_id]]` is parsed by `tokenizeRichText`; Stage 1 dialogue displays the label as plain text, and the clickable lore reader is a Stage 2 feature.
+- Plain text placeholders: `{leader}` (leader's name) and `{gold}` (current gold). `formatDialogueTokens` replaces the placeholders while keeping lore links clickable.
+- Lore markup `[[label|lore_id]]` in pages and choices becomes a gold clickable **lore term** in dialogue. Clicking it opens the in-game lore popup for that entry (with related links and backlinks); **Back · Esc** returns to the dialogue. Validation checks that every `lore_id` exists in `lore.json`. `dialogueLoreBacklinks()` in `src/engine/lore.ts` lists the dialogues that link to an entry, and the editor's Lore page shows them.
 
 ### Conditions
 
@@ -256,8 +260,13 @@ Supported keys: `flag`, `notFlag`, `lore`, `variable` with `eq`/`neq`/`gte`/`lte
 ```
 
 - `variables` initial values seed numeric variables (type `flag` is skipped; use flags instead). `{leader}`/`{gold}` placeholders use state.
-- `quests` are informational in Stage 1: the HUD shows the first step whose `doneFlag` is not set, or the completion text when all steps are done. Quest status lives in `state.quests[questId]` (`"active"` or `"complete"`), set by the `setQuest` script op. The demo marks the quest complete in the boss scene and grants no extra quest reward.
-- `scenes` carry metadata for future editor use (`chapterId`, `summary`, `status`, `mapId`, `trigger`, `links`, `characters`, `lore`, `prose`) and an executable `event` script.
+- `chapters`: id, title, summary, order and status (`complete`, `active`, `draft`). Scenes reference a chapter with `chapterId`.
+- `quests` are informational in the game loop: the HUD shows the first step whose `doneFlag` is not set, or the completion text when all steps are done. Quest status lives in `state.quests[questId]` (`"active"` or `"complete"`), set by the `setQuest` script op. The demo marks `bell_below` complete in the boss scene.
+- `rewards` (`gold`, `items: [{ itemId, count? }]`, `lore: [loreId]`) is edited and validated for every quest. The demo values are zero/empty, and the current game loop does not auto-grant rewards on `setQuest`; scenes grant their rewards with explicit script steps (`giveItem`, `addGold`, `unlockLore`).
+- `scenes` carry metadata (`chapterId`, `order`, `summary`, `status`, `mapId`, `trigger`, `triggerFlag`, `links`, `characters`, `lore`, `prose`) and an executable `event` script.
+- `links`: scene ids that this scene leads to. The editor's **Flow graph** tab draws these arrows; every linked id must exist. Demo flow: `opening → enter_depths, bellringer_fight`, `accept_quest → enter_depths`, `enter_depths → bellringer_fight`.
+- `trigger`: `newgame` (the opening scene), `step` (map trigger), `interact`, or `custom` (called by another script). Map trigger entities set `sceneId` and usually `triggerFlag`.
+- **Test play**: `/index.html?testplay=<sceneId>` starts a fresh new game and runs that scene's `event` first instead of `opening`. The editor's **Test play** button opens this URL in a new tab. `?testplay=opening` behaves like a normal start.
 
 ### Event script operations (`scene.event`)
 
@@ -287,6 +296,105 @@ Scripts run top to bottom with `runScript(steps, ctx)`; `end` stops. A `startBat
 
 The opening scene (`opening` in `story.scenes`) runs `wait`, `say`, `move` (Maren down two tiles), `say`, `move` (Maren back), `giveItem` (one herb), `addGold` (15), `setVar` (`bells_answered = 1`), `setFlag` (`opening_done`), `setQuest` (`bell_below` active) and `end`.
 
+## lore.json
+
+The world wiki, stored as `{ "entries": [ ... ] }` and loaded into `db.lore`. The demo has 13 linked entries covering all six categories.
+
+```json
+{
+  "id": "larkspur",
+  "title": "Larkspur",
+  "category": "Places",
+  "summary": "A quiet town in a green vale, known for its bell and its stubborn morning fog.",
+  "tags": ["town", "larkspur vale"],
+  "body": "Larkspur sits in a shallow vale where the north road bends toward the hills. Its people measure the day by [[the Sunken Bell|sunken_bell]], an old bronze bell that hangs in the belfry beneath the [[Old Aqueduct|old_aqueduct]].\n\nThe town is led by [[the Larkspur Council|larkspur_council]], though most business is settled over tea at [[the Copper Kettle|copper_kettle]] or a bowl of stew at [[the Wayfarer's Rest|wayfarer_rest]]."
+}
+```
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `id` | yes | Stable entry id (`snake_case`) used in links, `project.startLore`, `unlockLore` and quest rewards |
+| `title` | yes | Shown in the list, entry header, backlinks and lore terms |
+| `category` | yes | One of `Places`, `Factions`, `Elements & Gods`, `History`, `Items`, `Magic` |
+| `summary` | no | One or two lines shown under the title |
+| `tags` | no | String array; shown as chips and matched by search |
+| `body` | no | Rich text (see below) |
+| `related` | no | Optional extra lore ids shown under "Related" in the reader |
+
+### Rich text
+
+- Blank lines separate paragraphs. Single newlines inside a paragraph become spaces; long text wraps.
+- `**text**` becomes **bold**.
+- `[[label|lore_id]]` becomes a link: in dialogue a gold clickable term that opens the lore popup; in lore entries and the reader a clickable link that opens that entry. The label may be omitted with `[[lore_id]]` (the id is shown).
+- Link ids are validated in lore `summary` and `body`, in dialogue pages and choices, in quest rewards and in NPC branches (`condition.lore`). Unknown ids are reported as errors by `validateProject` / `findBrokenLoreLinks`.
+
+### Runtime behaviour
+
+- Known lore is stored in `state.lore[entryId]`. At new-game setup (`createInitialState` in `src/engine/state.ts`) every id in `project.startLore` is set to `true`; `unlockLore` script steps also set entries in `state.lore`. The pause reader shows the entries in `db.lore` whose id is true in `state.lore`.
+- Pause menu → **Lore** lists unlocked entries grouped by category, with a search box over title, category, tags, summary and body, a reader with links/related/backlinks, and "No unlocked entries match that search" when the filter is empty.
+- `src/engine/lore.ts` provides `extractLoreLinks`, `loreBacklinks`, `dialogueLoreBacklinks`, `findBrokenLoreLinks`, `searchLore`, `collectLoreTags` and `findLoreEntry`.
+- Entries locked in `state` are hidden in the pause reader. `startLore` entries are known from the first new game.
+
+## npcs.json
+
+NPC records, stored as `{ "npcs": [ ... ] }` and loaded into `db.npcs`. The demo has `maren` (Elder Maren), `tilda` (Tilda) and `bram` (Bram). Map entities named `npc_maren`, `npc_tilda` and `npc_bram` carry `npcId` so the game can match them.
+
+```json
+{
+  "id": "maren",
+  "name": "Elder Maren",
+  "title": "Keeper of Larkspur",
+  "pronouns": "she/her",
+  "age": "late sixties",
+  "appearance": "White hair under a slate-blue shawl, a lantern warm at her side…",
+  "bio": "Elder Maren has kept Larkspur steady for thirty years…",
+  "sprite": "elder",
+  "portrait": "elder",
+  "tags": ["elder", "quest", "council"],
+  "home": { "mapId": "town", "x": 14, "y": 12, "facing": "down", "label": "Council Hall steps" },
+  "schedule": [
+    { "from": "06:00", "to": "12:00", "mapId": "town", "x": 14, "y": 12, "facing": "down", "activity": "Watches the plaza from the council steps" }
+  ],
+  "dialogue": {
+    "default": "maren_offer",
+    "branches": [
+      { "condition": { "flag": "boss_down" }, "dialogue": "maren_after_boss" },
+      { "condition": { "all": [ { "flag": "quest_accepted" }, { "notFlag": "boss_down" } ] }, "dialogue": "maren_waiting" }
+    ]
+  },
+  "relationships": [
+    { "npcId": "tilda", "relation": "trusted neighbor", "notes": "Shares tea and town news most mornings." },
+    { "factionId": "larkspur_council", "relation": "Keeper and speaker", "notes": "Calls the council and keeps its records." }
+  ],
+  "shopId": null,
+  "activity": { "kind": "quest", "id": "bell_below", "label": "The Sunken Bell", "description": "Maren asks the party to quiet the bell beneath the aqueduct." },
+  "likes": ["quiet mornings", "herb tea", "honest answers"],
+  "dislikes": ["the wrong bell", "haste"],
+  "loreId": "larkspur"
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `id` | Stable NPC id; map entities link with `npcId`; sync creates entity `npc_<id>` when none exists |
+| `name`, `title`, `pronouns`, `age`, `appearance`, `bio`, `tags` | Identity and writing notes |
+| `sprite`, `portrait` | Art keys: `sprite` must be a `sprite.<key>` asset (validated); `portrait` is a `portrait.<key>` asset |
+| `home` | `{ mapId, x, y, facing?, label? }`: map and tile where the NPC stands, and where it stays outside schedule hours. `mapId` must exist; x/y must be inside the map. |
+| `schedule` | Optional rows `{ from, to, mapId, x, y, facing?, activity? }`. Times are `HH:MM` (24-hour). The first row where `from <= time < to` wins; otherwise `home` is used. Map ids must exist and coordinates must be inside the map. |
+| `dialogue` | Either a dialogue id string (shorthand, used by Tilda/Bram) or `{ default?, branches?: [{ condition?, dialogue }] }`. Branches are checked in order; the first matching condition wins, then `default`. Dialogue ids must exist in `dialogues.json`. |
+| `relationships` | Links to another NPC (`npcId`) or a faction lore entry (`factionId`), with `relation` and `notes`. Ids must resolve. |
+| `shopId` | Optional shop id (`shops.json`) linked to the NPC |
+| `activity` | Optional `{ kind: "shop" \| "inn" \| "quest" \| "side", id?, label?, description? }`. `shop`/`inn` ids must exist in `shops.json` / `project.inns`; a `quest` id must exist in `story.quests`. |
+| `likes`, `dislikes` | String arrays for writing and future use |
+| `loreId` | Optional personal lore entry (`lore.json`) |
+
+### Runtime behaviour
+
+- `src/engine/npcs.ts`: `findNpc(db, npcId)`, `npcDialogueFor(db, npc, state, now?)` (evaluates branches with flags, lore, variables and time of day), `scheduleAt(npc, now)`, `timeToMinutes`, `inTimeRange`, `describeNpcDialogue`.
+- On the map, an entity with `npcId` uses the NPC record's `sprite` when drawing (`renderer.ts`) and the NPC record's chosen dialogue when the player talks to it (`field.ts`). If no record exists, the entity's own `sprite` and `dialogue` are used.
+- Saving an NPC in the editor **syncs the map entity**: it creates/updates `npc_<id>` (or an entity with `npcId === id`) on the home map with the record's name, title, x, y, facing, sprite, portrait and resolved dialogue, and removes that entity from other maps. The save notice reports `Map entity synced on <map>`.
+- The demo time of day comes from the game clock/day cycle; the default is `day`.
+
 ## Maps (`data/maps/<id>.json`)
 
 ```json
@@ -304,9 +412,10 @@ The opening scene (`opening` in `story.scenes`) runs `wait`, `say`, `move` (Mare
 }
 ```
 
-- `width` × `height` tiles of 32 px. `layers.ground`, `layers.detail` and `layers.overlay` are flat arrays in row-major order (`index = y * width + x`). Each cell is either `null` or a tile name from `manifest.tilesets[tileset].tiles`. `detail` and `overlay` draw over `ground`; overlay may contain decorative luminous tiles.
+- `width` × `height` tiles of 32 px. `layers.ground`, `layers.detail` and `layers.overlay` are flat arrays in row-major order (`index = y * width + x`). Each cell is either `null` or a tile name from the tileset's `tiles` in the art manifest. `detail` and `overlay` draw over `ground`; overlay may contain decorative luminous tiles.
 - `collision`: optional `height` × `width` matrix of `0`/`1` (or `true`/`false`). A `1` blocks walking; collision also comes from solid tile definitions in the manifest, from map objects/entities at runtime, and from gates, blocks, chests, signs, doors, save points and NPCs (see `isSolidAt` in `maps.ts`). `dark` enables the lighting pass with `ambient` opacity.
-- `spawn` is the map's default entry point metadata, and `worldNode` is optional overview-map placement metadata. In Stage 1 new games start at `project.start`, and no world map is drawn; both fields are kept for the editor and later stages.
+- `spawn` is the map's default entry point metadata, and `worldNode` is optional overview-map placement metadata. New games start at `project.start` (or at the scene's map when using `?testplay=`); no world map is drawn.
+- The NPC editor's map picker reads `width`, `height`, tiles and collision/objects/entities from these files to draw the grid.
 
 ### Map object kinds (`objects`)
 
@@ -319,12 +428,14 @@ Objects can be interacted with or change collision when opened/active. Runtime f
 | `floor_switch` | `circuit` | Pressed while a `block` (or `lockedActive` state) sits on its tile. |
 | `pressure_plate` | `circuit` | Like a floor switch, also pressed by the player standing on it. |
 | `block` | — | Pushable one tile at a time; position is stored in runtime state. Cannot be pushed into solid tiles, objects, NPCs or other blocks. |
-| `gate` | `circuit` or `keyId`, optional `setFlag`, `latch`, `label` | Blocks movement while closed. Circuit gates open when their circuit activates; key gates open with `Z` when the party holds `keyId` (the key is kept, not consumed). `label` is used in messages such as “the vault gate opens”. |
+| `gate` | `circuit` or `keyId`, optional `setFlag`, `latch`, `label` | Blocks movement while closed. Circuit gates open when their circuit activates; key gates open with `Z` when the party holds `keyId` (the key is kept, not consumed). `label` is used in messages such as "the vault gate opens". |
 
 Circuit rule (`recomputeCircuits`): all torches in the circuit must be lit; for non-torch controllers any one active controller (block on switch, player on plate, activated crystal) is enough. Gates with `latch` stay open afterward via `state.circuits`. Torches and floor switches in the demo:
+
 - `hall_torches` (two torches → `gate_hall`, reliquary cache with 50 gold),
 - `vault_gate` (floor switch with pushed block → `gate_vault`, Vault of Stone),
 - `bow_gate` (crystal switch shot with arrow → `gate_bow`, Echo Bridge).
+
 The belfry door is a key gate with `keyId: "belfry_key"`, `setFlag: "belfry_opened"`.
 
 ### Map entity kinds (`entities`)
@@ -333,7 +444,7 @@ Runtime flags live in `state.entities["<mapId>:<entityId>"]` (e.g. `opened` for 
 
 | `kind` | Fields | Interaction |
 | --- | --- | --- |
-| `npc` | `npcId?`, `name`, `title?`, `sprite`, `portrait?`, `facing?`, `dialogue` | `Z` opens the dialogue chosen by `pickDialogue` (a string id or `{ default, branches: [{ condition, dialogue }] }`). NPCs block movement and are drawn with the sprite sheet. |
+| `npc` | `npcId?`, `name`, `title?`, `sprite`, `portrait?`, `facing?`, `dialogue` | `Z` opens the dialogue chosen by `pickDialogue` (a string id or `{ default, branches: [{ condition, dialogue }] }`). If the entity has an `npcId` that matches a record in `npcs.json`, the record's sprite and resolved dialogue (branches on flags, lore and time of day) take priority over the entity fields. NPCs block movement and are drawn with the sprite sheet. The NPC editor keeps this entity in sync with the NPC record. |
 | `chest` | `label?`, `gold?`, `itemId?`, `count?`, `toolId?`, `spiritId?`, `spiritOwner?`, `setFlag?` | `Z` opens once, sets `setFlag`, grants contents and shows toasts. Opened chests draw open and stay empty. |
 | `sign` | `label?`, `dialogueId` | `Z` runs the dialogue (multi-page text). |
 | `door` | `label?`, `action: "shop" \| "inn"`, `shopId?`, `innId?`, or `dialogueId` | Shop/inn buildings open the corresponding modal; other doors run their dialogue (e.g. the Council Hall door). |
@@ -356,43 +467,54 @@ In `GameState` (and saves):
 - `entities["<mapId>:<entityId>"]`: `{ opened?, hidden?, x?, y? }` for chests, triggers, moved NPCs.
 - `circuits["<mapId>:<circuit>"]`: latch flag for latching circuits.
 - `visitedMaps[mapId] = true`.
-- `flags`, `variables`, `lore`, `quests` as described above; `spirits[spiritId]`, `tools[toolId]`, `equipmentBag[equipId]`, `keyItems[itemId]`, `inventory[itemId]`.
+- `flags`, `variables`, `lore` (map of unlocked entry ids), `quests` as described above; `spirits[spiritId]`, `tools[toolId]`, `equipmentBag[equipId]`, `keyItems[itemId]`, `inventory[itemId]`.
 
-## manifest.json
+## Art manifest (`data/art-manifest.json`)
+
+The canonical list of every image asset. See [ART_SPEC.md](ART_SPEC.md) for the full schema, sizes, grids, anchors and artwork rules. Summary:
 
 ```json
 {
-  "version": 1, "tileSize": 32,
-  "tilesets": {
-    "verdant": {
-      "name": "Verdant & Vault", "src": "/assets/tilesets/verdant.png", "columns": 8, "tileSize": 32,
-      "tiles": {
-        "grass": { "index": 0, "solid": false },
-        "water": { "index": 8, "solid": true },
-        "dungeon_wall": { "index": 26, "solid": true }
-      }
+  "version": 2,
+  "tileSize": 32,
+  "assets": {
+    "sprite.rin": {
+      "kind": "sprite", "key": "rin", "label": "Rin", "path": "/assets/sprites/rin.png",
+      "frameWidth": 32, "frameHeight": 48, "columns": 4, "rows": 4, "frameCount": 16,
+      "rowOrder": ["down", "left", "right", "up"], "animFrames": [0, 1, 2, 3],
+      "anchor": { "x": 0.5, "y": 1 }
     }
-  },
-  "sprites": {
-    "rin": { "src": "/assets/sprites/rin.png", "frameWidth": 32, "frameHeight": 48, "columns": 4, "rows": 4,
-             "rowOrder": ["down", "left", "right", "up"], "animFrames": [0, 1, 2, 3], "label": "Rin" }
-  },
-  "portraits": { "rin": "/assets/portraits/rin.png" },
-  "props": { "src": "/assets/sprites/props.png", "columns": 8, "rows": 2, "size": 32,
-             "tiles": { "chest_closed": { "index": 0 }, "chest_open": { "index": 1 }, "save_off": { "index": 2 } } },
-  "enemies": { "moss_slime": { "src": "/assets/sprites/enemies.png", "columns": 4, "cell": 64, "col": 0, "row": 0, "scale": 1.5, "label": "Moss Slime" } },
-  "ui": { "title": "/assets/ui/title.png" },
-  "audio": { "music": {}, "sfx": {} }
+  }
 }
 ```
 
-- Tile names in maps must exist in the tileset's `tiles`; `index` is the cell in an 8-column, 6-row sheet (48 tiles). `solid: true` blocks movement.
-- Sprite sheets are 4 columns × 4 rows: four walk frames per direction row. `rowOrder` maps rows to `down`, `left`, `right`, `up`.
-- `props.tiles` maps the 16 prop keys used by the renderer (`chest_closed`, `chest_open`, `save_off`, `save_on`, `gate_closed`, `gate_open`, `block`, `switch_off`, `switch_on`, `crystal_off`, `crystal_on`, `torch_off`, `torch_on`, `arrow`, `sign`, `boss_rune`) to sheet indices.
-- Portraits are 96×96 PNGs; enemy sheets use 64×64 cells with a `col`/`row` position and draw `scale`.
-- `audio` is a placeholder map (the demo has no sound).
-- Run `npm run assets` to regenerate the art and manifest from `scripts/generate-assets.mjs`; it overwrites `public/assets/*` and `data/manifest.json`.
+- Asset ids are `"<kind>.<key>"` with kinds `tileset`, `sprite`, `portrait`, `prop`, `enemy`, `ui`, `image`. Data files use the key only.
+- The server derives the runtime manifest (`tilesets`, `sprites`, `portraits`, `props.tiles`, `enemies`, `ui`) with `buildRuntimeManifest()` in `scripts/lib/art-manifest.mjs`; `/api/project` returns it as `manifest` and also returns the raw `artManifest`.
+- `checkArtManifest()` validates files, pixel sizes, grids, anchors, tile indices, prop/enemy cells and untracked images. The editor's **Assets** page edits and syncs this file; `npm run art:check` validates it from the CLI and `npm run art:sync` registers untracked images.
+- If `art-manifest.json` is missing or invalid JSON, the server falls back to `data/manifest.json` (the legacy Stage 1 shape: `tilesets`, `sprites`, `portraits`, `props`, `enemies`, `ui`, `audio`). The legacy file is otherwise unused by the editor.
 
-## Reserved for Stage 2
+## Validation, round trip and server API
 
-`data/lore.json` (`{ "entries": [] }`) and `data/npcs.json` (`{ "npcs": [] }`) are present but empty. Their editor schemas, the NPC authoring screen and the lore reader are Stage 2 work. Today's NPCs live directly in map `entities` (see `town.json` for `npc_maren`, `npc_tilda`, `npc_bram`).
+`scripts/lib/project-checks.mjs` is shared by the server, the editor and the tests.
+
+- `validateProject({ dataDir, assetsDir })` checks every JSON file: JSON syntax, required ids and envelopes, duplicate ids, characters (`portrait`/`sprite` in the art manifest, `defaultClass`, `learnset` abilities, `startingEquipment` ids), classes (requirements, multipliers, ability ids), abilities, items, equipment, tools, enemies (sprite keys in art manifest), encounters, shops, spirits, summons, dialogues (speaker/portrait, `next`/`scene`/choice targets, lore links), story (chapters, scene ids, chapter/character/lore/links targets, quests, steps, rewards, variable names, script op ids and fields), lore (unique ids, categories, link targets), NPCs (sprite/portrait, home map and tile, schedules, dialogue ids, branch conditions, relationships, activity and shop ids, lore ids), `project.json` (`start` map/tile/party/items/tools, `inns`, `startLore`), and all maps (tileset, layer sizes, tile names, collision size, entity/object/warp targets, trigger scenes). Results are `{ ok, errors: [{ severity, file, field, message }], errorsByFile, filesChecked, summary: { errors, warnings, files } }`.
+- `validateDataName({ dataDir, assetsDir, name })` validates one file and its cross-references; it is returned after each `PUT /api/data/:name`.
+- `roundTripData({ dataDir })` loads every JSON file under `data/`, writes it with the same 2-space writer the editor uses, reloads it and deep-compares the value. It returns `{ ok, files, passed, failed, results: [{ file, ok, bytes, message }], ranAt }`. The demo has 20 files and passes 20/20.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/health` | `{ ok, stage: 2, mode, editor: "/editor.html" }` |
+| `GET /api/project` | `{ project, manifest, artManifest, data, maps }` used by the game |
+| `GET /api/data/:name` | Raw stored JSON for a top-level data name (`lore`, `npcs`, `art-manifest`, `story`, …, or `maps/<id>`) |
+| `PUT`/`POST /api/data/:name` | Validate and write JSON; responds `{ ok, saved, validation }` where `validation` is the report for that file |
+| `GET /api/assets` | `{ ok, files, images: [{ rel, path, size, bytes }] }` for every image under `public/assets/` |
+| `POST /api/assets/upload?path=<rel>` | Binary image body; writes `public/assets/<rel>` and returns `{ ok, rel, path, bytes, size }` |
+| `PUT`/`POST /api/assets/:rel` | Same as upload for an asset-relative path |
+| `POST /api/assets/sync` | Register untracked images in `art-manifest.json` and return `{ ok, added, manifest, check }` |
+| `GET /api/checks` | `validateProject` report plus `artCheck` from `checkArtManifest` |
+| `POST /api/checks/roundtrip` | Runs `roundTripData` and returns its report |
+| `GET /api/meta` | Supported art kinds, image extensions, image list and whether the art manifest loaded |
+
+`?testplay=<sceneId>` on `/index.html` starts a new game and runs that scene first instead of `opening`. This is used by the editor's **Test play** button.
+
+For the editor workflow see [WORLD_BUILDING.md](WORLD_BUILDING.md). For art see [ART_SPEC.md](ART_SPEC.md).

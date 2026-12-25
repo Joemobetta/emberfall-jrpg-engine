@@ -25,7 +25,8 @@ import {
   setSpiritMode,
   setSpiritOwner,
 } from '../engine/spirits';
-import { formatDialogueText, tokenizeRichText } from '../engine/dialogue';
+import { formatDialogueTokens, tokenizeRichText } from '../engine/dialogue';
+import { findLoreEntry, loreBacklinks } from '../engine/lore';
 import { EQUIP_SLOTS } from '../engine/types';
 
 export function esc(value: unknown): string {
@@ -77,7 +78,7 @@ function formatSaveTime(ts?: number): string {
   }
 }
 
-type PausePanel = 'party' | 'items' | 'aetherlings' | 'equipment' | 'quests' | 'save';
+type PausePanel = 'party' | 'items' | 'aetherlings' | 'equipment' | 'quests' | 'lore' | 'save';
 
 interface DialogueState {
   opts: {
@@ -112,6 +113,9 @@ export class UIManager {
   private savePointOpen = false;
   private pauseNotice: string | null = null;
   private shopNotice: string | null = null;
+  private loreEntryId: string | null = null;
+  private loreQuery = '';
+  private lorePopupId: string | null = null;
   hudVisible = true;
 
   constructor(game: Game) {
@@ -220,7 +224,7 @@ export class UIManager {
       <div class="title-screen" data-testid="title-screen" style="background-image:url('${esc(bg)}')">
         <div class="title-scrim"></div>
         <div class="title-content">
-          <div class="title-kicker">AURELITH ENGINE <span>·</span> STAGE ONE</div>
+          <div class="title-kicker">AURELITH ENGINE <span>·</span> EMBERFALL</div>
           <h1 class="title-logo">${esc(db.project.title)}</h1>
           <div class="title-sub">${esc(db.project.subtitle || '')}</div>
           <p class="title-blurb">${esc(db.project.description || '')}</p>
@@ -228,9 +232,10 @@ export class UIManager {
             <button class="btn btn-primary" data-testid="title-new">New Game</button>
             <button class="btn" data-testid="title-continue" ${hasSave ? '' : 'disabled'}>Continue</button>
             <button class="btn" data-testid="title-load" ${hasSave ? '' : 'disabled'}>Load Game</button>
+            <a class="btn title-editor-link" href="/editor.html" data-testid="title-editor">Open Editor</a>
           </div>
-          <div class="title-meta">Arrow keys / WASD move · Shift runs · Z talks &amp; confirms · X menu · F uses the Longbow</div>
-          <div class="title-meta dim">2 save slots · original art and code · Stage 1 playable core</div>
+          <div class="title-meta">Arrow keys / WASD move · Shift runs · Z talks &amp; confirms · X menu (Lore tab) · F uses the Longbow</div>
+          <div class="title-meta dim">2 save slots · original art and code · World wiki &amp; NPC records · Stage 2 editor at /editor.html</div>
         </div>
         <div class="title-slots-panel" id="title-slots" hidden></div>
       </div>
@@ -269,6 +274,7 @@ export class UIManager {
     this.modalOnEscape = null;
     this.modalOnKey = null;
     this.pauseOpen = false;
+    this.lorePopupId = null;
     this.currentShopId = null;
     this.currentInnId = null;
     this.savePointOpen = false;
@@ -370,6 +376,12 @@ export class UIManager {
       const box = this.overlayLayer.querySelector('[data-testid="dialogue-box"]') as HTMLElement;
       box.addEventListener('click', (e) => {
         const target = e.target as HTMLElement;
+        const loreBtn = target.closest('.lore-term') as HTMLElement | null;
+        if (loreBtn) {
+          e.stopPropagation();
+          this.openLorePopup(loreBtn.dataset.lore || '');
+          return;
+        }
         if (target.closest('button')) return;
         this.advanceDialogue();
       });
@@ -378,14 +390,174 @@ export class UIManager {
   }
 
   private renderDialogueText(text: string): string {
-    const formatted = formatDialogueText(text, this.game.db, this.game.state);
-    return tokenizeRichText(formatted)
+    const tokens = formatDialogueTokens(text, this.game.db, this.game.state);
+    return tokens
       .map((tok) =>
         tok.type === 'text'
           ? esc(tok.text).replace(/\n/g, '<br>')
-          : `<button class="lore-term" type="button" data-lore="${esc(tok.id)}" title="Lore entry">${esc(tok.label)}</button>`,
+          : `<button class="lore-term" type="button" data-lore="${esc(tok.id)}" title="Open lore: ${esc(tok.label)}">${esc(tok.label)}</button>`,
       )
       .join('');
+  }
+
+  // -------------------------------------------------------------------------
+  // World wiki (lore reader): dialogue popup + pause-menu Lore tab
+  // -------------------------------------------------------------------------
+  /** Render rich lore text: newlines, **bold**, and clickable [[label|id]] links. */
+  private renderLoreRich(text: string, scope: 'popup' | 'pause'): string {
+    const db = this.game.db;
+    return tokenizeRichText(text || '')
+      .map((tok) => {
+        if (tok.type === 'lore') {
+          const exists = Boolean(findLoreEntry(db.lore, tok.id));
+          if (!exists) return esc(tok.label);
+          return `<button class="lore-link" type="button" data-lore-link="${esc(tok.id)}" data-lore-scope="${scope}">${esc(tok.label)}</button>`;
+        }
+        return esc(tok.text)
+          .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+          .replace(/\n/g, '<br>');
+      })
+      .join('');
+  }
+
+  private loreTagsHtml(tags: string[] | undefined): string {
+    return (tags || []).map((t) => `<span class="lore-tag">${esc(t)}</span>`).join('');
+  }
+
+  private loreEntryHtml(entry: import('../engine/types').LoreEntry, scope: 'popup' | 'pause'): string {
+    const db = this.game.db;
+    const backlinks = loreBacklinks(db.lore, entry.id);
+    const related = (entry.related || []).map((id) => findLoreEntry(db.lore, id)).filter(Boolean) as import('../engine/types').LoreEntry[];
+    const linkButtons = (items: import('../engine/types').LoreEntry[], attr: string) =>
+      items.length
+        ? `<div class="lore-backlinks">${items.map((e) => `<button class="lore-link" type="button" ${attr}="${esc(e.id)}" data-lore-scope="${scope}">${esc(e.title)}</button>`).join('')}</div>`
+        : '<span class="dim">None yet.</span>';
+    return `
+      <div class="lore-kicker">${esc(entry.category || 'Lore')}</div>
+      <h2 class="lore-title">${esc(entry.title)}</h2>
+      ${entry.summary ? `<p class="lore-summary">${esc(entry.summary)}</p>` : ''}
+      ${entry.tags && entry.tags.length ? `<div class="lore-tags">${this.loreTagsHtml(entry.tags)}</div>` : ''}
+      <div class="lore-body">${this.renderLoreRich(entry.body || '', scope)}</div>
+      ${related.length ? `<div class="lore-related"><h4>Related</h4>${linkButtons(related, 'data-lore-link')}</div>` : ''}
+      <div class="lore-related"><h4>Backlinks</h4>${linkButtons(backlinks, 'data-lore-link')}</div>
+    `;
+  }
+
+  private openLorePopup(id: string): void {
+    const db = this.game.db;
+    const entry = findLoreEntry(db.lore, id);
+    if (!entry) {
+      this.toast('That lore entry does not exist yet.');
+      return;
+    }
+    this.lorePopupId = id;
+    this.game.state.lore[id] = true;
+    this.overlayLayer.querySelector('[data-lore-popup]')?.remove();
+    const wrap = document.createElement('div');
+    wrap.className = 'lore-popup-backdrop';
+    wrap.dataset.lorePopup = '1';
+    wrap.innerHTML = `
+      <div class="lore-popup" data-testid="lore-popup" role="dialog" aria-label="Lore reader">
+        <div class="lore-popup-head">
+          <span class="lore-popup-brand">World Wiki</span>
+          <button class="btn btn-small" type="button" data-testid="lore-popup-close" data-lore-popup-close>Back · Esc</button>
+        </div>
+        <div class="lore-popup-scroll">
+          <div class="lore-entry">${this.loreEntryHtml(entry, 'popup')}</div>
+        </div>
+      </div>`;
+    wrap.addEventListener('click', (e) => {
+      const target = e.target as HTMLElement;
+      if (target === wrap || target.closest('[data-lore-popup-close]')) {
+        e.stopPropagation();
+        this.closeLorePopup();
+        return;
+      }
+      const link = target.closest('[data-lore-link]') as HTMLElement | null;
+      if (link) {
+        e.stopPropagation();
+        this.openLorePopup(link.dataset.loreLink || '');
+      }
+    });
+    this.overlayLayer.appendChild(wrap);
+  }
+
+  private closeLorePopup(): void {
+    this.lorePopupId = null;
+    this.overlayLayer.querySelector('[data-lore-popup]')?.remove();
+  }
+
+  private lorePanelHtml(): string {
+    const { db, state } = this.game;
+    const unlocked = db.lore.filter((e) => state.lore[e.id]);
+    if (!unlocked.length) {
+      return `
+        <div class="panel-head"><div><div class="card-kicker">World Wiki</div><h2>Lore</h2></div><div class="panel-note">Lore terms you meet in dialogue open entries here.</div></div>
+        <div class="empty-note tall"><strong>No lore entries unlocked yet.</strong><p>Click a highlighted term during dialogue, or explore the world to uncover its stories.</p></div>`;
+    }
+    const selected = unlocked.find((e) => e.id === this.loreEntryId) || unlocked[0];
+    this.loreEntryId = selected.id;
+    const q = this.loreQuery.trim().toLowerCase();
+    const sorted = [...unlocked].sort((a, b) => (a.category || '').localeCompare(b.category || '') || a.title.localeCompare(b.title));
+    const listHtml = sorted
+      .map((e) => {
+        const hay = [e.title, e.category, e.summary || '', e.body || '', ...(e.tags || [])].join(' ').toLowerCase();
+        const hidden = q && !hay.includes(q);
+        return `<button class="lore-list-item ${e.id === selected.id ? 'active' : ''}" type="button" data-lore-select="${esc(e.id)}" data-lore-search-text="${esc(hay)}" ${hidden ? 'hidden' : ''}>
+          <span class="lore-item-cat">${esc(e.category || 'Lore')}</span>
+          <strong>${esc(e.title)}</strong>
+        </button>`;
+      })
+      .join('');
+    return `
+      <div class="panel-head"><div><div class="card-kicker">World Wiki</div><h2>Lore</h2></div><div class="panel-note">${unlocked.length} of ${db.lore.length} entries unlocked. Click a linked term to open its entry.</div></div>
+      <div class="lore-layout">
+        <aside class="lore-side">
+          <input class="lore-search" type="search" placeholder="Search unlocked lore..." aria-label="Search lore" data-testid="lore-search" data-lore-search value="${esc(this.loreQuery)}">
+          <div class="lore-list" data-testid="lore-list">${listHtml}</div>
+          <div class="lore-no-results dim small" data-lore-no-results hidden>No unlocked entries match that search.</div>
+        </aside>
+        <article class="lore-entry" data-testid="lore-entry" data-lore-entry="${esc(selected.id)}">${this.loreEntryHtml(selected, 'pause')}</article>
+      </div>`;
+  }
+
+  private bindLorePanel(content: HTMLElement): void {
+    const { db, state } = this.game;
+    const search = content.querySelector<HTMLInputElement>('[data-lore-search]');
+    const applyFilter = () => {
+      const q = (this.loreQuery || '').trim().toLowerCase();
+      let visible = 0;
+      content.querySelectorAll<HTMLButtonElement>('[data-lore-select]').forEach((btn) => {
+        const match = !q || (btn.dataset.loreSearchText || '').includes(q);
+        btn.hidden = !match;
+        if (match) visible += 1;
+      });
+      const empty = content.querySelector<HTMLElement>('[data-lore-no-results]');
+      if (empty) empty.hidden = visible > 0;
+    };
+    search?.addEventListener('input', () => {
+      this.loreQuery = search.value;
+      applyFilter();
+    });
+    content.querySelectorAll<HTMLButtonElement>('[data-lore-select]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.loreEntryId = btn.dataset.loreSelect || null;
+        this.renderPausePanel();
+      });
+    });
+    const openEntry = (id: string) => {
+      if (!id || !findLoreEntry(db.lore, id)) return;
+      state.lore[id] = true;
+      this.loreEntryId = id;
+      this.renderPausePanel();
+    };
+    content.querySelectorAll<HTMLButtonElement>('[data-lore-link]').forEach((btn) => {
+      btn.addEventListener('click', () => openEntry(btn.dataset.loreLink || ''));
+    });
+    if (search && document.activeElement === search) {
+      const end = search.value.length;
+      search.setSelectionRange(end, end);
+    }
   }
 
   private renderDialogue(): void {
@@ -482,6 +654,9 @@ export class UIManager {
     this.pauseNotice = null;
     this.hideToasts();
     this.itemTargetFor = null;
+    this.loreEntryId = null;
+    this.loreQuery = '';
+    this.lorePopupId = null;
     this.equipChar = this.game.state.party[0]?.id || 'rin';
     this.modalOnEscape = () => this.closePause();
     this.modalOnKey = null;
@@ -491,6 +666,7 @@ export class UIManager {
       { id: 'aetherlings', label: 'Aetherlings' },
       { id: 'equipment', label: 'Equipment' },
       { id: 'quests', label: 'Quests' },
+      { id: 'lore', label: 'Lore' },
       { id: 'save', label: 'Save / Load' },
     ];
     this.overlayLayer.innerHTML = `
@@ -551,12 +727,14 @@ export class UIManager {
       case 'aetherlings': html = this.aetherlingsPanelHtml(); break;
       case 'equipment': html = this.equipmentPanelHtml(); break;
       case 'quests': html = this.questsPanelHtml(); break;
+      case 'lore': html = this.lorePanelHtml(); break;
       case 'save': html = this.savePanelHtml(); break;
     }
     content.innerHTML = `<div class="pause-notice" data-testid="pause-notice" ${this.pauseNotice ? '' : 'hidden'}>${esc(this.pauseNotice || '')}</div>${html}`;
     if (this.pausePanel === 'items') this.bindItemsPanel(content);
     else if (this.pausePanel === 'aetherlings') this.bindAetherlingsPanel(content);
     else if (this.pausePanel === 'equipment') this.bindEquipmentPanel(content);
+    else if (this.pausePanel === 'lore') this.bindLorePanel(content);
     else if (this.pausePanel === 'save') this.bindSlots(content, 'pause');
   }
 
@@ -1028,6 +1206,14 @@ export class UIManager {
   // -------------------------------------------------------------------------
   handleKey(e: KeyboardEvent): boolean {
     if (this.mode === 'title') return true;
+    if (this.lorePopupId) {
+      const k = e.key.toLowerCase();
+      if (k === 'escape' || k === 'x' || k === 'z' || k === 'enter' || k === ' ') {
+        e.preventDefault();
+        this.closeLorePopup();
+      }
+      return true;
+    }
     if (this.mode === 'dialogue' && this.dialogue) {
       const key = e.key.toLowerCase();
       const d = this.dialogue;

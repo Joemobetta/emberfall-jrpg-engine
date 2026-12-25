@@ -42,7 +42,8 @@
         "weapon": "wanderers_blade",
         "armor": "cloth_tunic",
         "accessory": null
-      }
+      },
+      "defaultClass": "wanderer"
     },
     {
       "id": "mira",
@@ -86,7 +87,8 @@
         "weapon": "tide_rod",
         "armor": "cloth_tunic",
         "accessory": null
-      }
+      },
+      "defaultClass": "tidecaller"
     },
     {
       "id": "tobin",
@@ -130,7 +132,8 @@
         "weapon": "stone_maul",
         "armor": "cloth_tunic",
         "accessory": null
-      }
+      },
+      "defaultClass": "stoneward"
     },
     {
       "id": "sable",
@@ -174,7 +177,8 @@
         "weapon": "ember_wand",
         "armor": "cloth_tunic",
         "accessory": null
-      }
+      },
+      "defaultClass": "emberkin"
     }
   ]
 }
