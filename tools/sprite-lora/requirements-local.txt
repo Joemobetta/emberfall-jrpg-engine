@@ -1,0 +1,8 @@
+# Optional local sampling on Nitro (Python 3.10+). Training happens on Kaggle instead.
+# Install PyTorch for your CUDA version first if you need a specific build (https://pytorch.org/get-started/locally/).
+torch>=2.1
+diffusers>=0.31
+transformers>=4.40
+accelerate>=0.30
+safetensors>=0.4
+peft>=0.10
