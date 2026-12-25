@@ -1,0 +1,21 @@
+{
+  "name": "emberfall-delve-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Colyseus delve server for Emberfall: one room is one live delve instance.",
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "dev": "tsx watch src/index.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@colyseus/schema": "^5.0.53",
+    "colyseus": "^0.18.12"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.0"
+  }
+}

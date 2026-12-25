@@ -3165,3 +3165,510 @@ kbd {
   align-items: center;
   gap: 0.4em;
 }
+
+/* ---------------------------------------------------------------------- */
+/* Online delve (Colyseus)                                                */
+/* ---------------------------------------------------------------------- */
+#delve-layer {
+  z-index: 9;
+  display: none;
+  font-size: clamp(9px, 1.55cqw, 16px);
+}
+
+#delve-layer.active {
+  display: block;
+}
+
+.delve-hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.delve-hud.is-hurt::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 55%, transparent 45%, rgba(255, 80, 90, 0.42));
+  pointer-events: none;
+}
+
+.delve-top {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.6em;
+  padding: 0.7em 0.8em 0;
+  background: linear-gradient(180deg, rgba(6, 4, 16, 0.86), rgba(6, 4, 16, 0));
+}
+
+.delve-headline {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1em;
+  min-width: 0;
+}
+
+.delve-kicker {
+  color: var(--gold);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-size: 0.72em;
+}
+
+.delve-theme {
+  font-size: 1.28em;
+  color: var(--ink);
+  text-shadow: 0 0.1em 0.5em rgba(0, 0, 0, 0.8);
+}
+
+.delve-timer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 0.3em 0.6em;
+  border-radius: 0.5em;
+  background: rgba(14, 10, 30, 0.88);
+  border: 1px solid var(--line);
+  box-shadow: 0 0.4em 1em rgba(0, 0, 0, 0.45);
+  flex: none;
+}
+
+.delve-timer small {
+  color: var(--muted);
+  font-size: 0.68em;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+.delve-timer strong {
+  color: var(--gold-bright);
+  font-size: 1.5em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.delve-timer.is-low {
+  border-color: rgba(255, 122, 122, 0.7);
+}
+
+.delve-timer.is-low strong {
+  color: var(--danger);
+}
+
+.delve-left {
+  position: absolute;
+  left: 0.8em;
+  top: 4.2em;
+  width: 17.5em;
+  max-width: 44%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5em;
+}
+
+.delve-panel {
+  background: rgba(14, 10, 30, 0.86);
+  border: 1px solid var(--line);
+  border-radius: 0.6em;
+  padding: 0.55em 0.65em;
+  box-shadow: 0 0.5em 1.4em rgba(0, 0, 0, 0.45);
+}
+
+.delve-panel-title {
+  color: var(--gold);
+  font-size: 0.72em;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  margin-bottom: 0.35em;
+}
+
+.delve-panel-title span {
+  color: var(--ink);
+}
+
+.delve-people {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35em;
+  max-height: 11em;
+  overflow: hidden;
+}
+
+.delve-person {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+}
+
+.delve-person-dot {
+  width: 0.5em;
+  height: 0.5em;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 0.5em rgba(131, 223, 155, 0.8);
+  flex: none;
+}
+
+.delve-person.is-out .delve-person-dot,
+.delve-person.is-offline .delve-person-dot {
+  background: var(--muted);
+  box-shadow: none;
+}
+
+.delve-person.is-dead .delve-person-dot {
+  background: var(--danger);
+  box-shadow: none;
+}
+
+.delve-person-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.delve-person-main strong {
+  font-size: 0.92em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.delve-person-main small {
+  color: var(--muted);
+  font-size: 0.72em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.delve-person-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex: none;
+}
+
+.delve-person-status {
+  color: var(--ink);
+  font-size: 0.8em;
+}
+
+.delve-person-side small {
+  color: var(--muted);
+  font-size: 0.7em;
+}
+
+.delve-empty {
+  color: var(--muted);
+  font-size: 0.78em;
+  line-height: 1.35;
+}
+
+.delve-self-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5em;
+  font-size: 0.92em;
+}
+
+.delve-self-head span {
+  color: var(--gold-bright);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9em;
+}
+
+.delve-bar {
+  height: 0.42em;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  margin: 0.3em 0 0.4em;
+  overflow: hidden;
+}
+
+.delve-bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #ff6b7f, #ff9d7a);
+  border-radius: inherit;
+}
+
+.delve-gear {
+  color: var(--ink);
+  font-size: 0.8em;
+  line-height: 1.3;
+}
+
+.delve-loot {
+  color: var(--muted);
+  font-size: 0.78em;
+  line-height: 1.3;
+  margin-top: 0.3em;
+}
+
+.delve-loot span {
+  color: var(--gold);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.9em;
+}
+
+.delve-notice {
+  position: absolute;
+  left: 50%;
+  top: 4.6em;
+  transform: translateX(-50%);
+  max-width: 62%;
+  padding: 0.35em 0.9em;
+  border-radius: 999px;
+  background: rgba(14, 10, 30, 0.9);
+  border: 1px solid var(--line);
+  color: var(--gold-bright);
+  font-size: 0.86em;
+  text-align: center;
+  box-shadow: 0 0.4em 1em rgba(0, 0, 0, 0.5);
+}
+
+.delve-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 0.7em;
+  transform: translateX(-50%);
+  max-width: 92%;
+  padding: 0.4em 0.9em;
+  border-radius: 0.5em;
+  background: rgba(14, 10, 30, 0.86);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.8em;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.delve-tags {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.delve-tag {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.12em;
+  pointer-events: none;
+}
+
+.delve-tag-name {
+  padding: 0.08em 0.45em;
+  border-radius: 999px;
+  background: rgba(10, 7, 24, 0.82);
+  border: 1px solid rgba(240, 199, 126, 0.25);
+  color: var(--ink);
+  font-size: 0.68em;
+  white-space: nowrap;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.8);
+}
+
+.delve-tag.is-me .delve-tag-name {
+  border-color: var(--gold);
+  color: var(--gold-bright);
+}
+
+.delve-tag-hp {
+  width: 2.4em;
+  height: 0.2em;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.65);
+  overflow: hidden;
+}
+
+.delve-tag-hp i {
+  display: block;
+  height: 100%;
+  background: var(--ok);
+}
+
+.delve-end-host {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.delve-end {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1em;
+  background: rgba(5, 3, 12, 0.72);
+  pointer-events: auto;
+}
+
+.delve-end-card {
+  width: min(34em, 94%);
+  max-height: 94%;
+  overflow: auto;
+  background: linear-gradient(180deg, rgba(29, 22, 60, 0.98), rgba(13, 9, 30, 0.98));
+  border: 1px solid rgba(240, 199, 126, 0.45);
+  border-radius: 0.9em;
+  padding: 1.1em 1.2em 1em;
+  box-shadow: 0 1.2em 3em rgba(0, 0, 0, 0.65), 0 0 3em rgba(151, 84, 255, 0.18);
+}
+
+.delve-end-kicker {
+  color: var(--gold);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 0.7em;
+}
+
+.delve-end-card h2 {
+  margin: 0.15em 0 0.2em;
+  font-size: 1.7em;
+  color: var(--gold-bright);
+}
+
+.delve-end-sub {
+  margin: 0 0 0.75em;
+  color: var(--muted);
+  font-size: 0.86em;
+  line-height: 1.4;
+}
+
+.delve-end-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6em;
+}
+
+.delve-end-col {
+  background: rgba(8, 6, 20, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0.6em;
+  padding: 0.55em 0.65em;
+  min-width: 0;
+}
+
+.delve-end-col h3 {
+  margin: 0 0 0.4em;
+  font-size: 0.78em;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--gold);
+  display: flex;
+  justify-content: space-between;
+}
+
+.delve-end-col h3 span {
+  color: var(--ink);
+}
+
+.delve-end-lost h3 {
+  color: #ff9a9a;
+}
+
+.delve-loot-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.2em 0;
+  font-size: 0.86em;
+}
+
+.delve-loot-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.delve-loot-count {
+  color: var(--gold-bright);
+  font-variant-numeric: tabular-nums;
+}
+
+.delve-empty-row {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8em;
+}
+
+.delve-end-profile {
+  margin-top: 0.6em;
+  color: var(--muted);
+  font-size: 0.76em;
+  line-height: 1.35;
+}
+
+.delve-end-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.7em;
+}
+
+.delve-end-actions .btn {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.delve-connecting {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(5, 3, 12, 0.55);
+  pointer-events: auto;
+}
+
+.delve-connecting-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35em;
+  background: rgba(17, 13, 35, 0.96);
+  border: 1px solid var(--line);
+  border-radius: 0.8em;
+  padding: 1.1em 1.6em;
+  text-align: center;
+  box-shadow: 0 1em 2.6em rgba(0, 0, 0, 0.6);
+}
+
+.delve-connecting-card strong {
+  color: var(--gold-bright);
+  font-size: 1.05em;
+}
+
+.delve-connecting-card small {
+  color: var(--muted);
+  font-size: 0.78em;
+}
+
+.delve-spinner {
+  width: 1.5em;
+  height: 1.5em;
+  border-radius: 50%;
+  border: 0.18em solid rgba(240, 199, 126, 0.25);
+  border-top-color: var(--gold-bright);
+  animation: delve-spin 0.9s linear infinite;
+}
+
+@keyframes delve-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

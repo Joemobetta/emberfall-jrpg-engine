@@ -1,11 +1,12 @@
-# Architecture (Stage 2)
+# Architecture (Stage 2 + online delve stage)
 
-The project has four layers:
+The project has five layers:
 
 1. **Pure engine** (`src/engine/*`) — all rules and state transitions. No DOM, no timers, no fetch. Unit-testable under Node.
 2. **Browser shell** (`src/game/*`) — canvas rendering, keyboard input, cutscene movement, DOM overlays, battle UI and browser debug hooks.
 3. **Desktop editor** (`editor.html`, `src/editor/*`) — a plain TypeScript + DOM single-page app at `/editor.html` with eight pages (including **Enemies**) that edit the same JSON through `/api/data/*`.
 4. **Server + content + shared checks** (`server.mjs`, `data/`, `public/assets/`, `scripts/lib/*`) — serves the built game and editor, exposes the JSON content, asset and check APIs, derives the runtime manifest from `data/art-manifest.json`, and validates/round-trips every data file.
+5. **Online delve layer** (`shared/delve.ts`, `server/`, `src/game/delve.ts`) — a separate Colyseus process (one room = one live delve) that owns the seed, generated map, loot rolls, monster spawns, timer and extraction. The browser joins it from the Larkspur portal. The single-player game never needs this process.
 
 ## Engine modules
 
@@ -103,11 +104,65 @@ Enemy assets with `frameCount: 1` draw one cell, as before. With `frameCount > 1
 
 Saving through the data API is the persistence path for the editor. The game itself only reads `/api/project`.
 
+## Online delve (Colyseus)
+
+The online mode is separate from the single-player engine. It reuses the existing tileset ids, map renderer, props, enemy sprites, item/equipment/tool data and the `giveItem` path, but it does not read or change `GameState` while a run is live.
+
+### Server package (`server/`)
+
+- Own `package.json` (`start`: `tsx src/index.ts`, `dev`: `tsx watch src/index.ts`, `typecheck`: `tsc --noEmit -p tsconfig.json`) with `colyseus` 0.18 and `@colyseus/schema` 5. Root scripts: `npm run server`, `npm run server:dev`, `npm run test:online`.
+- `server/src/index.ts` creates a Colyseus `Server` with a small `express` app exposing `GET /health` (`{ ok, room: 'delve', host, port }`), defines the room `delve` (`DelveRoom`), and listens on `DELVE_HOST` / `DELVE_PORT` (default `127.0.0.1:2567`, localhost only). SIGINT/SIGTERM call `gracefullyShutdown`.
+- `server/src/state.ts` declares the Colyseus schema (builder API, no decorators): `DelveState` (`seed`, `size`, `place`, `era`, `theme`, `width`, `height`, `durationMs`, `remainingMs`, `endsAt`, `phase`, `exitX`, `exitY`, maps `players`, `spots`, `monsters`), `PlayerState`, `LootSpotState`, `MonsterState`. The room sets `this.state = new DelveState()` in `onCreate`.
+- `server/src/loot.ts` — `rollLoot(rng, pool, opts)`: 1–2 entries, kind weights item 50 / equipment 42 / tool 8 limited to the kinds present in the pool, price-weighted picks, 35 % chance of a second item stack, duplicate picks merged, `lootCount(entries)` for totals.
+- `server/src/data.ts` reads `data/items.json`, `data/equipment.json`, `data/tools.json` and `data/enemies.json` relative to the repo root; `lootPool`, `names`, `gearBySlot` (for gear validation), `withLootNames`, `delveSpawnEnemies` (non-boss enemies only).
+- `server/src/profiles.ts` keeps the in-memory guest profile: `addProfileLoot(guestId, kept)` on extraction, `getProfileItems(guestId)` for welcome/result messages. It is process memory only.
+
+### `DelveRoom` (one room = one live delve)
+
+- `onCreate(options)`: picks the seed (`options.seed` or 8 random hex chars), meta from `delveMetaFromSeed(seed, options.size)` (theme = place + era, size, timer from the size; `options.timerSeconds` allowed for tests), generates the map with `generateDelveMap(seed, meta.size)`, seeds the loot RNG (`loot:<seed>` stream), fills `state.spots` from the generated chests, assigns each generated monster spawn a monster key from the shuffled non-boss enemy list (`monsters:<seed>` stream) with `damage = 8 + level * 2`, sets `maxClients = 8`, `autoDispose = false`, registers `move` / `open` / `extract` handlers, and starts a 250 ms clock that recomputes `remainingMs` from `endsAt` and calls `endRun('timeout')` at 0.
+- `onJoin(client, options)`: rejects when the room is ended/locked, validates `guestId` (`^[a-zA-Z0-9_-]{3,40}$`), display name (trimmed, 20 chars, default `Wanderer-XXXX`), rejects a guest already in the room (`ALREADY_IN_DELVE`), picks `sprite` from `PLAYER_SPRITES` and validates `gear` ids against `gearBySlot` to build the gear summary, chooses a free spawn slot, creates the `PlayerState`, sends `welcome`, and broadcasts a join notice to the others.
+- `move` `{ dir }`: the only movement input. Rejects bad directions; checks `checkMoveRate(recentMoves, now)` (70 ms minimum interval, 3 steps per 400 ms window); turns the player (`dir` is synced even when the step is refused); computes the next tile from `DIR_VECTORS`; refuses walls/water/edges/chest tiles/monster tiles (`canStandOn`); records the accepted timestamp; updates `x`, `y`, `step`; entering the exit tile resolves the player as `extracted`; a step onto a tile 4-adjacent to a monster deals the strongest adjacent monster's damage (`hurt`), and hp 0 resolves the player as `death`. Refusals send `moveRejected { reason, x, y, dir }`.
+- `open` `{ spotId }`: requires an existing, unopened spot at Manhattan distance 1 from the player (range 1). Rolls `rollLoot` once, locks the spot (`opened`, `openedBy`), merges the roll into the player's run loot and `lootCount`, sends `loot { spotId, items, loot }` to the opener and a notice to everyone. Re-opening returns a notice and never rolls again.
+- `extract`: accepted only while standing on the exit tile (normally the resolving step already happened on arrival).
+- `resolvePlayer(player, outcome, detail?)`: idempotent. `kept` = run loot for `extracted`, otherwise `lost = run loot` and `kept = []`; extracted loot goes through `addProfileLoot`; sends `result { outcome, kept, lost, profileItems, message?, guestId }` to the player and broadcasts a notice when asked. `checkAllResolved()` ends and locks the room when every player is resolved.
+- `endRun(reason)`: marks `phase = 'ended'`; on `timeout` resolves every unresolved player as `timeout` (loot lost) and broadcasts the collapse notice; then `lock()`.
+- Disconnect handling: `onDrop` sets `connected = false`, holds the seat with `allowReconnection(client, 20)` and on success marks the player connected again (run loot, position and opened chests stay); on failure/timeout it finalizes the leave. `onReconnect` re-sends `welcome` (with run loot and profile) and `result` if resolved. `onLeave` handles consented leaves idempotently and drops the leaving player's unresolved run loot. When `players.size === 0` and no reconnect is pending, `maybeDispose()` calls `disconnect()`; `onDispose` clears the maps.
+- Rejecting a join with `throw new Error('CODE')` surfaces as the error message in the client SDK (`DELVE_ENDED`, `ALREADY_IN_DELVE`, `GUEST_ID_REQUIRED`).
+
+### Shared module (`shared/delve.ts`)
+
+Imported by both sides, so the game and the server cannot drift:
+
+- Constants: `DELVE_ROOM_NAME = 'delve'`, `DELVE_HOST`, `DELVE_PORT`, `DELVE_MAX_PLAYERS = 8`, `DELVE_RECONNECT_SECONDS = 20`, `DELVE_STEP_MS = 170`, `PLAYER_MAX_HP = 80`, `LOOT_SPOT_RANGE = 1`, `MOVE_RATE`, `PLAYER_SPRITES`.
+- Sizes: `DELVE_SIZES` — small 32×24 / 6 rooms / 4 chests / 3 monsters / 2 doors / 360 s; medium 40×30 / 8 / 6 / 5 / 3 / 480 s; large 48×36 / 10 / 8 / 7 / 3 / 600 s (medium is the 8 minute run).
+- Themes: `DELVE_PLACES` + `DELVE_ERAS`, `delveThemeFromSeed`, `delveSizeFromSeed` (30/40/30), `delveMetaFromSeed`.
+- Protocol types: `DelveJoinOptions`, `DelveCreateOptions`, `DelveMoveMessage`, `DelveOpenMessage`, `DelveWelcomeMessage`, `DelveLootMessage`, `DelveHurtMessage`, `DelveNoticeMessage`, `DelveRejectedMessage`, `DelveResult`, `DelveResultMessage`, `LootEntry`, and the structural `DelveStateView` used by the client to read the decoded schema state.
+- Movement: `checkMoveRate(recent, now, rate?)` returns `{ ok, reason?: 'too-fast' | 'too-many' }`; `trimMoveHistory` keeps the timestamps still inside the window.
+- Generator: `generateDelveMap(seed, sizeOverride?)` returns `{ meta, map, spawn, spawnSlots, exit, lootSpots, monsterSpawns, doors, rooms }`. Deterministic from the seed via the shared PRNG (`hashSeed`/`makeRng` in `src/engine/rng.ts`) with separate streams (`size:`, `theme:`, `map:`): non-overlapping rooms on a grid, a nearest-neighbour room chain plus 0–2 loop corridors, sealed doors (threshold gate objects, `opened: true`), floor variants and optional pools, best-effort wall decoration, BFS spawn slots, the exit portal in the room farthest from the spawn, chests in inner-ring tiles of non-spawn rooms away from the exit, monster spawns away from chests/exit/each other, `dark: true`, `ambient: 0.42`. All tile ids are existing tileset ids; map entities are `chest` spots plus one `portal` exit; `isDelveWalkable` and `delveDistances` (BFS) are exported for the client pathfinder and tests.
+
+### Client (`src/game/delve.ts` + engine hooks)
+
+- `Game.mode` gains `'delve'`. The hub camp has a new town entity `portal_delve` (`kind: 'portal'`, `(19,13)`, solid) in `data/maps/town.json` and `scripts/seed-demo.mjs`; `entityIsSolid` treats `portal` as solid, `interactEntity` returns `{ type: 'portal', entityId }`, and `Game.handleInteract` calls `await this.delve.enter()`. `scripts/lib/project-checks.mjs` accepts the new kind. `Renderer.addEntity` draws a `portal` as the existing `crystal_on` prop with a palette ring and a small chevron; dark maps punch a cool glow for it (no new art files).
+- `DelveClient.enter(options?)`: resolves the guest identity (`localStorage` `emberfall.guestId` / `emberfall.guestName`), shows the connecting card, and calls `new Client(url).joinOrCreate('delve', { guestId, name, sprite, gear })` with a 5 s timeout. The default URL is `ws(s)://<page host>:2567`, overridable with `VITE_DELVE_URL`. `joinOrCreate` resolves before the first state patch, so the client waits for `state.seed` and the first player before switching to mode `delve`. On failure (server off, timeout, refused join) it tears down the layer, shows a toast ("The portal is dark. Start the delve server with: npm run server") and stays in camp; single-player is untouched.
+- The client never builds the map from anything but `state.seed` + `state.size`: it calls the same `generateDelveMap`, then draws with the existing `renderer.renderMap` using a view map = generated map + monster spawns as `trigger` entities whose `marker` is the enemy key (the renderer's existing rune + enemy idle loop) and a runtime state clone with `entities[mapId:lootId] = { opened }` so opened chests draw open. The single-player `GameState` is not mutated.
+- Local player: sends `{ dir }` immediately for every step, predicts the tile when the local map says the target is free, animates over `DELVE_STEP_MS` with `walkFrameColumn`, and tracks the predicted tiles in order. State patches confirm predictions; `moveRejected` for `blocked` keeps the turn, rate/bad rejections snap to the server tile and facing; unexpected position changes snap too. Remote players are interpolated from their drawn position to the new server tile over `DELVE_STEP_MS`.
+- HUD (DOM layer `#delve-layer`, z-index 9): theme, size, opened chests, timer (`mm:ss`, turns red under 30 s), delver list (name, gear summary, status: HP / Escaped / Lost / Offline, loot count), own hp bar, gear summary and run loot, notices, hint bar, and name + mini HP tags above every visible character. `Esc` arms a "press again to leave" hint; the second `Esc` abandons (run loot dropped). Z / Enter / Space opens an adjacent unopened chest through the server. Stepping on the exit requests extraction.
+- `result` message → end screen (`[data-testid="delve-end"]`): outcome title, kept and lost lists with `icons.items` icons, profile bank line, **Return to camp** (also Enter/Z/Space/Esc). Return leaves the room, banks kept loot through `giveItem` (items → inventory, equipment → equipmentBag, tools → tools), toasts the banked list, restores the single-player HUD, actors and camera.
+- Network drop: the SDK reconnects automatically inside the 20 s grace; `onDrop`/`onReconnect` show a notice and a toast, and the resent `welcome` restores run loot/profile. Unexpected room close with a visible result keeps the end screen usable; without a result it returns to camp with a toast.
+- Debug hooks (`window.__ember`): `enterDelve(options?)`, `leaveDelve()`, `delve()` (snapshot: phase, roomId, theme, seed, size, remainingMs, exit, players, spots, monsters, loot, profileItems, result, connectionLost), `delveStep(dir)`, `delveWalkTo(x, y)` (BFS path over free tiles, prefers avoiding monster-adjacent tiles, uses the normal client step path), `delveOpen()` (opens an adjacent unopened chest).
+
+### Tests for the online layer
+
+- `tests/unit/delve-map.test.ts`: determinism (same seed + size → identical output), different seeds → different maps, theme/size/timer, grid/layer/collision shape, every tile id exists in the art manifest tilesets, border walls, counts per size, exit/chests/monsters/doors/spawn slots on valid distinct tiles, rooms connected and exit reachable from spawn, every chest and monster has a reachable neighbour, solid tiles not walkable, larger runs have more content and longer timers.
+- `tests/unit/delve-online.test.ts`: movement rate check (accepts client cadence, rejects too-fast, rejects a fourth step in the window, trims history) and the server loot roll (deterministic, valid ids/kinds, stacks merged, empty pool, names, non-boss monster list).
+- `tests/integration/delve.integration.ts` (`npm run test:online`, run with `tsx`): spawns the real server on `127.0.0.1:2599` and uses two `@colyseus/sdk` clients to join the same room (fixed seed + small size + timer override), checks synced state and presence, movement visibility in both directions, a rate-limited burst, far-open refusal, opening a chest once for both clients, blocked chest tile, socket drop + SDK auto reconnect keeping seat/position/loot, extraction result + profile bank, consented leave, rejoin with the same guest id returning the profile from `welcome`, and disposal of the empty room (next join creates a fresh room with all chests closed). Chatty SDK reconnect info lines are expected output.
+- Browser check (Playwright, run while building the screenshots): offline portal toast with the server off, both pages enter through the real portal key, HUD theme/timer/delver rows, keyboard-held movement seen by the other client, chest opening, end screen kept list, Return to camp banking into the single-player inventory, other player's HUD showing escaped then left, and `Esc` `Esc` leaving back to town.
+
 ## Browser shell
 
 ### `main.ts` — game loop and state machine
 
-`Game` has modes `boot`, `title`, `map`, `battle`. On boot it fetches `/api/project`, builds `GameDb`, preloads every manifest image into the `Renderer`, creates the UI manager, installs input listeners and the debug hook, then shows the title screen. `/index.html?testplay=<sceneId>` (used by the editor's **Test play** button) starts a new game and runs that scene first instead of `opening`.
+`Game` has modes `boot`, `title`, `map`, `battle`, `delve`. On boot it fetches `/api/project`, builds `GameDb`, preloads every manifest image into the `Renderer`, creates the UI manager, installs input listeners and the debug hook, then shows the title screen. `/index.html?testplay=<sceneId>` (used by the editor's **Test play** button) starts a new game and runs that scene first instead of `opening`.
 
 **Map loop**
 
@@ -120,7 +175,7 @@ Saving through the data API is the persistence path for the editor. The game its
 
 **Interaction**
 
-`handleInteract` (Z/Enter/Space/click) uses `interact()` on the tile in front of the leader and routes the result: dialogue graph, save-point modal, shop modal, inn modal, scene, or toast messages. Busy is held for the whole async flow so input cannot overlap. Chests mark runtime `opened`, set their `setFlag`, and grant gold/items/tools/spirits; tools and key items are stored separately from consumables.
+`handleInteract` (Z/Enter/Space/click) uses `interact()` on the tile in front of the leader and routes the result: dialogue graph, save-point modal, shop modal, inn modal, scene, portal (connects to the delve server through `DelveClient.enter`), or toast messages. Busy is held for the whole async flow so input cannot overlap. Chests mark runtime `opened`, set their `setFlag`, and grant gold/items/tools/spirits; tools and key items are stored separately from consumables.
 
 **Dialogue runner**
 
@@ -159,7 +214,7 @@ Battle UI never computes damage or turn order; it only renders state and collect
 
 - Loads every image in the runtime manifest derived from `data/art-manifest.json` (`tilesets`, `sprites`, `portraits`, `props.tiles`, `enemies`, `ui`). No image paths or frame sizes are hard-coded.
 - Draws map layers from flat arrays, props from their own frame `src`/`col`/`row`/`anchor`, character frames from 4-direction sheets using the manifest `columns`/`rows`, `rowOrder`, `anchor` and `animation.ts` (`walkFrameColumn` + `characterFrame`), the arrow trail for the Longbow, and the lighting pass. NPC entities with an `npcId` draw the NPC record's sprite.
-- Draws battle scenes procedurally (arches, floor ellipses, motes, ward aura, target bracket) and enemy sprites from their sheet frames using `enemyFrameRect` (single cell, idle loop, or attack playback when `enemyAttack` matches the enemy uid), `scale` and `anchor`. Map trigger markers with a `marker` enemy key draw the same enemy and its idle loop on the map.
+- Draws battle scenes procedurally (arches, floor ellipses, motes, ward aura, target bracket) and enemy sprites from their sheet frames using `enemyFrameRect` (single cell, idle loop, or attack playback when `enemyAttack` matches the enemy uid), `scale` and `anchor`. Map trigger markers with a `marker` enemy key draw the same enemy and its idle loop on the map. Entity kind `portal` (hub camp and delve exit) draws the `crystal_on` prop with a palette ring and a chevron; the lighting pass adds a cool glow for it.
 
 ### Debug hook
 
@@ -169,7 +224,7 @@ Battle UI never computes damage or turn order; it only renders state and collect
 | --- | --- |
 | `ready` | `true` after boot completes. |
 | `getState()` | Deep copy of `GameState`. |
-| `getMode()` | `boot`, `title`, `map` or `battle`. |
+| `getMode()` | `boot`, `title`, `map`, `battle` or `delve`. |
 | `isBlocked()` | True when busy, when a UI overlay is open, or mode is not `map`. |
 | `teleport(mapId, x, y, dir?)` | Moves the party without a warp; returns boolean. |
 | `startBattle(encounterId)` | Runs a battle through the UI and resolves with `victory`, `fled` or `title`. |
@@ -177,6 +232,12 @@ Battle UI never computes damage or turn order; it only renders state and collect
 | `interact()` | Runs the normal facing-tile interaction. |
 | `pressTool()` | Fires the Longbow if owned. |
 | `save(slot)`, `load(slot)` | Save/load helpers for tests. |
+| `enterDelve(options?)` | Join the Colyseus delve server from code (same path as the portal); resolves `true` on success. |
+| `leaveDelve()` | Abandon the current delve (run loot dropped) and return to camp. |
+| `delve()` | Snapshot of the live delve: phase, room, theme, seed, size, timer, exit, players, spots, monsters, run loot, profile, result. |
+| `delveStep(dir)` | One predicted client step (same path as a key press). |
+| `delveWalkTo(x, y)` | Walk the local delver to a tile with normal client steps (BFS path); used by browser checks and screenshots. |
+| `delveOpen()` | Send `open` for an adjacent unopened chest; returns its spot id or `null`. |
 
 ## Assets
 

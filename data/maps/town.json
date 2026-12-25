@@ -2815,6 +2815,16 @@
       "x": 17,
       "y": 12,
       "label": "Plaza Waystone"
+    },
+    {
+      "id": "portal_delve",
+      "kind": "portal",
+      "x": 19,
+      "y": 13,
+      "solid": true,
+      "label": "Delve Portal",
+      "name": "The Unwritten Gate",
+      "description": "A shimmering gate to a place out of time. It opens a two-player delve when the online server is running."
     }
   ],
   "warps": [

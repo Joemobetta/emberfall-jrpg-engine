@@ -449,6 +449,7 @@ Runtime flags live in `state.entities["<mapId>:<entityId>"]` (e.g. `opened` for 
 | `sign` | `label?`, `dialogueId` | `Z` runs the dialogue (multi-page text). |
 | `door` | `label?`, `action: "shop" \| "inn"`, `shopId?`, `innId?`, or `dialogueId` | Shop/inn buildings open the corresponding modal; other doors run their dialogue (e.g. the Council Hall door). |
 | `savepoint` | `label` | `Z` opens the waystone modal with both save slots (Save / Load per slot). Also drawn as a lit landmark. |
+| `portal` | `label?`, `name?`, `description?` | Online delve gate (Larkspur hub camp, `portal_delve` at `(19,13)`). `Z` on the facing tile connects to the Colyseus delve server and joins a `DelveRoom`; when the server is off a toast explains how to start it and the single-player game continues. Solid; drawn with the `crystal_on` prop plus a palette ring and chevron (no new art). Generated delve maps use the same kind for their exit portal. |
 | `trigger` | `trigger: "step"` or `"interact"`, `sceneId`, `triggerFlag?`, `marker?`, `label?`, `w`/`h` (step area size, default 1×1), `dialogueId?` | Step triggers fire when the leader steps into the area and `triggerFlag` is not set; they run the scene, then mark `triggerFlag`. Used for `enter_depths` and the boss (`marker: "hollow_bellringer"` draws the boss sprite on the trigger area). |
 
 ### Warps

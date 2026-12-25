@@ -527,7 +527,7 @@ export function validateProject({ dataDir, assetsDir }) {
         if (e.action === 'inn' && e.innId && !innIds.has(e.innId)) err(file, `${f}.innId`, `Unknown inn "${e.innId}".`);
         if (e.sceneId && !sceneIds.has(e.sceneId)) err(file, `${f}.sceneId`, `Unknown scene "${e.sceneId}".`);
         if (e.marker && enemySpriteIds.size && !enemySpriteIds.has(e.marker)) err(file, `${f}.marker`, `Enemy marker "${e.marker}" is not in the art manifest.`);
-      } else if (!['savepoint', 'sign', 'door', 'trigger', 'chest', 'npc'].includes(e.kind)) {
+      } else if (!['savepoint', 'sign', 'door', 'trigger', 'chest', 'npc', 'portal'].includes(e.kind)) {
         warn(file, `${f}.kind`, `Unknown entity kind "${e.kind}".`);
       }
     });

@@ -19,7 +19,7 @@ import { collectSpirit, getSpiritDef } from './spirits';
 import { getClassFor } from './stats';
 
 export interface InteractResult {
-  type: 'none' | 'dialogue' | 'save' | 'shop' | 'inn' | 'scene' | 'messages';
+  type: 'none' | 'dialogue' | 'save' | 'shop' | 'inn' | 'scene' | 'messages' | 'portal';
   messages: string[];
   dialogueId?: string;
   sceneId?: string;
@@ -101,6 +101,9 @@ function interactEntity(db: GameDb, state: GameState, map: GameMap, ent: MapEnti
     }
     case 'savepoint':
       return { type: 'save', messages: [], entityId: ent.id };
+    case 'portal':
+      // Online delve gate (hub camp). The game shell connects to the Colyseus server.
+      return { type: 'portal', messages: [], entityId: ent.id };
     case 'door': {
       if (ent.action === 'shop' && ent.shopId) return { type: 'shop', shopId: ent.shopId, messages: [], entityId: ent.id };
       if (ent.action === 'inn' && ent.innId) return { type: 'inn', innId: ent.innId, messages: [], entityId: ent.id };

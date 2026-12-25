@@ -1,4 +1,5 @@
 /** Game shell: boot, map loop, movement, scripts, battles and browser debug hooks. */
+import { DelveClient, type DelveDebugSnapshot, type EnterDelveOptions } from './delve';
 import '../style.css';
 import {
   buildDb,
@@ -56,7 +57,7 @@ import {
 import { UIManager, esc } from './overlays';
 import { BattleUI } from './battle-ui';
 
-type GameMode = 'boot' | 'title' | 'map' | 'battle';
+type GameMode = 'boot' | 'title' | 'map' | 'battle' | 'delve';
 
 interface HeldKey {
   key: string;
@@ -99,6 +100,13 @@ export interface EmberDebug {
   pressTool(): void;
   save(slot: number): boolean;
   load(slot: number): boolean;
+  /** Online delve hooks: enter via the Colyseus server, leave, and inspect the live run. */
+  enterDelve(options?: EnterDelveOptions): Promise<boolean>;
+  leaveDelve(): Promise<void>;
+  delve(): DelveDebugSnapshot;
+  delveStep(dir: Dir): boolean;
+  delveWalkTo(x: number, y: number): Promise<boolean>;
+  delveOpen(): string | null;
 }
 
 declare global {
@@ -131,13 +139,14 @@ export class Game {
   state!: GameState;
   renderer!: Renderer;
   ui!: UIManager;
+  delve!: DelveClient;
   mode: GameMode = 'boot';
   busy = false;
 
   actors: ActorVisual[] = [];
   entityOverrides: Record<string, EntityVisualOverride> = {};
   camera = { x: 0, y: 0 };
-  private cameraSnap = true;
+  cameraSnap = true;
   private stepAnim: StepAnim | null = null;
   private followerAnim: FollowerAnim | null = null;
   private followerQueue: { x: number; y: number }[] = [];
@@ -185,6 +194,7 @@ export class Game {
       this.storageBackend = this.resolveStorage();
       this.state = createNewGame(this.db);
       this.ui = new UIManager(this);
+      this.delve = new DelveClient(this);
       this.resetActors();
       this.cameraSnap = true;
       window.addEventListener('keydown', this.onKeyDown);
@@ -246,6 +256,12 @@ export class Game {
       pressTool: () => game.pressTool(),
       save: (slot) => game.saveSlot(slot),
       load: (slot) => game.loadSlot(slot),
+      enterDelve: (options) => game.delve.enter(options),
+      leaveDelve: () => game.delve.abandon(),
+      delve: () => game.delve.debugSnapshot(),
+      delveStep: (dir) => game.delve.debugStep(dir),
+      delveWalkTo: (x, y) => game.delve.debugWalkTo(x, y),
+      delveOpen: () => game.delve.debugOpen(),
     };
   }
 
@@ -340,9 +356,14 @@ export class Game {
   private onBlur = (): void => {
     this.heldKeys = [];
     this.running = false;
+    this.delve?.clearInput();
   };
 
   private onKeyDown = (e: KeyboardEvent): void => {
+    if (this.mode === 'delve') {
+      this.delve.handleKeyDown(e);
+      return;
+    }
     if (e.key === 'Shift') this.running = true;
     if (this.ui.isBlocking()) {
       this.ui.handleKey(e);
@@ -379,6 +400,10 @@ export class Game {
   };
 
   private onKeyUp = (e: KeyboardEvent): void => {
+    if (this.mode === 'delve') {
+      this.delve.handleKeyUp(e);
+      return;
+    }
     if (e.key === 'Shift') this.running = false;
     const k = e.key.toLowerCase();
     this.heldKeys = this.heldKeys.filter((h) => h.key !== k);
@@ -584,7 +609,10 @@ export class Game {
   private frame = (now: number): void => {
     const dt = Math.min(80, now - (this.lastFrame || now));
     this.lastFrame = now;
-    if (this.mode === 'map' || this.mode === 'title' || this.mode === 'boot') {
+    if (this.mode === 'delve') {
+      this.delve.update(now, dt);
+      this.delve.render(now);
+    } else if (this.mode === 'map' || this.mode === 'title' || this.mode === 'boot') {
       this.updateMapAnimations(now, dt);
       const map = this.currentMap();
       if (map && this.db) {
@@ -751,6 +779,10 @@ export class Game {
           break;
         case 'scene':
           if (res.sceneId) await this.runSceneInternal(res.sceneId);
+          break;
+        case 'portal':
+          // Hub camp portal: connect to the delve server and join a DelveRoom.
+          await this.delve.enter();
           break;
         default: {
           const msgs = res.messages || [];

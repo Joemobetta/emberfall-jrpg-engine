@@ -120,7 +120,7 @@ export function objectIsSolid(obj: MapObject): boolean {
 export function entityIsSolid(ent: MapEntity): boolean {
   if (ent.hidden) return false;
   if (ent.solid !== undefined) return Boolean(ent.solid);
-  return ['npc', 'chest', 'sign', 'savepoint', 'door', 'item'].includes(ent.kind);
+  return ['npc', 'chest', 'sign', 'savepoint', 'door', 'item', 'portal'].includes(ent.kind);
 }
 
 /** True when a tile cannot be entered: bounds, solid tile, blocking object, or solid entity. */

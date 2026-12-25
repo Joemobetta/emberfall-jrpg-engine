@@ -300,6 +300,41 @@ export class Renderer {
         drawables.push({ sortY: ey * TILE + 31, draw: () => this.drawProp('sign', px, py) });
         return;
       }
+      if (ent.kind === 'portal') {
+        // Online delve portal: existing crystal prop with a flat palette ring (no new art).
+        drawables.push({
+          sortY: ey * TILE + 30,
+          draw: () => {
+            const pulse = 0.5 + 0.5 * Math.sin(time / 360);
+            ctx.save();
+            ctx.globalAlpha = 0.22 + pulse * 0.14;
+            ctx.fillStyle = paletteAt(m.palette, '#6340bb');
+            ctx.beginPath();
+            ctx.ellipse(px + 16, py + 21, 20, 9, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = 0.55 + pulse * 0.25;
+            ctx.strokeStyle = paletteAt(m.palette, '#509ae1');
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.ellipse(px + 16, py + 23, 13 + pulse * 2, 5, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+            this.drawProp('crystal_on', px, py);
+            // Small palette chevron marks the portal as an entrance.
+            ctx.save();
+            ctx.fillStyle = paletteAt(m.palette, '#f4cc98');
+            ctx.globalAlpha = 0.55 + pulse * 0.35;
+            ctx.beginPath();
+            ctx.moveTo(px + 16, py - 10 - pulse * 2);
+            ctx.lineTo(px + 11, py - 3 - pulse * 2);
+            ctx.lineTo(px + 21, py - 3 - pulse * 2);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+          },
+        });
+        return;
+      }
       if (ent.kind === 'trigger' && ent.marker) {
         if (ent.triggerFlag && state.flags[ent.triggerFlag]) return;
         const w = (ent.w || 1) * TILE;
@@ -416,6 +451,10 @@ export class Renderer {
       if (ent.kind === 'savepoint') {
         punchLight(px, py, 76, 0.85);
         cool.push({ x: px, y: py, r: 80 });
+      }
+      if (ent.kind === 'portal') {
+        punchLight(px, py, 96, 0.9);
+        cool.push({ x: px, y: py, r: 100 });
       }
       if (ent.kind === 'trigger' && ent.marker && !(ent.triggerFlag && state.flags[ent.triggerFlag])) {
         const cx = (ent.x + (ent.w || 1) / 2) * TILE - Math.round(camera.x);

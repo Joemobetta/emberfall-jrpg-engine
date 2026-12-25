@@ -693,6 +693,10 @@ function buildTown() {
     { id: 'door_hall', kind: 'door', x: 14, y: 5, dialogueId: 'hall_door', label: 'Council Hall' },
     { id: 'sign_town', kind: 'sign', x: 16, y: 18, dialogueId: 'sign_town', label: 'Town Signpost' },
     { id: 'save_town', kind: 'savepoint', x: 17, y: 12, label: 'Plaza Waystone' },
+    {
+      id: 'portal_delve', kind: 'portal', x: 19, y: 13, solid: true, label: 'Delve Portal', name: 'The Unwritten Gate',
+      description: 'A shimmering gate to a place out of time. It opens a two-player delve when the online server is running.',
+    },
   );
   map.warps.push({ id: 'town_to_dungeon', x: 26, y: 0, w: 2, h: 1, toMap: 'dungeon', toX: 17, toY: 26, toDir: 'up' });
 

@@ -19,13 +19,20 @@
     "style:check": "node scripts/style-check.mjs",
     "art:restore-fallback": "node scripts/restore-art-fallback.mjs",
     "assets": "node scripts/generate-assets.mjs",
-    "seed": "node scripts/seed-demo.mjs"
+    "seed": "node scripts/seed-demo.mjs",
+    "server": "npm --prefix server run start",
+    "server:dev": "npm --prefix server run dev",
+    "test:online": "tsx tests/integration/delve.integration.ts"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
     "playwright": "^1.55.0",
+    "tsx": "^4.23.16",
     "typescript": "^5.9.0",
     "vite": "^7.1.0",
     "vitest": "^3.2.0"
+  },
+  "dependencies": {
+    "@colyseus/sdk": "^0.18.10"
   }
 }
