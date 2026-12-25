@@ -13,6 +13,8 @@ Both use the same code in `lib/` and the same `CF_ACCOUNT_ID` / `CF_API_TOKEN` l
 changes the game, the art files or `data/art-manifest.json`. Output goes to
 `tools/sprite-gen/out/` (ignored by git) unless you pass `--out`.
 
+For a local Style LoRA trained on Navi's art pack (SD 1.5, for generation on Nitro), see [`tools/sprite-lora/`](../sprite-lora/README.md).
+
 ## Install (one line)
 
 ```sh

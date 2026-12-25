@@ -1,0 +1,144 @@
+{
+  "trigger": "emberfall_sprite",
+  "styleWords": "pixel art, twilight fantasy palette, 32-colour master palette, dark ink outline, flat stepped shading, hard edges, flat steel-grey background",
+  "images": 239,
+  "captions": 239,
+  "types": {
+    "walk": 112,
+    "portrait": 7,
+    "enemy-anim": 24,
+    "monster": 96
+  },
+  "canvas": "512x512",
+  "background": "#6b7280 Steel Blue-Grey (data/palette.json)",
+  "scaling": "whole-number nearest-neighbour (32x48 x10, 64x64 x8, 96x96 x5), centred on a flat canvas",
+  "excluded": [
+    "tilesets",
+    "props",
+    "buildings",
+    "UI",
+    "icons",
+    "backgrounds",
+    "sprites/enemies.png (static reference sheet: same first idle frame as the animated sheets)"
+  ],
+  "sources": [
+    {
+      "file": "public/assets/portraits/elder.png",
+      "crops": 1
+    },
+    {
+      "file": "public/assets/portraits/innkeep.png",
+      "crops": 1
+    },
+    {
+      "file": "public/assets/portraits/mira.png",
+      "crops": 1
+    },
+    {
+      "file": "public/assets/portraits/rin.png",
+      "crops": 1
+    },
+    {
+      "file": "public/assets/portraits/sable.png",
+      "crops": 1
+    },
+    {
+      "file": "public/assets/portraits/shopkeep.png",
+      "crops": 1
+    },
+    {
+      "file": "public/assets/portraits/tobin.png",
+      "crops": 1
+    },
+    {
+      "file": "public/assets/sprites/elder.png",
+      "crops": 16
+    },
+    {
+      "file": "public/assets/sprites/enemies-anim/gloom_bat.png",
+      "crops": 8
+    },
+    {
+      "file": "public/assets/sprites/enemies-anim/hollow_bellringer.png",
+      "crops": 8
+    },
+    {
+      "file": "public/assets/sprites/enemies-anim/moss_slime.png",
+      "crops": 8
+    },
+    {
+      "file": "public/assets/sprites/enemies-bogey/enemies-bogey-01.png",
+      "crops": 8
+    },
+    {
+      "file": "public/assets/sprites/enemies-bogey/enemies-bogey-02.png",
+      "crops": 8
+    },
+    {
+      "file": "public/assets/sprites/enemies-bogey/enemies-bogey-03.png",
+      "crops": 8
+    },
+    {
+      "file": "public/assets/sprites/enemies-bogey/enemies-bogey-04.png",
+      "crops": 8
+    },
+    {
+      "file": "public/assets/sprites/enemies-bogey/enemies-bogey-05.png",
+      "crops": 8
+    },
+    {
+      "file": "public/assets/sprites/enemies-bogey/enemies-bogey-06.png",
+      "crops": 8
+    },
+    {
+      "file": "public/assets/sprites/enemies-bogey/enemies-bogey-07.png",
+      "crops": 8
+    },
+    {
+      "file": "public/assets/sprites/enemies-bogey/enemies-bogey-08.png",
+      "crops": 8
+    },
+    {
+      "file": "public/assets/sprites/enemies-bogey/enemies-bogey-09.png",
+      "crops": 8
+    },
+    {
+      "file": "public/assets/sprites/enemies-bogey/enemies-bogey-10.png",
+      "crops": 8
+    },
+    {
+      "file": "public/assets/sprites/enemies-bogey/enemies-bogey-11.png",
+      "crops": 8
+    },
+    {
+      "file": "public/assets/sprites/enemies-bogey/enemies-bogey-12.png",
+      "crops": 8
+    },
+    {
+      "file": "public/assets/sprites/innkeep.png",
+      "crops": 16
+    },
+    {
+      "file": "public/assets/sprites/mira.png",
+      "crops": 16
+    },
+    {
+      "file": "public/assets/sprites/rin.png",
+      "crops": 16
+    },
+    {
+      "file": "public/assets/sprites/sable.png",
+      "crops": 16
+    },
+    {
+      "file": "public/assets/sprites/shopkeep.png",
+      "crops": 16
+    },
+    {
+      "file": "public/assets/sprites/tobin.png",
+      "crops": 16
+    }
+  ],
+  "zip": "emberfall-lora-dataset.zip",
+  "generatedBy": "tools/sprite-lora/build-dataset.mjs"
+}
