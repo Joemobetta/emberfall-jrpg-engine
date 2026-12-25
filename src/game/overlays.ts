@@ -28,6 +28,7 @@ import {
 import { formatDialogueTokens, tokenizeRichText } from '../engine/dialogue';
 import { findLoreEntry, loreBacklinks } from '../engine/lore';
 import { EQUIP_SLOTS } from '../engine/types';
+import { iconHtml, propIconHtml } from './icons';
 
 export function esc(value: unknown): string {
   return String(value ?? '')
@@ -190,7 +191,7 @@ export class UIManager {
           <strong data-testid="hud-location">${esc(map?.name || state.mapId)}</strong>
         </div>
         <div class="hud-actions">
-          <button class="btn btn-small hud-btn" data-testid="hud-tool" title="Use tool (F)">${toolKnown ? 'Longbow ready · F' : 'No tool yet'}</button>
+          <button class="btn btn-small hud-btn" data-testid="hud-tool" title="Use tool (F)">${toolKnown ? `${iconHtml(this.game, 'items', 'longbow', { sizeEm: 1.2, testid: 'hud-tool-icon' })} Longbow ready · F` : 'No tool yet'}</button>
           <button class="btn btn-small btn-gold" data-testid="hud-menu" title="Menu (X)">Menu · X</button>
         </div>
       </div>
@@ -199,7 +200,7 @@ export class UIManager {
         <span>${quest && nextStep ? esc(nextStep.text) : state.flags.boss_down ? 'The bell is silent. Larkspur is at peace.' : 'Explore Larkspur.'}</span>
       </div>
       <div class="hud-party" data-testid="hud-party">${partyHtml}</div>
-      <div class="hud-gold"><span class="coin"></span>${state.gold} G</div>
+      <div class="hud-gold" data-testid="hud-gold">${state.gold} G</div>
       <div class="hud-leader-hint">${leader && leader.hp <= 0 ? '' : ''}</div>
     `;
     const menuBtn = this.mapUi.querySelector('[data-testid="hud-menu"]');
@@ -673,7 +674,7 @@ export class UIManager {
       <div class="modal-backdrop pause-backdrop">
         <div class="pause-shell" data-testid="pause-menu">
           <aside class="pause-nav">
-            <div class="pause-brand"><span class="pause-crystal"></span><div><strong>${esc(this.game.db.project.title)}</strong><small>Party Menu</small></div></div>
+            <div class="pause-brand">${propIconHtml(this.game, 'save_on', { sizeEm: 2.1, testid: 'pause-brand-icon', className: 'pause-brand-icon' })}<div><strong>${esc(this.game.db.project.title)}</strong><small>Party Menu</small></div></div>
             ${tabs.map((t) => `<button class="pause-tab" data-panel="${t.id}" data-testid="pause-tab-${t.id}">${esc(t.label)}</button>`).join('')}
             <button class="pause-tab pause-close" data-testid="pause-close">Close · Esc</button>
           </aside>
@@ -809,7 +810,7 @@ export class UIManager {
             const effect = bonusText(item.effect as Record<string, number | undefined>);
             const targetOpen = this.itemTargetFor === item.id;
             return `<div class="list-row item-row ${targetOpen ? 'open' : ''}">
-              <div class="row-icon">${esc(item.name.slice(0, 1))}</div>
+              ${iconHtml(this.game, 'items', item.id, { sizeEm: 2.2, testid: `item-row-icon-${item.id}` })}
               <div class="row-main"><strong>${esc(item.name)} <span class="count">x${count}</span></strong><p>${esc(item.description)}</p></div>
               <div class="row-side">
                 <button class="btn btn-small" data-item-use="${esc(item.id)}" data-testid="item-use-${esc(item.id)}" ${canField ? '' : 'disabled'}>${canField ? 'Use' : 'Battle only'}</button>
@@ -827,8 +828,8 @@ export class UIManager {
       <div class="panel-head"><div><div class="card-kicker">Pack</div><h2>Items</h2></div><div class="panel-note">Field items can be used here. Battle-only items wait for a fight.</div></div>
       <div class="list-stack">${rows}</div>
       <div class="two-col">
-        <div class="mini-box"><h4>Key Items</h4>${keys.length ? keys.map((k) => `<div class="kv"><span>${esc(k.name)} x${state.keyItems[k.id] || 0}</span><small>${esc(k.description || '')}</small></div>`).join('') : '<div class="dim">No key items yet.</div>'}</div>
-        <div class="mini-box"><h4>Equipment Bag</h4>${bag.length ? bag.map(([id, n]) => `<div class="kv"><span>${esc(db.equipment.find((e) => e.id === id)?.name || id)}${n > 1 ? ` x${n}` : ''}</span></div>`).join('') : '<div class="dim">No spare equipment. Equip new gear from the Equipment tab.</div>'}</div>
+        <div class="mini-box"><h4>Key Items</h4>${keys.length ? keys.map((k) => `<div class="kv"><span class="kv-name">${iconHtml(this.game, 'items', k.id, { sizeEm: 1.3 })} ${esc(k.name)} x${state.keyItems[k.id] || 0}</span><small>${esc(k.description || '')}</small></div>`).join('') : '<div class="dim">No key items yet.</div>'}</div>
+        <div class="mini-box"><h4>Equipment Bag</h4>${bag.length ? bag.map(([id, n]) => `<div class="kv"><span class="kv-name">${iconHtml(this.game, 'items', id, { sizeEm: 1.3 })} ${esc(db.equipment.find((e) => e.id === id)?.name || id)}${n > 1 ? ` x${n}` : ''}</span></div>`).join('') : '<div class="dim">No spare equipment. Equip new gear from the Equipment tab.</div>'}</div>
       </div>`;
   }
 
@@ -869,7 +870,6 @@ export class UIManager {
             const countText = Object.entries(counts).filter(([, n]) => n > 0).map(([el, n]) => `${n} ${elementName(db, el)}`).join(', ') || 'none';
             const color = elementColor(db, def.element);
             return `<article class="spirit-card" data-testid="spirit-card-${esc(id)}" style="--el:${color}">
-              <div class="spirit-orb" data-element="${esc(def.element)}"><span>${esc(def.name.slice(0, 1))}</span></div>
               <div class="spirit-info">
                 <div class="spirit-head"><strong>${esc(def.name)}</strong><span class="badge element-badge" style="--el:${color}">${esc(elementName(db, def.element))} Aetherling</span><span class="mode-pill mode-${esc(sp.mode)}" data-testid="spirit-mode-${esc(id)}">${sp.mode === 'recovery' ? `Recovering (${sp.recoveryTurns ?? 0})` : sp.mode === 'set' ? 'Set' : 'Standby'}</span></div>
                 <p>${esc(def.description)}</p>
@@ -941,10 +941,10 @@ export class UIManager {
       const equipped = db.equipment.find((e) => e.id === equippedId);
       const candidates = db.equipment.filter((e) => e.slot === slot && (state.equipmentBag[e.id] || 0) > 0);
       return `<div class="equip-slot">
-        <div class="equip-slot-head"><span class="slot-label">${esc(slot)}</span><strong>${esc(equipped?.name || 'Empty')}</strong>${equipped ? `<span class="dim">${esc(bonusText(equipped.bonus))}</span>` : ''}${equipped ? `<button class="btn btn-small btn-ghost" data-unequip="${esc(slot)}" data-testid="unequip-${esc(slot)}">Remove</button>` : ''}</div>
+        <div class="equip-slot-head"><span class="slot-label">${esc(slot)}</span>${equipped ? iconHtml(this.game, 'items', equipped.id, { sizeEm: 1.6, testid: `equip-icon-${slot}` }) : ''}<strong>${esc(equipped?.name || 'Empty')}</strong>${equipped ? `<span class="dim">${esc(bonusText(equipped.bonus))}</span>` : ''}${equipped ? `<button class="btn btn-small btn-ghost" data-unequip="${esc(slot)}" data-testid="unequip-${esc(slot)}">Remove</button>` : ''}</div>
         <div class="equip-options">
           ${candidates.length
-            ? candidates.map((c) => `<button class="equip-option" data-equip="${esc(c.id)}" data-testid="equip-${esc(c.id)}"><span><strong>${esc(c.name)}</strong> <em>${esc(bonusText(c.bonus))}</em></span><small>${esc(c.description)}</small></button>`).join('')
+            ? candidates.map((c) => `<button class="equip-option" data-equip="${esc(c.id)}" data-testid="equip-${esc(c.id)}"><span class="equip-option-name">${iconHtml(this.game, 'items', c.id, { sizeEm: 1.35 })}<strong>${esc(c.name)}</strong> <em>${esc(bonusText(c.bonus))}</em></span><small>${esc(c.description)}</small></button>`).join('')
             : `<span class="dim small">No spare ${esc(slot)} in the bag. Visit Tilda's shop.</span>`}
         </div>
       </div>`;
@@ -1077,7 +1077,7 @@ export class UIManager {
     this.overlayLayer.innerHTML = `
       <div class="modal-backdrop">
         <div class="modal-card save-card" data-testid="savepoint-modal">
-          <div class="savepoint-head"><div class="savepoint-crystal"></div><div><div class="card-kicker">Waystone</div><h2>Record your journey</h2><p class="panel-note">The crystal remembers where you stand and what you carry. Choose a slot.</p></div></div>
+          <div class="savepoint-head">${propIconHtml(this.game, 'save_on', { sizeEm: 3.2, testid: 'savepoint-icon', className: 'savepoint-prop' })}<div><div class="card-kicker">Waystone</div><h2>Record your journey</h2><p class="panel-note">The crystal remembers where you stand and what you carry. Choose a slot.</p></div></div>
           <div class="slot-list">${this.slotCardsHtml('savepoint', storage)}</div>
           <div class="modal-actions"><button class="btn" data-testid="savepoint-close">Leave Waystone</button></div>
         </div>
@@ -1112,7 +1112,7 @@ export class UIManager {
         const detail = ware.type === 'equipment' ? bonusText((item as any).bonus) : effectSummary((item as any).effect);
         const owned = (state.inventory[ware.id] || 0) + (state.equipmentBag[ware.id] || 0);
         return `<div class="shop-row">
-          <div class="row-icon shop-icon">${esc(item.name.slice(0, 1))}</div>
+          ${iconHtml(this.game, 'items', item.id, { sizeEm: 2.2, testid: `shop-row-icon-${item.id}` })}
           <div class="row-main"><strong>${esc(item.name)} <span class="shop-kind">${esc(kind)}</span></strong><p>${esc(desc)}</p>${detail ? `<span class="shop-detail">${esc(detail)}</span>` : ''}</div>
           <div class="shop-buy">
             <span class="price">${price} G</span>
@@ -1127,7 +1127,7 @@ export class UIManager {
         <div class="modal-card shop-card" data-testid="shop-screen">
           <div class="shop-head">
             <div><div class="card-kicker">Shop</div><h2>${esc(shop.name)}</h2><p class="panel-note">${esc(shop.greeting || '')}</p></div>
-            <div class="wallet"><span class="coin"></span><strong data-testid="shop-gold">${state.gold} G</strong><small>${esc(shop.keeper || '')}</small></div>
+            <div class="wallet"><strong data-testid="shop-gold">${state.gold} G</strong><small>${esc(shop.keeper || '')}</small></div>
           </div>
           <div class="shop-body">
             <div class="shop-list">${waresHtml}</div>

@@ -374,6 +374,34 @@ async function main() {
   );
   await sleep(250);
   await shot(page, '12-battle-start.png');
+  // Wired art slots: battle frame, command icons, item icons in the battle item picker.
+  const battleArt = await page.evaluate(() => {
+    const frame = document.querySelector('[data-testid="battle-frame"]');
+    const cmd = document.querySelector('[data-testid="cmd-attack"] .icon');
+    return {
+      frame: frame?.getAttribute('data-frame-source'),
+      frameBg: frame ? getComputedStyle(frame).backgroundImage : '',
+      cmdSource: cmd?.getAttribute('data-icon-source'),
+      cmdBg: cmd ? getComputedStyle(cmd).backgroundImage : '',
+      cmdSlot: cmd?.getAttribute('data-icon-slot'),
+    };
+  });
+  assert.equal(battleArt.frame, 'sprite', 'battle UI frame uses ui.battle-frame');
+  assert.ok(battleArt.frameBg.includes('/assets/ui/battle-frame.png'), 'battle frame background comes from the manifest');
+  assert.equal(battleArt.cmdSource, 'sprite', 'battle commands use icons.commands');
+  assert.equal(battleArt.cmdSlot, 'attack');
+  assert.ok(battleArt.cmdBg.includes('/assets/icons/commands.png'), 'command icon points at the command sheet');
+  assert.equal(await page.locator('[data-testid^="cmd-icon-"]').count(), 8, 'all 8 battle commands have an icon');
+  await clickTestId(page, 'cmd-item');
+  await page.waitForSelector('[data-testid^="item-icon-"]', { timeout: 4000 });
+  const itemIcon = await page.evaluate(() => {
+    const el = document.querySelector('[data-testid^="item-icon-"]');
+    return { source: el?.getAttribute('data-icon-source'), bg: el ? getComputedStyle(el).backgroundImage : '' };
+  });
+  assert.equal(itemIcon.source, 'sprite', 'battle item picker uses icons.items');
+  assert.ok(itemIcon.bg.includes('/assets/icons/items.png'), 'item icon points at the item sheet');
+  await clickTestId(page, 'cmd-back');
+  await page.waitForFunction(() => !!document.querySelector('[data-testid="cmd-attack"]'), null, { timeout: 4000 });
   const logText = (await page.textContent('[data-testid="battle-log"]')) || '';
   assert.ok(logText.includes('The bell tolls once'), 'Battle intro log line');
   console.log('  ok  walked into the belfry, entered the boss battle');
@@ -450,6 +478,13 @@ async function main() {
   await teleport(page, 'dungeon', 20, 25, 'up');
   await interact(page);
   await page.waitForSelector('[data-testid="savepoint-modal"]', { timeout: 6000 });
+  const saveIcon = await page.evaluate(() => {
+    const el = document.querySelector('[data-testid="savepoint-icon"]');
+    return { source: el?.getAttribute('data-icon-source'), bg: el ? getComputedStyle(el).backgroundImage : '' };
+  });
+  assert.equal(saveIcon.source, 'sprite', 'waystone uses the save_on prop sprite');
+  assert.ok(saveIcon.bg.includes('/assets/sprites/props.png'), 'waystone icon points at the prop sheet');
+  assert.equal(await page.locator('.savepoint-crystal').count(), 0, 'old CSS crystal removed from the save screen');
   await shot(page, '17-savepoint.png');
   await clickTestId(page, 'save-slot-1');
   await page.waitForFunction(() => localStorage.getItem('aurelith.save.1') !== null, null, { timeout: 5000 });
@@ -500,7 +535,22 @@ async function main() {
   await clickTestId(page, 'hud-menu');
   await page.waitForSelector('[data-testid="pause-menu"]', { timeout: 4000 });
   assert.equal((await page.textContent('[data-testid="class-rin"]'))?.trim(), 'Flame Adept');
+  assert.equal(await page.locator('.pause-crystal').count(), 0, 'old CSS crystal removed from the pause menu');
+  const brandIcon = await page.evaluate(() => {
+    const el = document.querySelector('[data-testid="pause-brand-icon"]');
+    return { source: el?.getAttribute('data-icon-source'), bg: el ? getComputedStyle(el).backgroundImage : '' };
+  });
+  assert.ok(brandIcon.bg.includes('/assets/sprites/props.png'), 'pause brand uses the manifest prop sprite');
   await shot(page, '21-party-menu.png');
+  await clickTestId(page, 'pause-tab-items');
+  await page.waitForSelector('[data-testid^="item-row-icon-"]', { timeout: 4000 });
+  const rowIcon = await page.evaluate(() => {
+    const el = document.querySelector('[data-testid^="item-row-icon-"]');
+    return { source: el?.getAttribute('data-icon-source'), bg: el ? getComputedStyle(el).backgroundImage : '' };
+  });
+  assert.equal(rowIcon.source, 'sprite', 'item list uses icons.items');
+  assert.ok(rowIcon.bg.includes('/assets/icons/items.png'), 'item row icon points at the item sheet');
+  assert.equal(await page.locator('.row-icon').count(), 0, 'old letter tiles removed from the item list');
   await clickTestId(page, 'pause-tab-aetherlings');
   await page.waitForSelector('[data-testid="spirit-card-cinderling"]', { timeout: 4000 });
   assert.ok(((await page.textContent('[data-testid="spirit-mode-cinderling"]')) || '').includes('Set'));
@@ -511,7 +561,13 @@ async function main() {
   await clickTestId(page, 'pause-close');
   await page.waitForSelector('[data-testid="pause-menu"]', { state: 'detached', timeout: 4000 });
   await waitUnblocked(page);
-  console.log('  ok  pause menu shows Flame Adept class, Cinderling Set, and completed quest');
+  const hudToolIcon = await page.evaluate(() => {
+    const el = document.querySelector('[data-testid="hud-tool-icon"]');
+    return { source: el?.getAttribute('data-icon-source'), bg: el ? getComputedStyle(el).backgroundImage : '' };
+  });
+  assert.equal(hudToolIcon.source, 'sprite', 'HUD tool button uses the Longbow icon');
+  assert.ok(hudToolIcon.bg.includes('/assets/icons/items.png'), 'HUD Longbow icon points at the item sheet');
+  console.log('  ok  pause menu shows Flame Adept class, Cinderling Set, and completed quest; HUD Longbow icon uses icons.items');
 
   assert.deepEqual(errors, [], `Browser reported errors:\n${errors.join('\n')}`);
 

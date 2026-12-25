@@ -306,9 +306,22 @@ async function main() {
     // -----------------------------------------------------------------------
     await page.click('[data-testid="nav-assets"]');
     await page.waitForSelector('[data-testid="asset-grid"] .asset-card');
-    assert.equal(await page.locator('[data-testid="asset-grid"] .asset-card').count(), 30, 'all 30 images (18 replaced + 12 Bogey sheets) should be listed');
+    assert.equal(await page.locator('[data-testid="asset-grid"] .asset-card').count(), 34, 'all 34 images (30 Navi/Bogey + 4 new slot placeholders) should be listed');
     assert.match(await page.textContent('[data-testid="asset-usage-portraits_rin_png"]'), /Hero portrait: Rin/);
-    await page.waitForFunction(() => /Manifest OK · 131 assets/.test(document.querySelector('[data-testid="asset-art-status"]')?.textContent || ''));
+    await page.waitForFunction(() => /Manifest OK · 135 assets/.test(document.querySelector('[data-testid="asset-art-status"]')?.textContent || ''));
+    // Master palette strip, palette summary and per-image style badges.
+    await page.waitForSelector('[data-testid="palette-strip"]');
+    assert.equal(await page.locator('[data-testid="palette-strip"] [data-testid^="palette-swatch-"]').count(), 32, 'palette strip shows all 32 colours');
+    assert.equal(await page.getAttribute('[data-testid="palette-swatch-0"]', 'data-hex'), '#0f1031');
+    assert.ok(((await page.textContent('[data-testid="palette-summary"]')) || '').includes('32 colours · outline #0f1031'));
+    assert.equal(((await page.textContent('[data-testid="palette-style-errors"]')) || '').trim(), '0');
+    assert.match(await page.textContent('[data-testid="asset-offpalette-portraits_rin_png"]'), /% off-palette/);
+    assert.match(await page.textContent('[data-testid="asset-offpalette-icons_items_png"]'), /^0% off-palette$/);
+    assert.equal(await page.textContent('[data-testid="asset-outline-icons_commands_png"]'), 'outline #0f1031');
+    assert.match(await page.textContent('[data-testid="asset-usage-icons_items_png"]'), /Item \/ equipment \/ tool icons: 16 of 16 entries mapped/);
+    assert.match(await page.textContent('[data-testid="asset-usage-icons_commands_png"]'), /Battle command icons: 8 slots/);
+    assert.match(await page.textContent('[data-testid="asset-usage-bg_battle_png"]'), /Battle scene background/);
+    assert.match(await page.textContent('[data-testid="asset-usage-ui_battle_frame_png"]'), /Battle UI frame/);
     await page.fill('[data-testid="asset-search"]', 'enemies-bogey');
     assert.equal(await page.locator('[data-testid="asset-grid"] .asset-card').count(), 12, 'all 12 Bogey sheets should be listed');
     const bogeyUsage = await page.textContent('[data-testid="asset-usage-sprites_enemies_bogey_enemies_bogey_01_png"]');
@@ -341,12 +354,13 @@ async function main() {
     const afterReplace = await page.evaluate(async () => {
       const art = await (await fetch('/api/data/art-manifest')).json();
       const checks = await (await fetch('/api/checks')).json();
-      return { assetCount: Object.keys(art.assets).length, asset: art.assets['portrait.e2e_upload'], artOk: checks.artCheck?.ok };
+      return { assetCount: Object.keys(art.assets).length, asset: art.assets['portrait.e2e_upload'], artOk: checks.artCheck?.ok, styleOk: checks.styleCheck?.ok };
     });
-    assert.equal(afterReplace.assetCount, 132);
+    assert.equal(afterReplace.assetCount, 136);
     assert.equal(afterReplace.asset.key, 'e2e_upload');
     assert.equal(afterReplace.artOk, true);
-    console.log('  ok  asset browser: 30 images (incl. 12 Bogey sheets) with usage, upload registers portrait.e2e_upload, replace keeps asset id, manifest stays valid');
+    assert.equal(afterReplace.styleOk, true);
+    console.log('  ok  asset browser: 34 images with usage, palette strip (32 colours) and off-palette badges, upload registers portrait.e2e_upload, replace keeps asset id, manifest stays valid');
 
     // -----------------------------------------------------------------------
     // 9. Project checks: validation + round trip
@@ -355,13 +369,15 @@ async function main() {
     await page.waitForSelector('[data-testid="checks-status"]');
     assert.equal(await page.textContent('[data-testid="checks-status"]'), 'PASS');
     assert.equal(await page.textContent('[data-testid="checks-error-count"]'), '0');
+    assert.ok(await page.locator('[data-testid="checks-style"]').count() === 1, 'checks page shows the style check card');
+    assert.match((await page.textContent('[data-testid="checks-style-status"]')) || '', /WARN/);
     await page.click('[data-testid="checks-roundtrip-run"]');
     await page.waitForSelector('[data-testid="checks-roundtrip-result"]', { timeout: 15000 });
     assert.equal(await page.getAttribute('[data-testid="checks-roundtrip-result"]', 'data-ok'), 'true');
     const rtText = await page.textContent('[data-testid="checks-roundtrip-result"]');
-    assert.match(rtText, /Round trip passed: 20 of 20 files/);
-    assert.equal(await page.locator('[data-testid="checks-roundtrip-result"] tbody tr').count(), 20);
-    console.log('  ok  project checks: validation PASS with 0 errors and round-trip passed for 20/20 JSON files');
+    assert.match(rtText, /Round trip passed: 21 of 21 files/);
+    assert.equal(await page.locator('[data-testid="checks-roundtrip-result"] tbody tr').count(), 21);
+    console.log('  ok  project checks: validation PASS with 0 errors, style check reported, round-trip passed for 21/21 JSON files');
 
     // -----------------------------------------------------------------------
     // 10. Game loads the saved changes

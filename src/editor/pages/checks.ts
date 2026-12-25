@@ -57,11 +57,13 @@ function reportHtml(report: any): string {
   const artCheck = report.artCheck || null;
   const artErrors = artCheck ? (artCheck.errors || []).filter((e: any) => e.severity === 'error').length : 1;
   const artWarnings = artCheck ? (artCheck.errors || []).length - artErrors : 0;
+  const sc = report.styleCheck || null;
   return `
     <div class="check-cards">
       <div class="check-card ${errCount ? 'bad' : 'ok'}"><small>Validation errors</small><strong data-testid="checks-error-count">${errCount}</strong><span class="dim small">${warnCount} warning${warnCount === 1 ? '' : 's'}</span></div>
       <div class="check-card ${errCount ? 'bad' : 'ok'}"><small>Overall data status</small><strong data-testid="checks-status">${report.ok ? 'PASS' : 'FAIL'}</strong><span class="dim small">${report.filesChecked ?? '?'} JSON files checked</span></div>
       <div class="check-card ${artErrors ? 'bad' : artWarnings ? 'warn' : 'ok'}"><small>Art manifest</small><strong data-testid="checks-art-status">${!artCheck ? 'MISSING' : artErrors ? `${artErrors} ERR` : artWarnings ? `${artWarnings} WARN` : 'OK'}</strong><span class="dim small">${artCheck ? `${artCheck.assetsChecked} assets · ${artCheck.imagesOnDisk} images on disk` : 'not found'}</span></div>
+      <div class="check-card ${!sc ? 'bad' : sc.ok ? (sc.summary.warnings ? 'warn' : 'ok') : 'bad'}"><small>Style check</small><strong data-testid="checks-style-status">${!sc ? 'MISSING' : sc.ok ? (sc.summary.warnings ? `${sc.summary.warnings} WARN` : 'OK') : `${sc.summary.errors} ERR`}</strong><span class="dim small">${sc ? `${sc.summary.images} images · ${sc.summary.imagesWithOffPalette} with off-palette pixels` : 'palette.json missing'}</span></div>
       <div class="check-card ${lastRoundTrip ? (lastRoundTrip.ok ? 'ok' : 'bad') : ''}"><small>Round trip</small><strong data-testid="checks-roundtrip-status">${lastRoundTrip ? (lastRoundTrip.ok ? `${lastRoundTrip.passed}/${lastRoundTrip.files}` : `${lastRoundTrip.failed} FAIL`) : 'NOT RUN'}</strong><span class="dim small">${lastRoundTrip ? `ran ${timeLabel(lastRoundTrip.ranAt)}` : 'load → save → reload → compare'}</span></div>
     </div>
     <div class="card" style="margin-bottom:14px" data-testid="checks-errors">
@@ -70,7 +72,7 @@ function reportHtml(report: any): string {
         <span class="card-note">${lastCheckedAt ? `Checked at ${esc(lastCheckedAt)}` : ''}</span>
       </div>
       <div class="card-pad">
-        <p class="small muted" style="margin:0 0 10px">Validates characters, classes, abilities, items, equipment, tools, enemies, encounters, shops, spirits, summons, dialogues, story, lore, NPCs, maps, project and the art manifest.</p>
+        <p class="small muted" style="margin:0 0 10px">Validates characters, classes, abilities, items, equipment, tools, enemies, encounters, shops, spirits, summons, dialogues, story, lore, NPCs, maps, project, the master palette, icon slot mappings and the art manifest.</p>
         ${groupedHtml(errors)}
       </div>
     </div>
@@ -83,6 +85,21 @@ function reportHtml(report: any): string {
           <div class="kv"><span>Untracked images</span><strong>${(artCheck.untracked || []).length ? esc((artCheck.untracked || []).join(', ')) : 'none'}</strong></div>
         </div>
         <div class="preview-note">Rebuild or check from a terminal with <span class="mono">npm run art:sync</span> and <span class="mono">npm run art:check</span>.</div>
+      </div>
+    </div>` : ''}${sc ? `<div class="card" style="margin-bottom:14px" data-testid="checks-style">
+      <div class="card-head"><div><div class="card-kicker">Style check</div><h3>Palette, pixel density and outlines</h3></div><span class="chips">${sc.summary.errors ? `<span class="badge badge-red">${sc.summary.errors} error${sc.summary.errors === 1 ? '' : 's'}</span>` : '<span class="badge badge-green">no errors</span>'}${sc.summary.warnings ? `<span class="badge badge-gold">${sc.summary.warnings} warning${sc.summary.warnings === 1 ? '' : 's'}</span>` : ''}</span></div>
+      <div class="card-pad">
+        <div class="kv-list">
+          <div class="kv"><span>Master palette</span><strong>${sc.palette ? `${sc.palette.colours} colours · outline ${esc(sc.palette.outline || 'n/a')}` : 'missing'}</strong></div>
+          <div class="kv"><span>Images scanned (PNG analysed)</span><strong>${sc.summary.images} (${sc.summary.pngs})</strong></div>
+          <div class="kv"><span>Images with off-palette pixels</span><strong>${sc.summary.imagesWithOffPalette}</strong></div>
+          <div class="kv"><span>Smooth shading / gradients</span><strong>${sc.summary.imagesWithSmoothGradient}</strong></div>
+          <div class="kv"><span>Mixed pixel density</span><strong>${sc.summary.imagesWithMixedDensity}</strong></div>
+          <div class="kv"><span>Soft (semi-transparent) edges</span><strong>${sc.summary.imagesWithSoftEdges}</strong></div>
+          <div class="kv"><span>Consistent dark outline</span><strong>${sc.summary.imagesWithOutline}</strong></div>
+        </div>
+        ${sc.errors.length ? `<div class="issue-list" style="margin-top:10px">${sc.errors.map((e: any) => `<div class="issue"><span class="badge badge-red">error</span>${e.field ? `<code>${esc(e.field)}</code>` : ''}<span>${esc(e.message)}</span></div>`).join('')}</div>` : ''}
+        <div class="preview-note">Run <span class="mono">npm run style:check</span> in a terminal for the full per-image report. Off-palette counts and style flags for each image are listed on the Assets page.</div>
       </div>
     </div>` : ''}`;
 }

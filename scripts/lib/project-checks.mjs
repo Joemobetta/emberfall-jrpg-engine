@@ -6,6 +6,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { checkArtManifest, readImageSize } from './art-manifest.mjs';
+import { validatePalette } from './palette.mjs';
+
+export const BATTLE_COMMANDS = ['attack', 'ability', 'item', 'tool', 'spirit', 'summon', 'defend', 'flee'];
 
 export const LORE_CATEGORY_LIST = ['Places', 'Factions', 'Elements & Gods', 'History', 'Items', 'Magic'];
 export const STAT_KEYS = ['maxHp', 'maxPp', 'atk', 'def', 'spd', 'luck'];
@@ -67,6 +70,7 @@ export function loadRawData(dataDir) {
   };
   raw.project = isObj(files['project.json']) ? files['project.json'] : {};
   raw.artManifest = isObj(files['art-manifest.json']) ? files['art-manifest.json'] : null;
+  raw.palette = isObj(files['palette.json']) ? files['palette.json'] : null;
   raw.characters = pick('characters', 'characters');
   raw.classes = pick('classes', 'classes');
   raw.abilities = pick('abilities', 'abilities');
@@ -541,6 +545,32 @@ export function validateProject({ dataDir, assetsDir }) {
     for (const e of art.errors) errors.push(e);
   } else {
     err('art-manifest.json', '', 'Art manifest is missing. Run "npm run art:sync" or "node scripts/art-manifest.mjs --init".');
+  }
+
+  // ---- master palette ------------------------------------------------------
+  if (files['palette.json'] != null) {
+    for (const e of validatePalette(raw.palette)) err('palette.json', e.field, e.message);
+  } else {
+    warn('palette.json', '', 'Master palette data/palette.json is missing. Run "npm run style:check" to create or check it.');
+  }
+
+  // ---- icon slots: every item, gear, tool and battle command has a cell -----
+  const artAssets = raw.artManifest?.assets || {};
+  const itemSlots = new Set(Array.isArray(artAssets['icons.items']?.slots) ? artAssets['icons.items'].slots : []);
+  const commandSlots = new Set(Array.isArray(artAssets['icons.commands']?.slots) ? artAssets['icons.commands'].slots : []);
+  if (artAssets['icons.items']) {
+    for (const [list, file] of [[raw.items, 'items.json'], [raw.equipment, 'equipment.json'], [raw.tools, 'tools.json']]) {
+      arr(list).forEach((it, i) => {
+        if (isStr(it?.id) && !itemSlots.has(it.id)) {
+          warn(file, `[${i}].id`, `No icon slot "${it.id}" in icons.items. Add "${it.id}" to the slots list in data/art-manifest.json so it gets an icon cell.`);
+        }
+      });
+    }
+  }
+  if (artAssets['icons.commands']) {
+    for (const cmd of BATTLE_COMMANDS) {
+      if (!commandSlots.has(cmd)) warn('art-manifest.json', 'assets.icons.commands.slots', `Battle command "${cmd}" has no icon slot in icons.commands.`);
+    }
   }
 
   const errorsByFile = {};

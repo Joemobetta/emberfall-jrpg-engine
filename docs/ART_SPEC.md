@@ -7,12 +7,15 @@ the editor and the project checks all use the new art.
 
 The checked-in PNGs under `public/assets/` are **Navi's art pack**: the verdant tileset, seven walk
 sheets, seven portraits, the prop sheet, the demo enemy sheet, the title painting, and the 12 Bogey
-monster sheets under `sprites/enemies-bogey/`. The first code-generated placeholder set is kept
-outside the served path in `art-fallback/` (see [section 13](#13-fallbacks-and-safety)). Both sets
-use the same sizes, layouts and naming for every slot.
+monster sheets under `sprites/enemies-bogey/`. Four new slots hold **flat palette-only placeholders**
+until Navi's unified pack arrives: `bg/battle.png`, `icons/items.png`, `icons/commands.png` and
+`ui/battle-frame.png` (section 9). The old code-generated placeholder set is kept outside the served
+path in `art-fallback/` (see [section 13](#13-fallbacks-and-safety)); it is not a runtime fallback.
+The style rules, the 32-colour master palette and the slot table for Navi are in
+**[STYLE_GUIDE.md](STYLE_GUIDE.md)**.
 
-Screenshots of the game with Navi's art are in `docs/screenshots/navi/` (title, town, dialogue,
-battle, boss and the Old Aqueduct).
+Screenshots of the game with Navi's art and the wired slots are in `docs/screenshots/navi/` (title,
+town map, dialogue, pause menu, item list, waystone save, battle, boss and the Old Aqueduct).
 
 ![Asset browser](screenshots/editor-assets.jpg)
 
@@ -23,14 +26,20 @@ battle, boss and the Old Aqueduct).
 | `public/assets/tilesets/` | Map tile sheets |
 | `public/assets/sprites/` | Character walk sheets, prop sheet, enemy sheet |
 | `public/assets/portraits/` | 96×96 dialogue and menu portraits |
-| `public/assets/ui/` | Full-screen UI art (title backdrop) |
-| `data/art-manifest.json` | Canonical list of every asset: id, kind, key, path, frame grid, anchor |
+| `public/assets/bg/` | Full-stage battle background (`bg.battle`, 480×320) |
+| `public/assets/icons/` | Icon grid sheets (`icons.items`, `icons.commands`: 32×32 cells) |
+| `public/assets/ui/` | Full-screen UI art (title backdrop, battle UI frame overlay) |
+| `data/art-manifest.json` | Canonical list of every asset: id, kind, key, path, frame grid, anchor, icon slots |
+| `data/palette.json` | Master palette: 32 hex colours with name, family and role notes, plus the outline colour |
 | `data/manifest.json` | Legacy Stage 1 runtime manifest. Kept only as a fallback if `art-manifest.json` is missing |
 | `public/assets/sprites/enemies-bogey/` | Bogey monster pack: `enemies-bogey-01.png` … `enemies-bogey-12.png` (8 monsters each, 96 total) |
 | `art-fallback/` | The old generated placeholder PNGs (18 files), outside `public/assets/` so the server never serves them. Restore with `npm run art:restore-fallback` |
 | `src/engine/animation.ts` | Pure frame selection for walk cycles and enemy idle/attack playback |
 | `scripts/lib/art-manifest.mjs` | Shared library: load, validate, sync, and build the runtime view |
 | `scripts/art-manifest.mjs` | Command line tool: `--check`, `--write`, `--init` |
+| `scripts/style-check.mjs` + `scripts/lib/style-check.mjs` | `npm run style:check`: scans every PNG against the palette (off-palette, gradients, mixed density, soft edges, outline, unregistered images) |
+| `scripts/lib/palette.mjs`, `scripts/lib/png.mjs` | Palette load/validate helpers and a dependency-free PNG decoder/encoder |
+| `scripts/generate-slot-placeholders.mjs` | `npm run art:slots`: redraws the four flat palette-only slot placeholders |
 | `scripts/restore-art-fallback.mjs` | `npm run art:restore-fallback`: copies `art-fallback/` over `public/assets/`, then checks the manifest |
 
 Supported file types: PNG (recommended), GIF, JPEG, WebP and SVG. PNG with an alpha channel is expected
@@ -38,8 +47,9 @@ for all sprites, portraits, props, tiles and enemies.
 
 ## 2. File summary
 
-There are **30 image files** in the demo, and they provide **131 manifest assets**
-(1 tileset asset with 48 tiles, 7 walk sheets, 7 portraits, 16 props, 99 enemies and 1 title image):
+There are **34 image files** in the demo, and they provide **135 manifest assets**
+(1 tileset asset with 48 tiles, 1 battle background, 7 walk sheets, 7 portraits, 16 props,
+2 icon sheets, 99 enemies and 2 UI images):
 
 | File | Pixel size | Layout | Manifest assets | Used for |
 | --- | --- | --- | --- | --- |
@@ -62,6 +72,10 @@ There are **30 image files** in the demo, and they provide **131 manifest assets
 | `portraits/shopkeep.png` | 96×96 | Single frame | `portrait.shopkeep` | Tilda |
 | `portraits/innkeep.png` | 96×96 | Single frame | `portrait.innkeep` | Bram |
 | `ui/title.png` | 480×320 | Single frame | `ui.title` | Title screen backdrop (drawn behind the menu) |
+| `bg/battle.png` | 480×320 | Single frame | `bg.battle` | Battle scene behind enemies and party — **flat palette placeholder** |
+| `icons/items.png` | 256×128 | 8 cols × 4 rows, 32×32 frames | `icons.items` (16 slots mapped, 16 spare cells) | Item, equipment and tool icons — **flat palette placeholder** |
+| `icons/commands.png` | 256×32 | 8 cols × 1 row, 32×32 frames | `icons.commands` (8 slots) | Battle command icons — **flat palette placeholder** |
+| `ui/battle-frame.png` | 480×320 | Single frame (overlay) | `ui.battle-frame` | Battle UI frame with a transparent centre — **flat palette placeholder** |
 
 All seven character sprite sheets use the same 4 × 4 layout, so a new hero or NPC sheet can replace
 an old one without code changes. The engine reads the frame count from the manifest, so a sheet with
@@ -71,6 +85,9 @@ more columns (for example 8 frames per direction) also works without code change
 
 - **Look:** quiet twilight fantasy. Deep ink outlines, slate and violet shadows, moss green and river
   teal, warm lantern and ember gold accents. Readable silhouettes matter more than fine detail.
+- **Master palette:** use only the 32 colours in `data/palette.json` and the outline `#0f1031`.
+  Flat stepped shading, light from the top-left, hard edges, no gradients. The full rules (outline,
+  light, shading depth, proportions and the slot table) are in [STYLE_GUIDE.md](STYLE_GUIDE.md).
 - **Scale:** the game canvas is 480×320 and tiles are 32×32. Draw at native size (1:1 pixels); the
   canvas scales the whole scene with nearest-neighbour filtering.
 - **Backgrounds:** tiles, sprites, portraits, props, enemies and the title backdrop are opaque inside
@@ -257,13 +274,76 @@ Playback (`src/engine/animation.ts`):
 - The Bogey cells are fully used and the figures reach the bottom row of each 64×64 cell (they have
   almost no bottom margin). Some draft names are very long; the picker wraps them.
 
-## 9. UI art — `ui/title.png`
+## 9. Backgrounds, icon sheets and UI art
+
+Full art direction, palette and per-cell slot names for these four new slots are in
+[STYLE_GUIDE.md](STYLE_GUIDE.md#7-slot-table-for-navi). This section is the file contract.
+
+### Title backdrop — `ui/title.png`
 
 - Size: **480×320** px, single frame, anchor `{ "x": 0, "y": 0 }`.
 - Drawn as the full title backdrop behind the logo, menu and save slots. Keep the left/centre darker
   and lower contrast; the menu text is light cream and gold.
 - The game also works if this image is missing (the title layer falls back to its CSS background and
   the layer simply shows no image).
+
+### Battle background — `bg/battle.png` (`bg.battle`)
+
+- Size: **480×320** px, single image (`columns: 1`, `rows: 1`, `frameCount: 1`), anchor `0.5, 0.5`.
+- Drawn 1:1 behind the enemies and the party panel in every battle. Enemies stand in the upper two
+  thirds; the battle HUD covers the bottom ~35% (y ≈ 206–320), so keep that area low-contrast.
+- A boss battle adds a flat Royal Purple tint over the same image in code; no separate boss
+  background is needed.
+- **Missing file:** the renderer draws flat palette bands (Deep Indigo wall, Slate/Steel floor, Dusty
+  horizon strip). Never another art style.
+
+### Item icons — `icons/items.png` (`icons.items`)
+
+- Size: **256×128** px. Grid: **8 columns × 4 rows** of **32×32** cells (32 cells), anchor `0, 0`.
+- `slots` lists names in grid order; index = `row × 8 + col`. **16 slots are mapped today** and
+  cells 16–31 are spare (keep them transparent):
+
+| Cell | Col,Row | Slot name (= data id) | Source |
+| --- | --- | --- | --- |
+| 0 | 0,0 | `herb` | `items.json` |
+| 1 | 1,0 | `ether_drop` | `items.json` |
+| 2 | 2,0 | `revive_ember` | `items.json` |
+| 3 | 3,0 | `belfry_key` | `items.json` |
+| 4 | 4,0 | `wanderers_blade` | `equipment.json` |
+| 5 | 5,0 | `tide_rod` | `equipment.json` |
+| 6 | 6,0 | `stone_maul` | `equipment.json` |
+| 7 | 7,0 | `ember_wand` | `equipment.json` |
+| 8 | 0,1 | `gale_fan` | `equipment.json` |
+| 9 | 1,1 | `sunsteel_blade` | `equipment.json` |
+| 10 | 2,1 | `cloth_tunic` | `equipment.json` |
+| 11 | 3,1 | `travel_cloak` | `equipment.json` |
+| 12 | 4,1 | `bulwark_mail` | `equipment.json` |
+| 13 | 5,1 | `lucky_koi` | `equipment.json` |
+| 14 | 6,1 | `ember_charm` | `equipment.json` |
+| 15 | 7,1 | `longbow` | `tools.json` |
+
+- Used in the battle item picker and Tool picker, the pause **Items** tab (consumables, key items,
+  equipment bag), the **Equipment** tab, shop rows and the HUD Longbow button.
+- To add a new item/equipment/tool: add its id to `slots` (next free cell) and it gets an icon with
+  no code change. `validateProject` warns when a data id has no slot.
+- **Missing file or slot:** the game draws a flat palette colour block with the ink border.
+
+### Battle command icons — `icons/commands.png` (`icons.commands`)
+
+- Size: **256×32** px. Grid: **8 columns × 1 row** of **32×32** cells, anchor `0, 0`.
+- `slots` in picker order: `attack`, `ability`, `item`, `tool`, `spirit`, `summon`, `defend`, `flee`.
+- Used on the eight battle command buttons (and in the picker order of `BATTLE_COMMANDS` in
+  `src/engine/icons.ts`).
+- **Missing file or slot:** flat palette colour block with the ink border.
+
+### Battle UI frame — `ui/battle-frame.png` (`ui.battle-frame`)
+
+- Size: **480×320** px, single image, anchor `0, 0`. **Full-stage overlay, not a 9-slice:** the centre
+  must be transparent so the scene and the HUD panels show through.
+- Drawn above the canvas and **behind** the battle panels (battle log, enemy cards, command buttons,
+  party cards). Because the stage is always 480×320, one fixed image is stretched to fit; keep the
+  border symmetric.
+- **Missing file:** the battle UI draws a flat Abyss Ink border with an Amber Umber inner line.
 
 ## 10. `data/art-manifest.json` v2
 
@@ -329,6 +409,33 @@ This is the single source of truth for art. Shape:
       "path": "/assets/ui/title.png",
       "frameWidth": 480, "frameHeight": 320, "columns": 1, "rows": 1, "frameCount": 1,
       "anchor": { "x": 0, "y": 0 }
+    },
+    "bg.battle": {
+      "kind": "bg", "key": "battle", "label": "battle",
+      "path": "/assets/bg/battle.png",
+      "frameWidth": 480, "frameHeight": 320, "columns": 1, "rows": 1, "frameCount": 1,
+      "anchor": { "x": 0.5, "y": 0.5 }
+    },
+    "icons.items": {
+      "kind": "icons", "key": "items", "label": "items",
+      "path": "/assets/icons/items.png",
+      "frameWidth": 32, "frameHeight": 32, "columns": 8, "rows": 4, "frameCount": 32,
+      "slots": ["herb", "ether_drop", "revive_ember", "belfry_key", "wanderers_blade", "tide_rod", "stone_maul", "ember_wand",
+                "gale_fan", "sunsteel_blade", "cloth_tunic", "travel_cloak", "bulwark_mail", "lucky_koi", "ember_charm", "longbow"],
+      "anchor": { "x": 0, "y": 0 }
+    },
+    "icons.commands": {
+      "kind": "icons", "key": "commands", "label": "commands",
+      "path": "/assets/icons/commands.png",
+      "frameWidth": 32, "frameHeight": 32, "columns": 8, "rows": 1, "frameCount": 8,
+      "slots": ["attack", "ability", "item", "tool", "spirit", "summon", "defend", "flee"],
+      "anchor": { "x": 0, "y": 0 }
+    },
+    "ui.battle-frame": {
+      "kind": "ui", "key": "battle-frame", "label": "battle-frame",
+      "path": "/assets/ui/battle-frame.png",
+      "frameWidth": 480, "frameHeight": 320, "columns": 1, "rows": 1, "frameCount": 1,
+      "anchor": { "x": 0, "y": 0 }
     }
   }
 }
@@ -342,15 +449,16 @@ has `"sprite": "moss_slime"`; dialogue has `"portrait": "elder"`.
 
 | Field | Applies to | Meaning |
 | --- | --- | --- |
-| `kind` | all | `tileset`, `sprite`, `portrait`, `prop`, `enemy`, `ui` or `image` |
+| `kind` | all | `tileset`, `bg`, `sprite`, `portrait`, `prop`, `icons`, `enemy`, `ui` or `image` |
 | `key` | all | Short name used by data files. Must be unique per kind |
 | `label` / `name` | all / tileset | Display name in the editor |
 | `path` | all | URL path under `/assets/` (file under `public/assets/`) |
 | `frameWidth`, `frameHeight` | all | Size of one frame in pixels |
 | `columns`, `rows` | all | Frame grid on the sheet |
-| `frameCount` | all | Number of frames used. Tilesets and sprites must equal `columns × rows` |
+| `frameCount` | all | Number of frames used. Tilesets, sprites and `icons` must equal `columns × rows`; `bg` is always 1 |
 | `anchor` | all | `{ x, y }` in 0..1: point of the frame placed on the target position |
 | `tiles` | tileset | Map of tile name → `{ index, solid }` |
+| `slots` | icons | Slot names in grid order. Cell index = position in the list; `col = index % columns`, `row = floor(index / columns)`. Names must be unique, non-empty and have no spaces. Extra cells stay transparent. An empty/missing list is a warning |
 | `rowOrder` | sprite | Row directions, all four of down/left/right/up |
 | `animFrames` | sprite | Optional walk columns in loop order; when absent, every column is used |
 | `col`, `row` | prop, enemy | Cell inside the shared sheet (for an animated enemy: the first frame cell) |
@@ -367,9 +475,13 @@ The server (and the tests) derive the runtime manifest from `data/art-manifest.j
 `tilesets[key]` (with `tiles`), `sprites[key]` (with `frameWidth`, `frameHeight`, `columns`, `rows`,
 `rowOrder`, `animFrames` and `anchor`; `animFrames` defaults to every column), `portraits[key]`,
 `enemies[key]` (with `col`, `row`, `frameCount`, `frames`, `idleFrames`, `attackFrames` and `tier`
-passed through when present), `ui[key]`, and `props` with one tile entry per prop (including its own
-`src`, `col`, `row`, `frameWidth`, `frameHeight` and `anchor`). If `data/art-manifest.json` is absent,
-the server falls back to `data/manifest.json` (the legacy Stage 1 manifest).
+passed through when present), `ui[key]`, `backgrounds[key]` (`src`, `frameWidth`, `frameHeight`),
+`icons[key]` (`src`, cell size, `columns`, `rows`, `frameCount`, `slotNames` and
+`slots[name] = { index, col, row }`), and `props` with one tile entry per prop (including its own
+`src`, `col`, `row`, `frameWidth`, `frameHeight` and `anchor`). When `data/palette.json` exists the
+runtime manifest also carries `palette` (`name`, `outline`, and `colors` with `hex`, `name`, `role`,
+`family`). If `data/art-manifest.json` is absent, the server falls back to `data/manifest.json` (the
+legacy Stage 1 manifest).
 
 ## 11. How to replace or add art
 
@@ -377,8 +489,11 @@ the server falls back to `data/manifest.json` (the legacy Stage 1 manifest).
 
 1. Start the editor (`npm run editor`, or open `/editor.html` after `npm start`).
 2. Open **Assets**. Every image under `public/assets/` is listed with a preview, size, files, manifest
-   asset ids, and **where it is used** (for example "Hero portrait: Rin", "Tile sheet for town and dungeon"
-   or "Bogey enemy sheet: 8 enemy assets"). The demo lists 30 images, including the 12 Bogey sheets.
+   asset ids, **where it is used** (for example "Hero portrait: Rin", "Tile sheet for town and dungeon"
+   or "Bogey enemy sheet: 8 enemy assets") and style badges from `npm run style:check` (off-palette
+   share, outline colour, gradient / mixed density / soft-edge flags). The demo lists 34 images,
+   including the 12 Bogey sheets and the 4 new slot placeholders. The top card shows the 32-colour
+   **master palette** strip.
 3. Use **Upload / replace**:
    - Enter a path under `public/assets/` (for example `portraits/navi_rin.png` or
      `sprites/rin.png`) and choose an image file.
@@ -390,13 +505,17 @@ the server falls back to `data/manifest.json` (the legacy Stage 1 manifest).
    - Uploading onto an existing path with **Upload** also replaces that file; the manifest entry is reused.
 4. Run **Sync manifest** if you added a file outside the editor (for example copied a PNG into
    `public/assets/portraits/`). This registers untracked images and reports the check result.
-5. Open **Project checks** and confirm the *Art manifest* card is valid.
+5. Open **Project checks** and confirm the *Art manifest* and *Style check* cards are valid. Style
+   errors (missing palette, wrong size/grid, unregistered image) block the check; off-palette colours
+   and style flags are warnings until Navi's unified pack lands.
 
 ### With the command line
 
 ```bash
 npm run art:sync     # add untracked images under public/assets to data/art-manifest.json, then check
 npm run art:check    # validate data/art-manifest.json against public/assets (exit 0 = no errors)
+npm run style:check  # scan every PNG against data/palette.json (exit 0 = no errors; --json for machines)
+npm run art:slots    # redraw the flat palette-only placeholders for the 4 new slots
 node scripts/art-manifest.mjs --init   # rebuild art-manifest.json from legacy data/manifest.json (Stage 1)
 ```
 
@@ -410,7 +529,8 @@ editor's timestamped preview URL) shows the new image.
    32×48 frames, 4×4; or **256×192** for 8 frames per direction).
 2. Keep the row order down, left, right, up (rows 0–3) and the anchor at `{ "x": 0.5, "y": 1 }`.
 3. Overwrite `public/assets/sprites/<key>.png` (or upload it in **Assets → Replace**).
-4. Run `npm run art:check`. It should print `0 errors`.
+4. Run `npm run art:check` and `npm run style:check`. `art:check` should print `0 errors`;
+   `style:check` prints `0 errors` (off-palette and style warnings drop as the unified pack lands).
 5. Open the game and the editor; the new art appears everywhere the old art was used, because the
    manifest key did not change.
 
@@ -418,6 +538,20 @@ editor's timestamped preview URL) shows the new image.
 frames per direction, use a 256×192 PNG and set `columns: 8`, `rows: 4`, `frameCount: 32` and
 (optionally) `animFrames: [0, 1, 2, 3, 4, 5, 6, 7]` on the sprite asset in `data/art-manifest.json`.
 For 16 frames, use 512×192 with `columns: 16`, `frameCount: 64`. `rows` stays 4.
+
+### Replacing the new slots (battle background, icons, battle frame)
+
+1. Keep the exact path and pixel size: `bg/battle.png` 480×320; `icons/items.png` 256×128 with
+   **32×32** cells in an 8×4 grid; `icons/commands.png` 256×32 with **32×32** cells in an 8×1 grid;
+   `ui/battle-frame.png` 480×320 with a transparent centre.
+2. Keep the slot order in section 9 (or the order in `slots` in `data/art-manifest.json`). The game
+   looks up icons **by slot name = data id**, not by cell number.
+3. Overwrite the files (or upload them in **Assets → Replace**). No code change is needed.
+4. If you add a new item/equipment/tool, add its id to `icons.items.slots` in the next free cell.
+   If `slots` has more names than the grid has cells, or a name is duplicated or has a space,
+   `art:check` fails.
+5. Run `npm run art:check` and `npm run style:check`: both should report `0 errors`; with the
+   unified pack `style:check` should also report `0 warnings`.
 
 ### Adding a new hero or NPC look
 
@@ -470,8 +604,11 @@ the check fail; warnings do not.
 - `path` must point under `/assets/` with no `..`. The file must exist under `public/assets/`.
 - The image must be a readable PNG, GIF, JPEG, WebP or SVG and its real pixel size must equal
   `columns × frameWidth` by `rows × frameHeight`.
-- `frameWidth`, `frameHeight`, `columns`, `rows`, `frameCount` must be positive; `tileset` and `sprite`
-  frames must equal `columns × rows`; an enemy `frameCount` can be `1 … columns × rows`.
+- `frameWidth`, `frameHeight`, `columns`, `rows`, `frameCount` must be positive; `tileset`, `sprite`
+  and `icons` frames must equal `columns × rows`; an enemy `frameCount` can be `1 … columns × rows`.
+- `bg` assets must be a single image (`columns: 1`, `rows: 1`, `frameCount: 1`). `icons` assets must
+  have square cells (`frameWidth === frameHeight`) and a `slots` list of unique, non-empty names
+  without spaces, with no more names than grid cells (an empty list is a warning).
 - `anchor` must have numeric `x` and `y` between 0 and 1.
 - Sprites need **2 to 16 columns** (frames per direction) and **exactly 4 rows**, a `rowOrder` that lists
   `up`, `down`, `left`, `right` once each, and `animFrames`, when present, must be column indices
@@ -486,29 +623,61 @@ the check fail; warnings do not.
 - In `data/enemies.json`, every enemy `sprite` must be a registered `enemy.<key>` asset (for example
   `moss_slime` or `mon-b001-01`). A map trigger `marker` must also be a registered enemy key.
 - Any image under `public/assets/` that is not referenced by the manifest is reported with a warning:
-  run `npm run art:sync` to register it.
+  run `npm run art:sync` to register it. (`npm run style:check` treats an unregistered image as an
+  error.)
+- In `data/items.json`, `data/equipment.json` and `data/tools.json`, every id should have a slot in
+  `icons.items`; every battle command should have a slot in `icons.commands`. `validateProject`
+  reports a missing slot as a warning (the game still works with a flat palette fallback).
 
 The **Project checks** page runs the same check and shows errors with their manifest field path
 (for example `assets.sprite.rin.frameWidth: Image is 128x192, expected …`).
+
+### Style check (`npm run style:check`)
+
+`checkStyle({ assetsDir, dataDir })` in `scripts/lib/style-check.mjs` scans every image under
+`public/assets/`. Errors fail the check (exit 1); warnings do not. Per image it reports the opaque
+pixel count, unique colours, off-palette pixels and share, top off-palette colours, gradient share,
+flat/painted 8×8 block shares, semi-transparent share, and the dominant dark edge colour (outline)
+plus whether it matches `palette.outline`.
+
+| Rule | Severity | Threshold (`STYLE_THRESHOLDS`) |
+| --- | --- | --- |
+| Unregistered image | error | Any image under `public/assets/` with no manifest asset |
+| Missing / invalid palette | error | `data/palette.json` missing, bad hex, duplicate colour, outline not in palette |
+| Wrong size / grid | error | File pixels ≠ `columns × frameWidth` × `rows × frameHeight` |
+| Off-palette colours | warning | Any opaque pixel whose exact hex is not in `data/palette.json` |
+| Smooth gradients | warning | gradient share > 12% or unique colours / opaque pixels > 0.25 |
+| Mixed pixel density | warning | ≥ 10% flat blocks (unique ratio ≤ 0.12) **and** ≥ 10% painted blocks (≥ 0.5) of 8×8 blocks |
+| Soft edges | warning | > 2% of pixels have partial alpha |
+| Outline colour | warning | ≥ 50% of edge pixels are dark (luminance < 84) and the dominant dark edge hex ≠ `#0f1031` |
+
+The CLI prints a per-image table and the errors/warnings; `node scripts/style-check.mjs --json`
+prints the full result `{ ok, errors, warnings, images, palette, summary }`. The server exposes the
+same result as `styleCheck` (and `palette`) from `GET /api/checks`.
 
 ## 13. Fallbacks and safety
 
 - **No hard-coded art in game code.** The renderer, dialogue box, party menu, pause menu and editor
   previews all read paths and frame sizes from the manifest. Replacing a file or editing the manifest
   updates every screen.
-- **Navi's art pack is the live set; the generated placeholders are the fallback.** Navi's pack
-  replaced all 18 files in `public/assets/` and added the 12 Bogey sheets. The old placeholder PNGs
-  are kept in `art-fallback/` (18 PNGs + `README.md`), outside the served path. `npm run
-  art:restore-fallback` copies `art-fallback/` over `public/assets/` and runs `art:check`; the Bogey
-  sheets and their 96 manifest entries stay in place. `scripts/generate-assets.mjs` can still redraw
-  the 18 placeholder PNGs and the legacy `data/manifest.json` (`npm run assets`);
-  `npm run art:init` / `node scripts/art-manifest.mjs --init` rebuilds the v2 manifest from the legacy
-  one.
+- **Navi's art pack is the live set; the four new slots start as flat palette placeholders.** Navi's
+  pack replaced all 18 files in `public/assets/` and added the 12 Bogey sheets. The four new slots
+  (`bg/battle.png`, `icons/items.png`, `icons/commands.png`, `ui/battle-frame.png`) hold minimal flat
+  placeholders drawn only from `data/palette.json`; `npm run art:slots` redraws them. The old
+  placeholder PNGs are kept in `art-fallback/` (18 PNGs + `README.md`), outside the served path and
+  not used at runtime. `npm run art:restore-fallback` copies `art-fallback/` over `public/assets/`
+  and runs `art:check`; the Bogey sheets, the four new slots and their manifest entries stay in
+  place. `scripts/generate-assets.mjs` can still redraw the 18 placeholder PNGs and the legacy
+  `data/manifest.json` (`npm run assets`); `node scripts/art-manifest.mjs --init` rebuilds the v2
+  manifest from the legacy one.
 - **Legacy manifest fallback.** If `data/art-manifest.json` is missing or unreadable, the server builds
   the runtime manifest from `data/manifest.json` so the game still runs.
 - **Missing image safety.** If a sprite sheet, frame definition or image fails to load, the renderer
   skips that sprite or prop instead of crashing, and the editor previews show "No …" or an empty slot.
-  Validation reports the missing file so you can fix it before play.
+  The four new slots fall back to flat palette-only shapes: `bg.battle` → flat palette bands;
+  `ui.battle-frame` → flat ink/amber border; `icons.items` / `icons.commands` → flat palette colour
+  blocks with an ink border; waystone/pause prop → flat Aether Blue diamond. Never the old placeholder
+  style. Validation reports the missing file so you can fix it before play.
 - **Unknown keys.** An NPC record with no sprite key uses the default NPC sheet (`shopkeep`) on the map.
   A missing or unknown sprite key draws nothing for that figure instead of crashing; an unknown portrait
   key hides the portrait instead of breaking dialogue. Validation reports unknown keys where it can.

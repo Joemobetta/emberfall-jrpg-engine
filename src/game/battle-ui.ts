@@ -26,6 +26,8 @@ import {
   settleSpiritsAfterBattle,
 } from '../engine/spirits';
 import { esc, bonusText } from './overlays';
+import { iconHtml } from './icons';
+import { paletteAt, paletteOutline } from '../engine/palette';
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
@@ -38,6 +40,10 @@ interface PickerEntry<T extends string> {
   value: T;
   disabled?: boolean;
   tone?: 'primary' | 'gold' | 'danger';
+  /** Icon sheet key (icons.commands / icons.items) and slot name. */
+  iconSheet?: string;
+  icon?: string;
+  iconTestid?: string;
 }
 
 const delay = (ms: number) => wait(ms);
@@ -129,9 +135,22 @@ export class BattleUI {
   // -------------------------------------------------------------------------
   // Shell + rendering
   // -------------------------------------------------------------------------
+  /** Battle UI frame from manifest ui.battle-frame; flat palette border when the file is missing. */
+  private frameHtml(): string {
+    const m = this.game.db.manifest;
+    const src = m.ui?.['battle-frame'];
+    if (src && this.game.assetAvailable(src)) {
+      return `<div class="battle-frame" data-testid="battle-frame" data-frame-source="sprite" style="background-image:url('${esc(src)}')" aria-hidden="true"></div>`;
+    }
+    const ink = paletteOutline(m.palette);
+    const accent = paletteAt(m.palette, '#a06733', 5);
+    return `<div class="battle-frame battle-frame-fallback" data-testid="battle-frame" data-frame-source="flat" style="border-color:${ink};box-shadow:inset 0 0 0 0.14em ${accent};" aria-hidden="true"></div>`;
+  }
+
   private open(): void {
     this.layer.innerHTML = `
       <div class="battle-root" data-testid="battle-ui" data-phase="input" data-active-char="">
+        ${this.frameHtml()}
         <div class="battle-top">
           <div class="battle-log" data-testid="battle-log"></div>
           <div class="enemy-cards" data-testid="enemy-cards"></div>
@@ -239,7 +258,7 @@ export class BattleUI {
       <div class="cmd-grid ${layout}">${entries
         .map(
           (e) =>
-            `<button class="battle-btn ${e.tone ? `tone-${e.tone}` : ''}" type="button" data-pick="${esc(e.value)}" data-testid="${esc(e.testid)}" ${e.disabled ? 'disabled' : ''} title="${esc(e.hint || '')}"><span class="bb-label">${esc(e.label)}</span>${e.hint ? `<span class="bb-hint">${esc(e.hint)}</span>` : ''}</button>`,
+            `<button class="battle-btn ${e.tone ? `tone-${e.tone}` : ''}" type="button" data-pick="${esc(e.value)}" data-testid="${esc(e.testid)}" ${e.disabled ? 'disabled' : ''} title="${esc(e.hint || '')}"><span class="bb-top">${e.icon ? iconHtml(this.game, e.iconSheet || 'commands', e.icon, { sizeEm: 1.55, testid: e.iconTestid }) : ''}<span class="bb-label">${esc(e.label)}</span></span>${e.hint ? `<span class="bb-hint">${esc(e.hint)}</span>` : ''}</button>`,
         )
         .join('')}</div>
       ${back ? '<div class="cmd-back-row"><button class="battle-btn ghost" type="button" data-back data-testid="cmd-back">← Back</button></div>' : ''}
@@ -298,18 +317,19 @@ export class BattleUI {
       const stats = computeStats(db, state, member.id);
       const cls = getClassFor(db, state, member.id);
       const hasTool = db.tools.some((t) => state.tools[t.id] && t.battle?.kind === 'damage');
+      const commands: PickerEntry<string>[] = [
+        { label: 'Attack', hint: 'Strike one foe', testid: 'cmd-attack', value: 'attack', tone: 'primary' as const },
+        { label: 'Ability', hint: 'Spend PP', testid: 'cmd-ability', value: 'ability' },
+        { label: 'Item', hint: 'Use the pack', testid: 'cmd-item', value: 'item' },
+        { label: 'Tool', hint: hasTool ? 'Longbow' : 'None yet', testid: 'cmd-tool', value: 'tool', disabled: !hasTool },
+        { label: 'Aetherling', hint: 'Set / Standby', testid: 'cmd-spirit', value: 'spirit' },
+        { label: 'Summon', hint: 'Spend Standby', testid: 'cmd-summon', value: 'summon' },
+        { label: 'Defend', hint: 'Halve damage', testid: 'cmd-defend', value: 'defend' },
+        { label: 'Flee', hint: this.battle.canFlee ? 'Try to escape' : 'No escape', testid: 'cmd-flee', value: 'flee', tone: 'danger' as const },
+      ].map((e) => ({ ...e, iconSheet: 'commands', icon: e.value, iconTestid: `cmd-icon-${e.value}` }));
       const cmd = await this.pickFrom(
         `${name} · ${cls.name} · HP ${member.hp}/${stats.maxHp} · PP ${member.pp}/${stats.maxPp} — choose an action`,
-        [
-          { label: 'Attack', hint: 'Strike one foe', testid: 'cmd-attack', value: 'attack', tone: 'primary' },
-          { label: 'Ability', hint: 'Spend PP', testid: 'cmd-ability', value: 'ability' },
-          { label: 'Item', hint: 'Use the pack', testid: 'cmd-item', value: 'item' },
-          { label: 'Tool', hint: hasTool ? 'Longbow' : 'None yet', testid: 'cmd-tool', value: 'tool', disabled: !hasTool },
-          { label: 'Aetherling', hint: 'Set / Standby', testid: 'cmd-spirit', value: 'spirit' },
-          { label: 'Summon', hint: 'Spend Standby', testid: 'cmd-summon', value: 'summon' },
-          { label: 'Defend', hint: 'Halve damage', testid: 'cmd-defend', value: 'defend' },
-          { label: 'Flee', hint: this.battle.canFlee ? 'Try to escape' : 'No escape', testid: 'cmd-flee', value: 'flee', tone: 'danger' },
-        ],
+        commands,
         false,
         'grid',
       );
@@ -391,7 +411,7 @@ export class BattleUI {
       const items = db.items.filter((i) => i.kind === 'consumable' && i.usableInBattle && (state.inventory[i.id] || 0) > 0);
       const entries: PickerEntry<string>[] = items.map((i) => {
         const eff = bonusText(i.effect as Record<string, number | undefined>).replace('HP 35', 'Heal 35 HP').replace('PP 12', 'Heal 12 PP');
-        return { label: `${i.name} x${state.inventory[i.id] || 0}`, hint: i.description || eff, testid: `item-${i.id}`, value: i.id };
+        return { label: `${i.name} x${state.inventory[i.id] || 0}`, hint: i.description || eff, testid: `item-${i.id}`, value: i.id, iconSheet: 'items', icon: i.id, iconTestid: `item-icon-${i.id}` };
       });
       if (!entries.length) entries.push({ label: 'No usable items', hint: 'Visit Tilda or open more chests.', testid: 'item-none', value: '__none', disabled: true });
       const pick = await this.pickFrom(`${name} · Items`, entries, true, 'list');
@@ -416,6 +436,7 @@ export class BattleUI {
         hint: `${t.battle?.power || 100} power · ${t.battle?.element || 'neutral'} · ${t.battle?.description || ''}`,
         testid: `tool-${t.id}`,
         value: t.id,
+        iconSheet: 'items', icon: t.id, iconTestid: `tool-icon-${t.id}`,
       }));
       if (!entries.length) entries.push({ label: 'No battle tools', hint: 'The Longbow is in the Vault of Stone.', testid: 'tool-none', value: '__none', disabled: true });
       const pick = await this.pickFrom(`${name} · Tools (no PP cost)`, entries, true, 'list');

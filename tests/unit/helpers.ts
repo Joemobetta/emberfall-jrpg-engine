@@ -14,7 +14,7 @@ function readJson<T = any>(rel: string): T {
 export function loadDb(): GameDb {
   const project = readJson('data/project.json');
   // The runtime manifest is derived from the swap-friendly art manifest, exactly like the server does.
-  const manifest = buildRuntimeManifest(readJson('data/art-manifest.json')) as Manifest;
+  const manifest = buildRuntimeManifest(readJson('data/art-manifest.json'), readJson('data/palette.json')) as Manifest;
   const data: any = {
     characters: readJson('data/characters.json').characters,
     classes: readJson('data/classes.json').classes,

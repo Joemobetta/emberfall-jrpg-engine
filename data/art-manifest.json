@@ -211,6 +211,21 @@
         }
       }
     },
+    "bg.battle": {
+      "kind": "bg",
+      "key": "battle",
+      "label": "battle",
+      "path": "/assets/bg/battle.png",
+      "frameWidth": 480,
+      "frameHeight": 320,
+      "columns": 1,
+      "rows": 1,
+      "frameCount": 1,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
     "sprite.elder": {
       "kind": "sprite",
       "key": "elder",
@@ -775,6 +790,64 @@
       "anchor": {
         "x": 0.5,
         "y": 1
+      }
+    },
+    "icons.commands": {
+      "kind": "icons",
+      "key": "commands",
+      "label": "commands",
+      "path": "/assets/icons/commands.png",
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "columns": 8,
+      "rows": 1,
+      "frameCount": 8,
+      "slots": [
+        "attack",
+        "ability",
+        "item",
+        "tool",
+        "spirit",
+        "summon",
+        "defend",
+        "flee"
+      ],
+      "anchor": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "icons.items": {
+      "kind": "icons",
+      "key": "items",
+      "label": "items",
+      "path": "/assets/icons/items.png",
+      "frameWidth": 32,
+      "frameHeight": 32,
+      "columns": 8,
+      "rows": 4,
+      "frameCount": 32,
+      "slots": [
+        "herb",
+        "ether_drop",
+        "revive_ember",
+        "belfry_key",
+        "wanderers_blade",
+        "tide_rod",
+        "stone_maul",
+        "ember_wand",
+        "gale_fan",
+        "sunsteel_blade",
+        "cloth_tunic",
+        "travel_cloak",
+        "bulwark_mail",
+        "lucky_koi",
+        "ember_charm",
+        "longbow"
+      ],
+      "anchor": {
+        "x": 0,
+        "y": 0
       }
     },
     "enemy.gloom_bat": {
@@ -2653,6 +2726,21 @@
       "anchor": {
         "x": 0.5,
         "y": 0.5
+      }
+    },
+    "ui.battle-frame": {
+      "kind": "ui",
+      "key": "battle-frame",
+      "label": "battle-frame",
+      "path": "/assets/ui/battle-frame.png",
+      "frameWidth": 480,
+      "frameHeight": 320,
+      "columns": 1,
+      "rows": 1,
+      "frameCount": 1,
+      "anchor": {
+        "x": 0,
+        "y": 0
       }
     },
     "ui.title": {

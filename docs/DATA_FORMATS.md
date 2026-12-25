@@ -469,6 +469,29 @@ In `GameState` (and saves):
 - `visitedMaps[mapId] = true`.
 - `flags`, `variables`, `lore` (map of unlocked entry ids), `quests` as described above; `spirits[spiritId]`, `tools[toolId]`, `equipmentBag[equipId]`, `keyItems[itemId]`, `inventory[itemId]`.
 
+## Master palette (`data/palette.json`)
+
+The target palette for Navi's unified art pack: 32 colours extracted from the current tileset and the seven walk sheets, with a note on what each colour is for. Read by the game (attached to the runtime manifest as `manifest.palette`), by `npm run style:check` and by the editor **Assets** page. Full rules and the slot table: [STYLE_GUIDE.md](STYLE_GUIDE.md).
+
+```json
+{
+  "version": 1,
+  "name": "Emberfall Master Palette — Navi art pack",
+  "note": "The target palette for the unified Emberfall art pack.",
+  "source": { "images": ["tilesets/verdant.png", "sprites/rin.png"], "method": "32-colour k-means clustering", "pixels": 128847, "uniqueSourceColours": 104361 },
+  "outline": "#0f1031",
+  "colors": [
+    { "hex": "#0f1031", "name": "Abyss Ink", "family": "ink", "role": "Outline colour for every sprite, prop and icon; deepest shadow; map void" }
+  ]
+}
+```
+
+- `colors` is a non-empty list of `{ hex, name, family?, role }`. Hex values are lowercase `#rrggbb`, unique, and every colour needs a short `name` and `role` note.
+- `outline` is optional, must be a palette hex, and is the single outline colour for all art (`#0f1031`).
+- `version`, `name`, `note` and `source` are informational; `source` records where the colours came from (images, method, pixel counts).
+- The editor does not save this file (edit it by hand); the Assets page shows the palette strip and per-image off-palette counts. `validateProject` reports palette errors under file `palette.json`; a missing palette is a warning there and an error in `style:check`.
+- When the palette changes, every code-drawn colour in the game follows it: the renderer/overlay helpers in `src/engine/palette.ts` resolve shadows, glows, the flat fallbacks and the battle frame fallback through `manifest.palette`.
+
 ## Art manifest (`data/art-manifest.json`)
 
 The canonical list of every image asset. See [ART_SPEC.md](ART_SPEC.md) for the full schema, sizes, grids, anchors and artwork rules. Summary:
@@ -502,12 +525,17 @@ The canonical list of every image asset. See [ART_SPEC.md](ART_SPEC.md) for the 
 }
 ```
 
-- Asset ids are `"<kind>.<key>"` with kinds `tileset`, `sprite`, `portrait`, `prop`, `enemy`, `ui`, `image`. Data files use the key only. With Navi's art pack the manifest has **131 assets** across **30 images**: 1 tileset (48 tiles), 7 sprites, 7 portraits, 16 props, 99 enemies (3 demo + 96 Bogey `mon-b*`) and 1 title image.
+- Asset ids are `"<kind>.<key>"` with kinds `tileset`, `bg`, `sprite`, `portrait`, `prop`, `icons`, `enemy`, `ui`, `image`. Data files use the key only. With Navi's art pack the manifest has **135 assets** across **34 images**: 1 tileset (48 tiles), 1 battle background (`bg.battle`), 7 sprites, 7 portraits, 16 props, 2 icon sheets (`icons.items`, `icons.commands`), 99 enemies (3 demo + 96 Bogey `mon-b*`) and 2 UI images (title + battle frame).
+- **Backgrounds (`bg`):** one full image per asset (`columns: 1`, `rows: 1`, `frameCount: 1`). `bg.battle` is `/assets/bg/battle.png`, 480×320, drawn behind enemies and party in battle.
+- **Icon sheets (`icons`):** square cells with `frameCount = columns × rows` and a `slots` list of names in grid order. Cell index = slot position; `col = index % columns`, `row = floor(index / columns)`. `icons.items` (`/assets/icons/items.png`, 256×128, 8×4 of 32×32) maps the 16 item/equipment/tool ids (`herb` … `longbow`) in cells 0–15; `icons.commands` (`/assets/icons/commands.png`, 256×32, 8×1 of 32×32) maps `attack`, `ability`, `item`, `tool`, `spirit`, `summon`, `defend`, `flee`. The game looks icons up **by name** (`src/engine/icons.ts`, `src/game/icons.ts`) and draws a flat palette block when a slot or file is missing.
+- **Battle UI frame:** `ui.battle-frame` is `/assets/ui/battle-frame.png`, 480×320, a full-stage overlay with a transparent centre, drawn behind the battle HUD panels.
 - **Walk sheets:** `columns` = frames per direction, **2–16**; `rows` must be **4** (`down`, `left`, `right`, `up`). `frameCount` = `columns × 4`. An 8-frame sheet is 256×192 with `columns: 8`, `frameCount: 32`. `animFrames` is optional; when absent every column is a walk frame. One walk cycle always takes 320 ms (`src/engine/animation.ts`).
 - **Single-frame enemies:** `frameCount: 1` with `col` and `row`; the cell is drawn as before in idle and on attack.
 - **Animated enemies:** `frameCount > 1` across a row (`col + frameCount <= columns`), or `frames: [{ col, row }, …]` with `frames.length === frameCount`. `idleFrames` and `attackFrames` are optional lists of frame indices (`0 … frameCount-1`); all frames loop while idle (320 ms per frame) and play once on attack (90 ms per frame) when not restricted. `tier` is an optional display string used by the editor's tier filter (Bogey pack: Common, Uncommon, Rare, Epic, Legendary, Mythic). See [ART_SPEC.md](ART_SPEC.md#8-enemy-sheets--spritesenemiespng-and-spritesenemies-bogey).
-- The server derives the runtime manifest (`tilesets`, `sprites`, `portraits`, `props.tiles`, `enemies`, `ui`) with `buildRuntimeManifest()` in `scripts/lib/art-manifest.mjs`; `/api/project` returns it as `manifest` and also returns the raw `artManifest`. Sprite `animFrames`, enemy `frames`/`idleFrames`/`attackFrames` and `tier` are passed through for the renderer and editor.
-- `checkArtManifest()` validates files, pixel sizes, grids, anchors, tile indices, prop/enemy cells, sprite columns (2–16) and rows (4), enemy frame layouts (`frames`, `idleFrames`, `attackFrames`, `tier`) and untracked images. The editor's **Assets** page edits and syncs this file; `npm run art:check` validates it from the CLI and `npm run art:sync` registers untracked images.
+- The server derives the runtime manifest (`tilesets`, `backgrounds`, `sprites`, `portraits`, `props.tiles`, `icons`, `enemies`, `ui`, and `palette` when `data/palette.json` exists) with `buildRuntimeManifest(art, palette)` in `scripts/lib/art-manifest.mjs`; `/api/project` returns it as `manifest` and also returns the raw `artManifest` and `data.palette`. Sprite `animFrames`, enemy `frames`/`idleFrames`/`attackFrames` and `tier` are passed through for the renderer and editor. Each `icons[key]` runtime entry has `src`, `frameWidth`, `frameHeight`, `columns`, `rows`, `frameCount`, `slotNames` and `slots[name] = { index, col, row }`; `backgrounds[key]` has `src` and frame size.
+- `checkArtManifest()` validates files, pixel sizes, grids, anchors, tile indices, prop/enemy cells, sprite columns (2–16) and rows (4), enemy frame layouts (`frames`, `idleFrames`, `attackFrames`, `tier`), `bg` single-image grids (`1×1×1`), `icons` square cells with `frameCount = columns × rows` and a valid `slots` list (unique non-empty names without spaces, at most one per cell; empty is a warning) and untracked images (warning). The editor's **Assets** page edits and syncs this file; `npm run art:check` validates it from the CLI and `npm run art:sync` registers untracked images.
+- `checkStyle({ assetsDir, dataDir, artManifest?, palette? })` in `scripts/lib/style-check.mjs` (CLI `npm run style:check`, `--json` for JSON) scans every PNG under `public/assets/`. Errors (exit 1): missing/invalid palette, wrong size/grid, unregistered image. Warnings: off-palette colours, smooth gradients, mixed pixel density, soft edges, outline colour not `#0f1031`. It returns `{ ok, errors, warnings, images: [{ rel, assetId, width, height, opaquePixels, uniqueColours, offPalettePixels, offPalettePct, topOffPalette, gradientPct, flatBlockPct, paintedBlockPct, semiAlphaPct, outlineHex, darkEdgeShare, outlineMatches, findings }], palette, summary }`. Thresholds are exported as `STYLE_THRESHOLDS`; see [STYLE_GUIDE.md](STYLE_GUIDE.md#9-checking-style).
+- Icon slot coverage: `validateProject` warns when an id in `items.json`, `equipment.json` or `tools.json` has no slot in `icons.items`, or a battle command has no slot in `icons.commands`.
 - The old generated placeholder PNGs live outside the served path in `art-fallback/`; `npm run art:restore-fallback` copies them back to `public/assets/` and checks the manifest.
 - If `art-manifest.json` is missing or invalid JSON, the server falls back to `data/manifest.json` (the legacy Stage 1 shape: `tilesets`, `sprites`, `portraits`, `props`, `enemies`, `ui`, `audio`). The legacy file is otherwise unused by the editor.
 
@@ -515,9 +543,9 @@ The canonical list of every image asset. See [ART_SPEC.md](ART_SPEC.md) for the 
 
 `scripts/lib/project-checks.mjs` is shared by the server, the editor and the tests.
 
-- `validateProject({ dataDir, assetsDir })` checks every JSON file: JSON syntax, required ids and envelopes, duplicate ids, characters (`portrait`/`sprite` in the art manifest, `defaultClass`, `learnset` abilities, `startingEquipment` ids), classes (requirements, multipliers, ability ids), abilities, items, equipment, tools, enemies (each `sprite` must be a registered `enemy.<key>` in the art manifest), encounters, shops, spirits, summons, dialogues (speaker/portrait, `next`/`scene`/choice targets, lore links), story (chapters, scene ids, chapter/character/lore/links targets, quests, steps, rewards, variable names, script op ids and fields), lore (unique ids, categories, link targets), NPCs (sprite/portrait, home map and tile, schedules, dialogue ids, branch conditions, relationships, activity and shop ids, lore ids), `project.json` (`start` map/tile/party/items/tools, `inns`, `startLore`), and all maps (tileset, layer sizes, tile names, collision size, entity/object/warp targets, trigger scenes, and trigger `marker` enemy keys in the art manifest). Results are `{ ok, errors: [{ severity, file, field, message }], errorsByFile, filesChecked, summary: { errors, warnings, files } }`.
+- `validateProject({ dataDir, assetsDir })` checks every JSON file: JSON syntax, required ids and envelopes, duplicate ids, the master palette (`palette.json` structure), icon slot coverage (`icons.items` for items/equipment/tools, `icons.commands` for the 8 battle commands — warnings), characters (`portrait`/`sprite` in the art manifest, `defaultClass`, `learnset` abilities, `startingEquipment` ids), classes (requirements, multipliers, ability ids), abilities, items, equipment, tools, enemies (each `sprite` must be a registered `enemy.<key>` in the art manifest), encounters, shops, spirits, summons, dialogues (speaker/portrait, `next`/`scene`/choice targets, lore links), story (chapters, scene ids, chapter/character/lore/links targets, quests, steps, rewards, variable names, script op ids and fields), lore (unique ids, categories, link targets), NPCs (sprite/portrait, home map and tile, schedules, dialogue ids, branch conditions, relationships, activity and shop ids, lore ids), `project.json` (`start` map/tile/party/items/tools, `inns`, `startLore`), and all maps (tileset, layer sizes, tile names, collision size, entity/object/warp targets, trigger scenes, and trigger `marker` enemy keys in the art manifest). Results are `{ ok, errors: [{ severity, file, field, message }], errorsByFile, filesChecked, summary: { errors, warnings, files } }`.
 - `validateDataName({ dataDir, assetsDir, name })` validates one file and its cross-references; it is returned after each `PUT /api/data/:name`.
-- `roundTripData({ dataDir })` loads every JSON file under `data/`, writes it with the same 2-space writer the editor uses, reloads it and deep-compares the value. It returns `{ ok, files, passed, failed, results: [{ file, ok, bytes, message }], ranAt }`. The demo has 20 files and passes 20/20.
+- `roundTripData({ dataDir })` loads every JSON file under `data/`, writes it with the same 2-space writer the editor uses, reloads it and deep-compares the value. It returns `{ ok, files, passed, failed, results: [{ file, ok, bytes, message }], ranAt }`. The demo has 21 files (including `palette.json`) and passes 21/21.
 
 | Endpoint | Purpose |
 | --- | --- |
@@ -529,10 +557,10 @@ The canonical list of every image asset. See [ART_SPEC.md](ART_SPEC.md) for the 
 | `POST /api/assets/upload?path=<rel>` | Binary image body; writes `public/assets/<rel>` and returns `{ ok, rel, path, bytes, size }` |
 | `PUT`/`POST /api/assets/:rel` | Same as upload for an asset-relative path |
 | `POST /api/assets/sync` | Register untracked images in `art-manifest.json` and return `{ ok, added, manifest, check }` |
-| `GET /api/checks` | `validateProject` report plus `artCheck` from `checkArtManifest` |
+| `GET /api/checks` | `validateProject` report plus `artCheck` (`checkArtManifest`), `styleCheck` (`checkStyle`) and `palette` (`data/palette.json`); `ok` is true when both the data report and the style check pass |
 | `POST /api/checks/roundtrip` | Runs `roundTripData` and returns its report |
 | `GET /api/meta` | Supported art kinds, image extensions, image list and whether the art manifest loaded |
 
 `?testplay=<sceneId>` on `/index.html` starts a new game and runs that scene first instead of `opening`. This is used by the editor's **Test play** button.
 
-For the editor workflow see [WORLD_BUILDING.md](WORLD_BUILDING.md). For art see [ART_SPEC.md](ART_SPEC.md).
+For the editor workflow see [WORLD_BUILDING.md](WORLD_BUILDING.md). For art see [ART_SPEC.md](ART_SPEC.md). For the one style, palette and slot table see [STYLE_GUIDE.md](STYLE_GUIDE.md).

@@ -12,6 +12,7 @@ import type {
 } from '../engine/types';
 import { getEffectiveEntities, getEffectiveObjects } from '../engine/maps';
 import { characterFrame, enemyFrameRect } from '../engine/animation';
+import { paletteAt, paletteOutline, paletteRgba } from '../engine/palette';
 
 export const VIEW_W = 480;
 export const VIEW_H = 320;
@@ -91,8 +92,10 @@ export class Renderer {
     this.manifest = manifest;
     const urls = new Set<string>();
     for (const ts of Object.values(manifest.tilesets || {})) urls.add(ts.src);
+    for (const bg of Object.values(manifest.backgrounds || {})) urls.add(bg.src);
     for (const s of Object.values(manifest.sprites || {})) urls.add(s.src);
     if (manifest.props?.src) urls.add(manifest.props.src);
+    for (const ic of Object.values(manifest.icons || {})) urls.add(ic.src);
     for (const e of Object.values(manifest.enemies || {})) urls.add(e.src);
     for (const u of Object.values(manifest.ui || {})) urls.add(u);
     const loaded = await Promise.all([...urls].map(loadImage));
@@ -101,6 +104,11 @@ export class Renderer {
 
   image(src: string): HTMLImageElement | null {
     return this.images.get(src) || null;
+  }
+
+  /** True when the image file loaded; missing files fall back to flat palette placeholders. */
+  hasImage(src: string | null | undefined): boolean {
+    return Boolean(src && this.images.has(src));
   }
 
   /** Draw a prop, placing its anchor at the tile's bottom centre. */
@@ -139,8 +147,8 @@ export class Renderer {
     const destY = footY - anchor.y * fh;
     ctx.save();
     ctx.globalAlpha = alpha;
-    // ground shadow at the anchor point
-    ctx.fillStyle = 'rgba(4, 8, 18, 0.34)';
+    // ground shadow at the anchor point (palette ink)
+    ctx.fillStyle = paletteRgba(m.palette, '#0f1031', 0.34);
     ctx.beginPath();
     ctx.ellipse(Math.round(footX), Math.round(footY), 10, 4, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -161,10 +169,10 @@ export class Renderer {
     const anchor = def.anchor || { x: 0.5, y: 0.5 };
     const footY = cy + (0.92 - anchor.y) * size;
     const ctx = this.ctx;
-    // shadow under the sprite's anchor
+    // shadow under the sprite's anchor (palette ink)
     ctx.save();
     ctx.globalAlpha = 0.4 * alpha;
-    ctx.fillStyle = '#04060f';
+    ctx.fillStyle = paletteOutline(m.palette);
     ctx.beginPath();
     ctx.ellipse(cx, footY, size * 0.32, size * 0.09, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -186,7 +194,7 @@ export class Renderer {
     const m = db.manifest;
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, VIEW_W, VIEW_H);
-    ctx.fillStyle = '#0a0e18';
+    ctx.fillStyle = paletteOutline(m.palette);
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
 
     const camX = Math.round(camera.x);
@@ -279,8 +287,8 @@ export class Renderer {
           draw: () => {
             const glow = 0.1 + 0.06 * Math.sin(time / 300);
             const g = ctx.createRadialGradient(px + 16, py + 16, 2, px + 16, py + 16, 26);
-            g.addColorStop(0, `rgba(120, 232, 255, ${0.42 + glow})`);
-            g.addColorStop(1, 'rgba(120, 232, 255, 0)');
+            g.addColorStop(0, paletteRgba(m.palette, '#509ae1', 0.42 + glow));
+            g.addColorStop(1, paletteRgba(m.palette, '#509ae1', 0));
             ctx.fillStyle = g;
             ctx.fillRect(px - 14, py - 14, 60, 60);
             this.drawProp('save_on', px, py);
@@ -307,8 +315,8 @@ export class Renderer {
             ctx.save();
             ctx.globalAlpha = 0.22 + pulse * 0.14;
             const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, 58);
-            g.addColorStop(0, '#b06be0');
-            g.addColorStop(1, 'rgba(80, 30, 130, 0)');
+            g.addColorStop(0, paletteAt(m.palette, '#6340bb'));
+            g.addColorStop(1, paletteRgba(m.palette, '#6340bb', 0));
             ctx.fillStyle = g;
             ctx.fillRect(cx - 64, cy - 64, 128, 128);
             ctx.restore();
@@ -343,13 +351,13 @@ export class Renderer {
       const px = fx + (tx - fx) * input.arrow.t;
       const py = fy + (ty - fy) * input.arrow.t;
       ctx.save();
-      ctx.strokeStyle = 'rgba(255, 238, 180, 0.75)';
+      ctx.strokeStyle = paletteRgba(m.palette, '#f4cc98', 0.75);
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(fx + (tx - fx) * Math.max(0, input.arrow.t - 0.18), fy + (ty - fy) * Math.max(0, input.arrow.t - 0.18));
       ctx.lineTo(px, py);
       ctx.stroke();
-      ctx.fillStyle = '#fff6d8';
+      ctx.fillStyle = paletteAt(m.palette, '#fdf6fa');
       ctx.beginPath();
       ctx.arc(px, py, 3, 0, Math.PI * 2);
       ctx.fill();
@@ -365,7 +373,7 @@ export class Renderer {
     const alpha = Math.min(0.86, Math.max(0.42, (map.ambient ?? 0.5) + 0.12));
     l.globalCompositeOperation = 'source-over';
     l.clearRect(0, 0, VIEW_W, VIEW_H);
-    l.fillStyle = `rgba(4, 7, 22, ${alpha})`;
+    l.fillStyle = paletteRgba(db.manifest.palette, '#0f1031', alpha);
     l.fillRect(0, 0, VIEW_W, VIEW_H);
     l.globalCompositeOperation = 'destination-out';
 
@@ -416,23 +424,22 @@ export class Renderer {
         cool.push({ x: cx, y: cy, r: 110 });
       }
     }
-    void db;
-
+    const pal = db.manifest.palette;
     this.ctx.drawImage(this.lightCanvas, 0, 0);
-    // Additive colored glows on top.
+    // Additive colored glows on top (palette colours).
     this.ctx.save();
     this.ctx.globalCompositeOperation = 'lighter';
     for (const w of warm) {
       const g = this.ctx.createRadialGradient(w.x, w.y, 2, w.x, w.y, w.r);
-      g.addColorStop(0, 'rgba(255, 160, 70, 0.20)');
-      g.addColorStop(1, 'rgba(255, 140, 50, 0)');
+      g.addColorStop(0, paletteRgba(pal, '#ed9e6e', 0.2));
+      g.addColorStop(1, paletteRgba(pal, '#ed9e6e', 0));
       this.ctx.fillStyle = g;
       this.ctx.fillRect(w.x - w.r, w.y - w.r, w.r * 2, w.r * 2);
     }
     for (const c of cool) {
       const g = this.ctx.createRadialGradient(c.x, c.y, 2, c.x, c.y, c.r);
-      g.addColorStop(0, 'rgba(120, 210, 255, 0.16)');
-      g.addColorStop(1, 'rgba(120, 210, 255, 0)');
+      g.addColorStop(0, paletteRgba(pal, '#509ae1', 0.16));
+      g.addColorStop(1, paletteRgba(pal, '#509ae1', 0));
       this.ctx.fillStyle = g;
       this.ctx.fillRect(c.x - c.r, c.y - c.r, c.r * 2, c.r * 2);
     }
@@ -446,61 +453,34 @@ export class Renderer {
     const ctx = this.ctx;
     ctx.imageSmoothingEnabled = false;
     const W = VIEW_W, H = VIEW_H;
+    const m = db.manifest;
+    const pal = m.palette;
     const boss = battle.background === 'boss';
     void state;
 
-    const grad = ctx.createLinearGradient(0, 0, 0, H);
-    if (boss) {
-      grad.addColorStop(0, '#0c0a1f');
-      grad.addColorStop(0.55, '#211539');
-      grad.addColorStop(1, '#0b0a17');
+    // Battle scene background from the manifest (bg.battle).
+    // Missing file: flat palette-only bands, never another art style.
+    const bg = m.backgrounds?.battle;
+    const bgImg = bg ? this.image(bg.src) : null;
+    if (bg && bgImg) {
+      ctx.drawImage(bgImg, 0, 0, bg.frameWidth || W, bg.frameHeight || H, 0, 0, W, H);
     } else {
-      grad.addColorStop(0, '#0c1626');
-      grad.addColorStop(0.55, '#1a3040');
-      grad.addColorStop(1, '#0c131c');
+      ctx.fillStyle = paletteAt(pal, '#231d4b', 1);
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = paletteAt(pal, '#313758', 10);
+      ctx.fillRect(0, 58, W, 148);
+      ctx.fillStyle = paletteAt(pal, '#49546a', 6);
+      ctx.fillRect(0, 206, W, H - 206);
+      ctx.fillStyle = paletteAt(pal, '#6f6e88', 8);
+      ctx.fillRect(0, 206, W, 8);
     }
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, W, H);
-
-    // Distant arches / pillars for a dungeon chamber feel.
-    for (let i = 0; i < 5; i++) {
-      const x = 24 + i * 100;
-      ctx.fillStyle = boss ? 'rgba(74, 44, 112, 0.35)' : 'rgba(56, 94, 110, 0.35)';
-      ctx.beginPath();
-      ctx.moveTo(x, 196);
-      ctx.lineTo(x, 78);
-      ctx.quadraticCurveTo(x + 40, 20, x + 80, 78);
-      ctx.lineTo(x + 80, 196);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = boss ? 'rgba(140, 96, 200, 0.18)' : 'rgba(118, 172, 190, 0.16)';
-      ctx.beginPath();
-      ctx.arc(x + 40, 78, 34, Math.PI, 0);
-      ctx.lineTo(x + 74, 84);
-      ctx.lineTo(x + 6, 84);
-      ctx.closePath();
-      ctx.fill();
-    }
-    // Floor
-    ctx.fillStyle = boss ? '#19142b' : '#14232c';
-    ctx.fillRect(0, 186, W, H - 186);
-    ctx.fillStyle = boss ? '#241b3c' : '#1b313d';
-    ctx.beginPath();
-    ctx.ellipse(322, 190, 250, 40, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = boss ? 'rgba(190, 140, 255, 0.2)' : 'rgba(140, 220, 230, 0.14)';
-    ctx.lineWidth = 2;
-    for (let i = 0; i < 4; i++) {
-      ctx.beginPath();
-      ctx.ellipse(322, 190, 230 - i * 42, 36 - i * 7, 0, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    // Motes
-    for (let i = 0; i < 18; i++) {
-      const px = (i * 73 + Math.sin(time / 1400 + i) * 22 + 480) % 480;
-      const py = 40 + ((i * 47 + Math.cos(time / 1700 + i * 2) * 14 + 900) % 170);
-      ctx.fillStyle = boss ? 'rgba(207, 160, 255, 0.35)' : 'rgba(160, 230, 240, 0.28)';
-      ctx.fillRect(Math.round(px), Math.round(py), 2, 2);
+    if (boss) {
+      // Flat palette wash marks a boss battle without replacing the background art.
+      ctx.save();
+      ctx.globalAlpha = 0.24;
+      ctx.fillStyle = paletteAt(pal, '#633a7c', 3);
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
     }
 
     const alive = battle.enemies.filter((e) => e.alive);
@@ -511,22 +491,19 @@ export class Renderer {
       const cy = n === 1 ? 128 : 134 + (i % 2) * 10;
       const species = db.enemies.find((s) => s.id === enemy.speciesId);
       const spriteKey = species?.sprite || enemy.speciesId;
-      const def = db.manifest.enemies?.[spriteKey];
+      const def = m.enemies?.[spriteKey];
       const drawSize = (def?.cell || 64) * (def?.scale ?? 1.5);
-      // Ward or broken-state aura behind the sprite.
+      // Ward aura behind the sprite (flat palette ring, no gradient).
       if (enemy.ward) {
         const pulse = 0.5 + 0.5 * Math.sin(time / 300);
         ctx.save();
-        const g = ctx.createRadialGradient(cx, cy, 8, cx, cy, drawSize * 0.72);
-        g.addColorStop(0, 'rgba(170, 90, 255, 0.0)');
-        g.addColorStop(0.62, `rgba(153, 84, 240, ${0.2 + pulse * 0.12})`);
-        g.addColorStop(0.82, `rgba(92, 40, 180, ${0.32 + pulse * 0.12})`);
-        g.addColorStop(1, 'rgba(60, 20, 120, 0)');
-        ctx.fillStyle = g;
+        ctx.globalAlpha = 0.18 + pulse * 0.14;
+        ctx.fillStyle = paletteAt(pal, '#6340bb', 3);
         ctx.beginPath();
-        ctx.arc(cx, cy, drawSize * 0.74, 0, Math.PI * 2);
+        ctx.arc(cx, cy, drawSize * 0.68, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = `rgba(200, 150, 255, ${0.35 + pulse * 0.25})`;
+        ctx.globalAlpha = 0.5 + pulse * 0.3;
+        ctx.strokeStyle = paletteAt(pal, '#b1bdde', 7);
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(cx, cy, drawSize * 0.56, time / 900, time / 900 + Math.PI * 1.3);
@@ -536,7 +513,7 @@ export class Renderer {
       if (targetUid === enemy.uid) {
         const s = drawSize * 0.6 + 6;
         ctx.save();
-        ctx.strokeStyle = '#ffe08a';
+        ctx.strokeStyle = paletteAt(pal, '#f4cc98', 4);
         ctx.lineWidth = 2;
         ctx.setLineDash([5, 4]);
         ctx.strokeRect(Math.round(cx - s), Math.round(cy - s), s * 2, s * 2);
@@ -546,12 +523,6 @@ export class Renderer {
       const size = this.drawEnemySprite(spriteKey, cx, cy, time, 1, 1, attackStart);
       hitboxes.push({ uid: enemy.uid, x: cx - size.w / 2, y: cy - size.h / 2, w: size.w, h: size.h });
     });
-    // subtle vignette
-    const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.45, W / 2, H / 2, H * 0.85);
-    vg.addColorStop(0, 'rgba(0,0,0,0)');
-    vg.addColorStop(1, 'rgba(0,0,0,0.45)');
-    ctx.fillStyle = vg;
-    ctx.fillRect(0, 0, W, H);
     return hitboxes;
   }
 }

@@ -85,21 +85,74 @@ export interface TilesetRuntimeDef extends TilesetDef {
   anchor?: AnchorPoint;
 }
 
+export interface BackgroundRuntimeDef {
+  src: string;
+  frameWidth: number;
+  frameHeight: number;
+  columns: number;
+  rows: number;
+  anchor: AnchorPoint;
+}
+
+export interface IconSlotDef {
+  index: number;
+  col: number;
+  row: number;
+}
+
+export interface IconSheetDef {
+  src: string;
+  label?: string;
+  frameWidth: number;
+  frameHeight: number;
+  columns: number;
+  rows: number;
+  frameCount: number;
+  slots: Record<string, IconSlotDef>;
+  slotNames: string[];
+}
+
+export interface PaletteColour {
+  hex: string;
+  name: string;
+  role: string;
+  family?: string;
+}
+
+export interface PaletteSource {
+  images?: string[];
+  method?: string;
+  pixels?: number;
+  uniqueSourceColours?: number;
+}
+
+export interface PaletteDef {
+  version?: number;
+  name?: string;
+  note?: string;
+  outline?: string;
+  source?: PaletteSource;
+  colors: PaletteColour[];
+}
+
 export interface Manifest {
   version: number;
   tileSize: number;
   tilesets: Record<string, TilesetRuntimeDef>;
+  backgrounds?: Record<string, BackgroundRuntimeDef>;
   sprites: Record<string, SpriteDef>;
   portraits: Record<string, string>;
   props: PropTilesDef;
+  icons?: Record<string, IconSheetDef>;
   enemies: Record<string, EnemySpriteDef>;
   ui?: Record<string, string>;
+  palette?: PaletteDef;
   audio?: { music: Record<string, string>; sfx: Record<string, string> };
 }
 
 // Art manifest v2 (data/art-manifest.json). The server turns this into Manifest at runtime.
 export interface ArtAssetDef {
-  kind: 'tileset' | 'sprite' | 'portrait' | 'prop' | 'enemy' | 'ui' | 'image';
+  kind: 'tileset' | 'bg' | 'sprite' | 'portrait' | 'prop' | 'icons' | 'enemy' | 'ui' | 'image';
   key: string;
   label?: string;
   name?: string;
@@ -120,6 +173,7 @@ export interface ArtAssetDef {
   rowOrder?: Dir[];
   animFrames?: number[];
   tiles?: Record<string, TileDef>;
+  slots?: string[];
 }
 
 export interface ArtManifest {
@@ -607,6 +661,7 @@ export interface NpcDef {
 export interface GameDb {
   project: ProjectDef;
   manifest: Manifest;
+  palette: PaletteDef | null;
   characters: CharacterDef[];
   classes: ClassDef[];
   abilities: AbilityDef[];
@@ -638,6 +693,7 @@ export function buildDb(bundle: ProjectBundle): GameDb {
   return {
     project: bundle.project,
     manifest: bundle.manifest,
+    palette: d.palette || bundle.manifest.palette || null,
     characters: d.characters || [],
     classes: d.classes || [],
     abilities: d.abilities || [],

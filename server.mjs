@@ -24,6 +24,8 @@ import {
   IMAGE_EXTS,
 } from './scripts/lib/art-manifest.mjs';
 import { validateProject, validateDataName, roundTripData } from './scripts/lib/project-checks.mjs';
+import { loadPalette, validatePalette, paletteHexSet } from './scripts/lib/palette.mjs';
+import { checkStyle } from './scripts/lib/style-check.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(ROOT, 'data');
@@ -51,6 +53,7 @@ const TOP_LEVEL_FILES = {
   summons: { file: 'summons.json', key: 'summons' },
   lore: { file: 'lore.json', key: 'entries' },
   npcs: { file: 'npcs.json', key: 'npcs' },
+  palette: { file: 'palette.json', mode: 'raw' },
 };
 const DIALOGUE_FILE = 'dialogues.json';
 const STORY_FILE = 'story.json';
@@ -111,7 +114,7 @@ async function loadRuntimeArt() {
   } catch {
     art = null;
   }
-  if (art) return { art, manifest: buildRuntimeManifest(art) };
+  if (art) return { art, manifest: buildRuntimeManifest(art, loadPalette(DATA_DIR)) };
   const legacy = (await readJson(path.join(DATA_DIR, 'manifest.json'))) || {};
   return { art: null, manifest: legacy };
 }
@@ -304,8 +307,12 @@ async function handleApi(req, res, url) {
     if (req.method === 'GET' && pathname === '/api/checks') {
       const report = validateProject({ dataDir: DATA_DIR, assetsDir: ASSETS_DIR });
       const art = loadArtManifest(ROOT);
+      const palette = loadPalette(DATA_DIR);
       const artCheck = art ? checkArtManifest(art, { assetsDir: ASSETS_DIR }) : null;
-      sendJson(res, 200, { ok: report.ok, ...report, artCheck });
+      const styleCheck = checkStyle({ assetsDir: ASSETS_DIR, dataDir: DATA_DIR, artManifest: art, palette });
+      // Off-palette pixels and style warnings do not fail the project check;
+      // style errors (unregistered images, wrong size, missing palette) do.
+      sendJson(res, 200, { ok: report.ok && styleCheck.ok, ...report, artCheck, styleCheck, palette });
       return true;
     }
 

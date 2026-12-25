@@ -12,6 +12,8 @@ interface AssetImage {
 let images: AssetImage[] = [];
 let searchQuery = '';
 let lastArtCheck: any = null;
+let lastStyleCheck: any = null;
+let lastPalette: any = null;
 let noticeState: { kind: 'ok' | 'error' | 'warn' | 'info'; title: string; body: string } | null = null;
 
 function tid(rel: string): string {
@@ -53,8 +55,25 @@ function assetUsage(ctx: EditorContext, asset: any): string[] {
       if (asset.tier) lines.push(`Tier: ${asset.tier} · pick it on the Enemies page`);
       break;
     }
+    case 'bg': {
+      lines.push(key === 'battle' ? 'Battle scene background (behind enemies and party, 480×320)' : `Background image (${key})`);
+      break;
+    }
+    case 'icons': {
+      const slots: string[] = Array.isArray(asset.slots) ? asset.slots : [];
+      if (key === 'items') {
+        const all = [...d.items, ...d.equipment, ...d.tools];
+        const mapped = all.filter((it: any) => slots.includes(it.id)).length;
+        lines.push(`Item / equipment / tool icons: ${mapped} of ${all.length} entries mapped, ${slots.length} slots${slots.length ? ` (${slots.join(', ')})` : ''}`);
+      } else if (key === 'commands') {
+        lines.push(`Battle command icons: ${slots.length} slots (${slots.join(', ')})`);
+      } else {
+        lines.push(`Icon sheet (${key}): ${slots.length} slots`);
+      }
+      break;
+    }
     case 'ui': {
-      lines.push(key === 'title' ? 'Title screen background' : `UI image (${key})`);
+      lines.push(key === 'battle-frame' ? 'Battle UI frame (480×320 overlay, transparent centre)' : key === 'title' ? 'Title screen background' : `UI image (${key})`);
       break;
     }
     case 'prop': {
@@ -90,8 +109,9 @@ export async function renderAssetsPage(root: HTMLElement, ctx: EditorContext): P
         <button class="btn btn-primary" type="button" id="asset-upload-btn" data-testid="asset-upload-btn">Upload</button>
         <button class="btn" type="button" id="asset-sync" data-testid="asset-sync">Sync manifest</button>
       </div>
-      <div class="preview-note">New files are added to data/art-manifest.json automatically. Replacing an image keeps its asset id, so the game uses it with no code changes. Run <span class="mono">npm run art:check</span> after swapping art by hand.</div>
+      <div class="preview-note">New files are added to data/art-manifest.json automatically. Replacing an image keeps its asset id, so the game uses it with no code changes. Run <span class="mono">npm run art:check</span> and <span class="mono">npm run style:check</span> after swapping art by hand. Each card shows its off-palette share, outline colour and style flags from <span class="mono">data/palette.json</span>.</div>
     </div>
+    <div class="card card-pad palette-card" id="asset-palette" data-testid="asset-palette" style="margin-bottom:14px"></div>
     <div id="asset-notice"></div>
     <div class="toolbar-row">
       <div class="search-box"><input type="search" id="asset-search" data-testid="asset-search" placeholder="Filter by file, asset id or where it is used…" value="${esc(searchQuery)}"></div>
@@ -101,8 +121,43 @@ export async function renderAssetsPage(root: HTMLElement, ctx: EditorContext): P
     <div class="asset-grid" id="asset-grid" data-testid="asset-grid"></div>`;
 
   const grid = qs<HTMLElement>(root, '#asset-grid')!;
+  const paletteEl = qs<HTMLElement>(root, '#asset-palette')!;
   const noticeEl = qs<HTMLElement>(root, '#asset-notice')!;
   const statusEl = qs<HTMLElement>(root, '#asset-art-status')!;
+
+  function renderPalette(): void {
+    const pal = lastPalette;
+    const colors: any[] = Array.isArray(pal?.colors) ? pal.colors : [];
+    const sc = lastStyleCheck;
+    const sum = sc?.summary;
+    paletteEl.innerHTML = `
+      <div class="card-kicker">Master palette · <span class="mono">data/palette.json</span></div>
+      ${colors.length
+        ? `<div class="palette-strip" data-testid="palette-strip">${colors
+            .map((c, i) => `<span class="palette-swatch" data-testid="palette-swatch-${i}" data-hex="${esc(c.hex)}" style="background:${esc(c.hex)}" title="${esc(c.hex)} · ${esc(c.name || '')} — ${esc(c.role || '')}"></span>`)
+            .join('')}</div>`
+        : '<div class="dim small">Palette data/palette.json is missing or unreadable.</div>'}
+      <div class="palette-note" data-testid="palette-summary">${colors.length ? `${colors.length} colours · outline <span class="mono">${esc(pal?.outline || 'n/a')}</span>` : ''}${
+        sum ? ` · style check: <strong data-testid="palette-style-errors">${sum.errors}</strong> error${sum.errors === 1 ? '' : 's'}, <strong data-testid="palette-style-warnings">${sum.warnings}</strong> warning${sum.warnings === 1 ? '' : 's'} · ${sum.imagesWithOffPalette} image${sum.imagesWithOffPalette === 1 ? '' : 's'} with off-palette colours` : ''
+      }</div>`;
+  }
+
+  function styleBadgesHtml(img: AssetImage): string {
+    const sc = (lastStyleCheck?.images || []).find((i: any) => i.rel === img.rel);
+    if (!sc) return '';
+    if (sc.decodable === false) return '<span class="badge">Not analysed</span>';
+    const badges: string[] = [];
+    const offCls = sc.offPalettePixels > 0 ? 'badge-gold' : 'badge-green';
+    badges.push(`<span class="badge ${offCls}" data-testid="asset-offpalette-${tid(img.rel)}" title="Opaque pixels that are not in data/palette.json">${sc.offPalettePct}% off-palette</span>`);
+    if (sc.outlineHex) {
+      const ok = sc.outlineMatches === true;
+      badges.push(`<span class="badge ${ok ? 'badge-green' : 'badge-gold'}" data-testid="asset-outline-${tid(img.rel)}" title="Most common dark colour on the border of transparency">outline ${esc(sc.outlineHex)}</span>`);
+    }
+    if (sc.smoothGradient) badges.push(`<span class="badge badge-gold" data-testid="asset-smooth-${tid(img.rel)}" title="Smooth shading or gradients: ${sc.gradientPct}% gradient, ${sc.uniqueColours} colours">gradient</span>`);
+    if (sc.mixedDensity) badges.push(`<span class="badge badge-gold" data-testid="asset-mixed-${tid(img.rel)}" title="${sc.paintedBlockPct}% painted blocks, ${sc.flatBlockPct}% flat blocks">mixed density</span>`);
+    if (sc.semiAlphaPct > 2) badges.push(`<span class="badge badge-gold" data-testid="asset-soft-${tid(img.rel)}" title="${sc.partialAlphaPixels} semi-transparent pixels">soft edges</span>`);
+    return badges.join('');
+  }
 
   function refreshNotice(): void {
     if (!noticeState) {
@@ -121,6 +176,8 @@ export async function renderAssetsPage(root: HTMLElement, ctx: EditorContext): P
     try {
       const res = await getJson('/api/checks');
       lastArtCheck = res.artCheck || null;
+      lastStyleCheck = res.styleCheck || null;
+      lastPalette = res.palette || (ctx.store.data as any)?.palette || null;
       (ctx.store as any).bundle; // store reference kept for usage lookups
       const errs = (lastArtCheck?.errors || []) as any[];
       const real = errs.filter((e) => e.severity === 'error').length;
@@ -152,8 +209,8 @@ export async function renderAssetsPage(root: HTMLElement, ctx: EditorContext): P
     const typeText = img.size?.type ? String(img.size.type).toUpperCase() : (img.rel.split('.').pop() || '').toUpperCase();
     const assetLines = assets
       .map((a) => {
-        const frame = a.kind === 'tileset' || a.kind === 'sprite' || a.kind === 'enemy' || a.kind === 'prop'
-          ? `${a.frameWidth}×${a.frameHeight} · grid ${a.columns}×${a.rows}${a.kind === 'prop' ? ` · cell (${a.col ?? 0}, ${a.row ?? 0})` : ''}${a.kind === 'enemy' ? ` · ${a.frameCount || 1} frame${Number(a.frameCount) === 1 ? '' : 's'} · cell (${a.col ?? 0}, ${a.row ?? 0})` : ''}${a.kind === 'sprite' ? ` · ${a.columns} frame${Number(a.columns) === 1 ? '' : 's'}/direction` : ''} · anchor ${a.anchor?.x ?? '?'},${a.anchor?.y ?? '?'}`
+        const frame = a.kind === 'tileset' || a.kind === 'sprite' || a.kind === 'enemy' || a.kind === 'prop' || a.kind === 'icons'
+          ? `${a.frameWidth}×${a.frameHeight} · grid ${a.columns}×${a.rows}${a.kind === 'prop' ? ` · cell (${a.col ?? 0}, ${a.row ?? 0})` : ''}${a.kind === 'enemy' ? ` · ${a.frameCount || 1} frame${Number(a.frameCount) === 1 ? '' : 's'} · cell (${a.col ?? 0}, ${a.row ?? 0})` : ''}${a.kind === 'sprite' ? ` · ${a.columns} frame${Number(a.columns) === 1 ? '' : 's'}/direction` : ''}${a.kind === 'icons' ? ` · ${(a.slots || []).length} slots` : ''} · anchor ${a.anchor?.x ?? '?'},${a.anchor?.y ?? '?'}`
           : `${a.frameWidth}×${a.frameHeight} · anchor ${a.anchor?.x ?? '?'},${a.anchor?.y ?? '?'}`;
         const uses = assetUsage(ctx, a);
         return `<div style="margin-bottom:5px"><span class="badge badge-blue">${esc(a.kind)}.${esc(a.key)}</span> <span class="dim small">${esc(frame)}</span><div>${uses.map((u) => esc(u)).join('<br>')}</div></div>`;
@@ -169,6 +226,7 @@ export async function renderAssetsPage(root: HTMLElement, ctx: EditorContext): P
           <span class="badge">${esc(typeText)}</span>
           <span class="badge">${esc(fmtBytes(img.bytes))}</span>
           ${tracked ? '' : '<span class="badge badge-red">Not in manifest</span>'}
+          ${styleBadgesHtml(img)}
         </div>
         <div class="asset-usage" data-testid="asset-usage-${tid(img.rel)}">
           ${tracked ? assetLines : '<strong>Untracked image.</strong> Not listed in data/art-manifest.json yet. Use “Sync manifest” to register it.'}
@@ -201,8 +259,9 @@ export async function renderAssetsPage(root: HTMLElement, ctx: EditorContext): P
 
   async function refreshAll(): Promise<void> {
     await loadImages();
-    renderGrid();
     await checkArt();
+    renderPalette();
+    renderGrid();
   }
 
   async function afterUpload(saved: any, added: string[], replaced: boolean): Promise<void> {

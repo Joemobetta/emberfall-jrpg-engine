@@ -165,6 +165,11 @@ export class Game {
     return this.db.maps[this.state.mapId] || this.db.maps[this.db.project.start.mapId];
   }
 
+  /** True when an art file loaded; missing files fall back to flat palette placeholders. */
+  assetAvailable(src: string | null | undefined): boolean {
+    return this.renderer.hasImage(src);
+  }
+
   // -------------------------------------------------------------------------
   // Boot
   // -------------------------------------------------------------------------

@@ -219,16 +219,6 @@ select:focus-visible {
   font-size: 0.72em;
 }
 
-.coin {
-  width: 0.72em;
-  height: 0.72em;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #ffe9a8, #e2a640 65%, #8f5f1f);
-  display: inline-block;
-  box-shadow: inset 0 0 0 0.08em rgba(80, 45, 0, 0.5);
-  flex: 0 0 auto;
-}
-
 .card-kicker {
   font-size: 0.64em;
   letter-spacing: 0.2em;
@@ -975,15 +965,6 @@ select:focus-visible {
   text-transform: uppercase;
 }
 
-.pause-crystal {
-  width: 1.5em;
-  height: 1.9em;
-  background: linear-gradient(135deg, #9de9ff, #4e8cff 55%, #8d5cff);
-  clip-path: polygon(50% 0, 100% 32%, 78% 100%, 22% 100%, 0 32%);
-  filter: drop-shadow(0 0 0.35em rgba(110, 190, 255, 0.7));
-  flex: 0 0 auto;
-}
-
 .pause-tab {
   font: inherit;
   text-align: left;
@@ -1298,20 +1279,6 @@ select:focus-visible {
   background: rgba(240, 199, 126, 0.07);
 }
 
-.row-icon {
-  width: 2.2em;
-  height: 2.2em;
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  border-radius: 0.35em;
-  background: linear-gradient(145deg, #4c3a82, #251a4a);
-  border: 1px solid rgba(240, 199, 126, 0.3);
-  font-family: Georgia, 'Times New Roman', serif;
-  font-weight: 700;
-  color: var(--gold-bright);
-}
-
 .row-main {
   flex: 1;
   min-width: 8em;
@@ -1432,7 +1399,7 @@ select:focus-visible {
 
 .spirit-card {
   display: grid;
-  grid-template-columns: 3.1em 1fr 9.2em;
+  grid-template-columns: minmax(0, 1fr) 9.2em;
   gap: 0.65em;
   align-items: center;
   background: linear-gradient(135deg, rgba(34, 25, 68, 0.95), rgba(14, 10, 32, 0.95));
@@ -1441,21 +1408,6 @@ select:focus-visible {
   border-color: color-mix(in srgb, var(--el, #b27cff) 35%, rgba(255, 255, 255, 0.1));
   border-radius: 0.45em;
   padding: 0.55em 0.65em;
-}
-
-.spirit-orb {
-  width: 2.8em;
-  height: 2.8em;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.55), transparent 45%), radial-gradient(circle at 50% 55%, var(--el, #b27cff), #1c1236 78%);
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  box-shadow: 0 0 0.9em rgba(178, 124, 255, 0.35);
-  font-family: Georgia, 'Times New Roman', serif;
-  font-weight: 900;
-  color: #fff;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
 }
 
 .spirit-info {
@@ -1736,6 +1688,14 @@ select:focus-visible {
   background: rgba(240, 199, 126, 0.1);
 }
 
+.equip-option-name {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
 .equip-option strong {
   font-size: 0.72em;
   color: #fff3da;
@@ -1869,22 +1829,6 @@ select:focus-visible {
   gap: 0.8em;
   align-items: center;
   margin-bottom: 0.8em;
-}
-
-.savepoint-crystal {
-  width: 2.6em;
-  height: 3.5em;
-  flex: 0 0 auto;
-  background: linear-gradient(135deg, #c7f4ff, #54a8ff 50%, #9a6bff);
-  clip-path: polygon(50% 0, 100% 30%, 78% 100%, 22% 100%, 0 30%);
-  filter: drop-shadow(0 0 0.6em rgba(110, 190, 255, 0.75));
-  animation: crystalFloat 3s ease-in-out infinite;
-}
-
-@keyframes crystalFloat {
-  50% {
-    transform: translateY(-0.22em);
-  }
 }
 
 /* Shop */
@@ -2129,6 +2073,8 @@ select:focus-visible {
 }
 
 .battle-top {
+  position: relative;
+  z-index: 2;
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
@@ -2438,6 +2384,14 @@ select:focus-visible {
   background: rgba(255, 255, 255, 0.035);
   box-shadow: none;
   align-items: flex-start;
+}
+
+.bb-top {
+  display: flex;
+  align-items: center;
+  gap: 0.32em;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .bb-label {
@@ -2797,14 +2751,6 @@ select:focus-visible {
   color: #a79fc4;
 }
 
-.loading-glyph {
-  width: 2.6em;
-  height: 3.4em;
-  background: linear-gradient(135deg, #ffe4a8, #ff8a4c 45%, #a94a2b);
-  clip-path: polygon(50% 0, 100% 30%, 78% 100%, 22% 100%, 0 30%);
-  animation: crystalFloat 2.2s ease-in-out infinite;
-  filter: drop-shadow(0 0 0.7em rgba(255, 150, 80, 0.7));
-}
 
 .loading-error {
   font-size: 0.7em;
@@ -3152,4 +3098,70 @@ kbd {
   .lore-entry {
     max-height: 14em;
   }
+}
+
+
+/* ---------------------------------------------------------------------- */
+/* Art-slot icons, prop icons and the battle frame                        */
+/* Manifest-driven (icons.items, icons.commands, ui.battle-frame); flat   */
+/* palette fallbacks when a slot or file is missing. No other art style. */
+/* ---------------------------------------------------------------------- */
+.icon {
+  display: inline-block;
+  flex: 0 0 auto;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  vertical-align: middle;
+}
+
+.icon-sprite {
+  background-color: transparent;
+}
+
+.icon-flat {
+  box-sizing: border-box;
+  border: 0.12em solid #0f1031;
+  border-radius: 0.2em;
+  background-clip: padding-box;
+}
+
+.prop-icon {
+  display: inline-block;
+  flex: 0 0 auto;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  vertical-align: middle;
+}
+
+.prop-flat {
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  border-radius: 0;
+}
+
+.btn .icon,
+.hud-btn .icon {
+  margin-right: 0.35em;
+  vertical-align: -0.25em;
+}
+
+.battle-frame {
+  position: absolute;
+  inset: 0;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  pointer-events: none;
+  z-index: 1;
+  image-rendering: pixelated;
+}
+
+.battle-frame-fallback {
+  box-sizing: border-box;
+  border: 0.3em solid #0f1031;
+  box-shadow: inset 0 0 0 0.14em #a06733;
+}
+
+.kv-name {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
 }

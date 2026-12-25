@@ -316,10 +316,21 @@ See [ART_SPEC.md](ART_SPEC.md) for sizes, layouts, anchors and the manifest sche
 
 ![Assets page](screenshots/editor-assets.jpg)
 
-- The grid lists every image under `public/assets/` (30 in the demo: Navi's art pack, including the 12
-  Bogey sheets `sprites/enemies-bogey/enemies-bogey-01.png` … `-12.png`) with its preview, pixel size,
-  file size and manifest asset ids. Each Bogey sheet card lists its 8 `enemy.mon-b*` assets and the
-  tier usage line.
+- The grid lists every image under `public/assets/` (34 in the demo: Navi's art pack, including the 12
+  Bogey sheets `sprites/enemies-bogey/enemies-bogey-01.png` … `-12.png`, plus the 4 new slot files
+  `bg/battle.png`, `icons/items.png`, `icons/commands.png` and `ui/battle-frame.png`) with its preview,
+  pixel size, file size, manifest asset ids and style badges from `npm run style:check`. Each Bogey
+  sheet card lists its 8 `enemy.mon-b*` assets and the tier usage line.
+- The **Master palette** card shows the 32 colours of `data/palette.json` as a swatch strip (hover for
+  hex, name and role) with the outline colour and the style check summary (errors, warnings, images
+  with off-palette colours).
+- Each image card shows its **off-palette share** (`0% off-palette` … `100% off-palette`), the dark
+  **outline colour** found on its edges (`outline #0f1031` when it matches the palette outline) and
+  style flags: `gradient`, `mixed density`, `soft edges`. These are warnings, not errors, until
+  Navi's unified pack lands.
+- New slot usage lines: `bg.battle` = battle scene background; `icons.items` = 16 of 16 item,
+  equipment and tool entries mapped; `icons.commands` = 8 battle command slots; `ui.battle-frame` =
+  battle UI frame overlay.
 - The **Used by** chips show where each image is used, for example "Hero portrait: Rin",
   "Hero sprite: Rin, follower, battle", "Tileset for town and dungeon" or "Title backdrop".
 - Search by file, asset id or usage text.
@@ -333,15 +344,22 @@ See [ART_SPEC.md](ART_SPEC.md) for sizes, layouts, anchors and the manifest sche
 
 ![Project checks page](screenshots/editor-checks.jpg)
 
-- **Validation** checks all 20 JSON files (characters, classes, abilities, items, equipment, tools,
+- **Validation** checks all 21 JSON files (characters, classes, abilities, items, equipment, tools,
   enemies, encounters, shops, spirits, summons, lore, NPCs, dialogues, story, project, maps,
-  art-manifest and legacy manifest). Errors are grouped by file and field, for example
+  art-manifest, legacy manifest and `palette.json`). Errors are grouped by file and field, for example
   `npcs.json · dialogue.default: Unknown dialogue "…"`. Fix the listed field in its page and refresh.
+  It also warns when a data item/equipment/tool id has no slot in `icons.items` or when a battle
+  command has no slot in `icons.commands`.
 - **Round trip** loads every JSON file, saves it again through the same writer the editor uses,
   reloads it and compares it to the original. The result table lists each file as `pass` or `fail`.
-  The demo passes **20 of 20 files**.
+  The demo passes **21 of 21 files**.
 - **Art manifest** compares `data/art-manifest.json` with the files in `public/assets/`: assets
   checked, images on disk, errors and warnings.
+- **Style check** shows `data/palette.json` versus every PNG: palette colours and outline, images
+  scanned, images with off-palette pixels, smooth gradients, mixed pixel density, soft edges and a
+  consistent dark outline. Errors block the check (missing palette, wrong size, wrong grid,
+  unregistered image); off-palette colours and style flags are warnings. Run `npm run style:check` for
+  the full per-image report.
 - **Refresh** reloads the checks from the server.
 
 The same checks are available from the command line:

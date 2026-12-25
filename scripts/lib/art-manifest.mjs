@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 
-export const ART_KINDS = ['tileset', 'sprite', 'portrait', 'prop', 'enemy', 'ui', 'image'];
+export const ART_KINDS = ['tileset', 'bg', 'sprite', 'portrait', 'prop', 'icons', 'enemy', 'ui', 'image'];
 export const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg']);
 export const DIR_ORDER = { down: 0, left: 1, right: 2, up: 3 };
 
@@ -195,7 +195,7 @@ export function createArtManifestFromLegacy(legacy, assetsDir) {
   return { version: 2, tileSize: legacy.tileSize || 32, assets: sortAssets(assets) };
 }
 
-function sortAssets(assets) {
+export function sortAssets(assets) {
   const out = {};
   for (const id of Object.keys(assets).sort((a, b) => {
     const ka = ART_KINDS.indexOf(assets[a].kind);
@@ -207,10 +207,12 @@ function sortAssets(assets) {
 }
 
 /** Build the runtime manifest shape consumed by Renderer / overlays / UIManager. */
-export function buildRuntimeManifest(art) {
+export function buildRuntimeManifest(art, palette = null) {
   const tilesets = {};
+  const backgrounds = {};
   const sprites = {};
   const portraits = {};
+  const icons = {};
   const enemies = {};
   const ui = {};
   const propTiles = {};
@@ -228,6 +230,29 @@ export function buildRuntimeManifest(art) {
           anchor, tiles: def.tiles || {},
         };
         break;
+      case 'bg':
+        backgrounds[key] = {
+          src: def.path, frameWidth: def.frameWidth, frameHeight: def.frameHeight,
+          columns: 1, rows: 1, anchor,
+        };
+        break;
+      case 'icons': {
+        const columns = def.columns || 8;
+        const slots = {};
+        const slotNames = [];
+        (Array.isArray(def.slots) ? def.slots : []).forEach((name, index) => {
+          if (typeof name !== 'string' || !name || slots[name]) return;
+          slots[name] = { index, col: index % columns, row: Math.floor(index / columns) };
+          slotNames.push(name);
+        });
+        icons[key] = {
+          src: def.path, label: def.label || key,
+          frameWidth: def.frameWidth, frameHeight: def.frameHeight,
+          columns, rows: def.rows, frameCount: def.frameCount,
+          slots, slotNames,
+        };
+        break;
+      }
       case 'sprite': {
         const columns = def.columns || 4;
         sprites[key] = {
@@ -274,12 +299,14 @@ export function buildRuntimeManifest(art) {
         break;
     }
   }
-  return {
+  const out = {
     version: 2,
     tileSize: art?.tileSize || 32,
     tilesets,
+    backgrounds,
     sprites,
     portraits,
+    icons,
     props: propPrimary
       ? {
           src: propPrimary.path,
@@ -293,6 +320,14 @@ export function buildRuntimeManifest(art) {
     ui,
     audio: { music: {}, sfx: {} },
   };
+  if (palette && Array.isArray(palette.colors)) {
+    out.palette = {
+      name: palette.name || 'palette',
+      outline: palette.outline || null,
+      colors: palette.colors.map((c) => ({ hex: c.hex, name: c.name || c.hex, role: c.role || '', family: c.family || '' })),
+    };
+  }
+  return out;
 }
 
 /** Validate an art manifest object against files in assetsDir. */
@@ -346,7 +381,7 @@ export function checkArtManifest(art, { assetsDir, file = 'art-manifest.json' } 
           if (!Number.isInteger(Number(a.frameCount)) || Number(a.frameCount) < 1) {
             err(`${f}.frameCount`, 'frameCount must be a positive integer.');
           } else {
-            if (a.kind === 'sprite' || a.kind === 'tileset') {
+            if (a.kind === 'sprite' || a.kind === 'tileset' || a.kind === 'icons') {
               if (Number(a.frameCount) !== Number(a.columns) * Number(a.rows)) {
                 err(`${f}.frameCount`, `${a.kind} frameCount must equal columns x rows (${Number(a.columns) * Number(a.rows)}).`);
               }
@@ -412,6 +447,32 @@ export function checkArtManifest(art, { assetsDir, file = 'art-manifest.json' } 
       }
       if (a.tier !== undefined && typeof a.tier !== 'string') err(`${f}.tier`, 'tier must be a string such as "Common".');
     }
+    if (a.kind === 'bg') {
+      if (Number(a.columns) !== 1 || Number(a.rows) !== 1 || Number(a.frameCount) !== 1) {
+        err(`${f}.columns`, 'A bg asset is one full image: columns, rows and frameCount must all be 1.');
+      }
+    }
+    if (a.kind === 'icons') {
+      if (Number(a.frameWidth) !== Number(a.frameHeight)) {
+        err(`${f}.frameWidth`, `Icon cells must be square (got ${a.frameWidth}x${a.frameHeight}).`);
+      }
+      const slots = a.slots;
+      if (slots === undefined || (Array.isArray(slots) && slots.length === 0)) {
+        err(`${f}.slots`, 'No icon slots mapped. List slot names in grid order so data files can point at a cell.', 'warning');
+      } else if (!Array.isArray(slots)) {
+        err(`${f}.slots`, 'slots must be a list of names in grid order.');
+      } else {
+        const seenSlots = new Set();
+        const maxCells = Number(a.columns) * Number(a.rows);
+        if (slots.length > maxCells) err(`${f}.slots`, `slots lists ${slots.length} names but the grid has ${maxCells} cells.`);
+        slots.forEach((name, i) => {
+          if (typeof name !== 'string' || !name.trim()) err(`${f}.slots[${i}]`, 'Each slot must be a non-empty name.');
+          else if (/\s/.test(name)) err(`${f}.slots[${i}]`, `Slot name "${name}" must not contain spaces.`);
+          else if (seenSlots.has(name)) err(`${f}.slots[${i}]`, `Duplicate icon slot "${name}".`);
+          else seenSlots.add(name);
+        });
+      }
+    }
     if (a.kind === 'tileset') {
       const tiles = a.tiles || {};
       if (!Object.keys(tiles).length) err(`${f}.tiles`, 'Tileset has no tile definitions.', 'warning');
@@ -471,6 +532,21 @@ export function syncArtManifest(art, { assetsDir } = {}) {
         frameWidth: 32, frameHeight: 48, columns: 4, rows: 4, frameCount: 16,
         rowOrder: ['down', 'left', 'right', 'up'], animFrames: [0, 1, 2, 3],
         anchor: { x: 0.5, y: 1 },
+      };
+    } else if (dir === 'bg') {
+      asset = {
+        kind: 'bg', key: base, label: base, path: img.path,
+        frameWidth: size.width || 480, frameHeight: size.height || 320, columns: 1, rows: 1, frameCount: 1,
+        anchor: { x: 0.5, y: 0.5 },
+      };
+    } else if (dir === 'icons') {
+      const cell = 32;
+      const c = size.width && size.width % cell === 0 ? size.width / cell : 8;
+      const r = size.height && size.height % cell === 0 ? size.height / cell : 1;
+      asset = {
+        kind: 'icons', key: base, label: base, path: img.path,
+        frameWidth: cell, frameHeight: cell, columns: c, rows: r, frameCount: c * r,
+        slots: [], anchor: { x: 0, y: 0 },
       };
     } else if (dir === 'tilesets') {
       const cols = 8;

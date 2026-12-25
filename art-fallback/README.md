@@ -7,6 +7,12 @@ never serves them.
 Navi's art pack replaced every file in `public/assets/` (and added the 12 enemy sheets under
 `public/assets/sprites/enemies-bogey/`). The art manifest ids did not change.
 
+This folder is **not** a runtime fallback and is not part of the build. If a slot file goes
+missing, the game draws a flat shape from `data/palette.json` instead (see `docs/STYLE_GUIDE.md`).
+The four new slots (`bg/battle.png`, `icons/items.png`, `icons/commands.png`,
+`ui/battle-frame.png`) are not in this folder; their flat palette placeholders are redrawn with
+`npm run art:slots`.
+
 ## Restore the placeholders
 
 From the project root:

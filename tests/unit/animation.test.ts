@@ -265,7 +265,7 @@ describe('enemy animation — frame counts come from the manifest', () => {
     expect(check.errors.some((e: any) => e.field === 'assets.enemy.badtier.tier')).toBe(true);
   });
 
-  it('live manifest: 99 enemies (3 demo + 96 Bogey pack), 12 Bogey sheets, 30 images, 131 assets', () => {
+  it('live manifest: 99 enemies (3 demo + 96 Bogey pack), 12 Bogey sheets, 34 images, 135 assets', () => {
     const art = readJson('data/art-manifest.json');
     const runtime = buildRuntimeManifest(art) as Manifest;
     const keys = Object.keys(runtime.enemies);
@@ -292,8 +292,8 @@ describe('enemy animation — frame counts come from the manifest', () => {
     const check = checkArtManifest(art, { assetsDir: ASSETS_DIR });
     expect(check.ok).toBe(true);
     expect(check.untracked).toEqual([]);
-    expect(check.imagesOnDisk).toBe(30);
-    expect(check.assetsChecked).toBe(131);
+    expect(check.imagesOnDisk).toBe(34);
+    expect(check.assetsChecked).toBe(135);
   });
 
   it('marks enemy attacks in battle events so the UI can play the attack frames', () => {
