@@ -85,6 +85,7 @@ export class EditorStore {
     if (name === 'story') return { story: this.data.story };
     if (name === 'lore') return { entries: this.data.lore };
     if (name === 'npcs') return { npcs: this.data.npcs };
+    if (name === 'enemies') return { enemies: this.data.enemies };
     if (name === 'dialogues') return { dialogues: this.data.dialogues };
     if (name === 'art-manifest') return this.art;
     if (name.startsWith('maps/')) return this.maps[name.slice('maps/'.length)];

@@ -1,8 +1,8 @@
 # World Building Guide — Aurelith Editor (Stage 2)
 
 This guide shows how to build the world of **Emberfall** with the desktop editor: heroes and classes,
-story scenes, lore, NPCs, and art. The editor writes plain JSON files under `data/`. The game reads those
-files directly, so a change saved in the editor is live on the next page load or test play.
+story scenes, lore, NPCs, enemies, and art. The editor writes plain JSON files under `data/`. The game
+reads those files directly, so a change saved in the editor is live on the next page load or test play.
 
 No coding is needed. The same server hosts the game and the editor.
 
@@ -33,6 +33,7 @@ browser URL as the game, with hash routes:
 | Story | `/editor.html#/story` |
 | Lore | `/editor.html#/lore` |
 | NPCs | `/editor.html#/npcs` |
+| Enemies | `/editor.html#/enemies` |
 | Assets | `/editor.html#/assets` |
 | Project checks | `/editor.html#/checks` |
 
@@ -273,14 +274,52 @@ fallback.
 Press **Save NPC** to write `data/npcs.json` and sync the map entity. The game shows the edited name,
 sprite, position and dialogue immediately after a reload or test play.
 
-## 7. Assets
+## 7. Enemies
+
+The **Enemies** page edits the enemy records in `data/enemies.json` and lets you pick any registered
+enemy sprite from `data/art-manifest.json`. The demo has three enemies: **Moss Slime** (`moss_slime`),
+**Gloom Bat** (`gloom_bat`) and the boss **The Hollow Bellringer** (`hollow_bellringer`).
+
+![Enemies page](screenshots/editor-enemies.jpg)
+
+### Enemy record
+
+- The **roster** on the left lists the three demo enemies with their sprite preview. Select one to
+  edit it, or press **+ New enemy** to create a draft record.
+- The record fields are **Name**, **Element** (`ember`, `tide`, `moss`, `gale`), **Level**, **EXP**,
+  **Gold**, **Max HP**, **ATK**, **DEF**, **SPD** and **Description**. The **Enemy id** is fixed when
+  the record is created (it is used by encounters and map triggers).
+- The header chips show the selected sprite key, the art `tier` of that sprite (for example `Common`
+  for a Bogey monster) and `Boss` for a boss record.
+- A new enemy gets valid starting values (level 1, the first unused name and a free id) so it passes
+  validation as soon as you save it.
+
+### Enemy sprite picker
+
+- The **Enemy sprite picker** shows **every registered enemy** in the art manifest: the 3 demo
+  enemies, the **96 Bogey pack monsters** (`enemy.mon-b*`) and any other animated enemy sheet.
+- Each option shows a preview of its cell, the monster name, the sprite key and its tier badge.
+  The counter reads `99 of 99 registered enemies` with the demo art.
+- **Search** matches name, key, tier or sheet path (for example `Cloudmite`, `mon-b001-01`, `Mythic`
+  or `bogey-01`). The **tier** list filters Common, Uncommon, Rare, Epic, Legendary and Mythic.
+- The preview line under the picker shows the selected sprite key, its label and where else it is
+  used (another enemy record or a map trigger marker).
+- Picking a sprite only changes the record's `sprite` key. It does **not** add the monster to the
+  demo story, and it does **not** change the three demo enemies unless you edit them.
+
+Press **Save enemy** to write `data/enemies.json`. To meet a new enemy in battle, add its id to an
+encounter in `data/encounters.json` (see [DATA_FORMATS.md](DATA_FORMATS.md#enemiesjson-and-encountersjson)).
+
+## 8. Assets
 
 See [ART_SPEC.md](ART_SPEC.md) for sizes, layouts, anchors and the manifest schema.
 
 ![Assets page](screenshots/editor-assets.jpg)
 
-- The grid lists every image under `public/assets/` (18 in the demo) with its preview, pixel size,
-  file size and manifest asset ids.
+- The grid lists every image under `public/assets/` (30 in the demo: Navi's art pack, including the 12
+  Bogey sheets `sprites/enemies-bogey/enemies-bogey-01.png` … `-12.png`) with its preview, pixel size,
+  file size and manifest asset ids. Each Bogey sheet card lists its 8 `enemy.mon-b*` assets and the
+  tier usage line.
 - The **Used by** chips show where each image is used, for example "Hero portrait: Rin",
   "Hero sprite: Rin, follower, battle", "Tileset for town and dungeon" or "Title backdrop".
 - Search by file, asset id or usage text.
@@ -290,7 +329,7 @@ See [ART_SPEC.md](ART_SPEC.md) for sizes, layouts, anchors and the manifest sche
 - **Sync manifest** registers images that were copied into `public/assets/` outside the editor.
 - The **Manifest status** chip reports the result of the art check (`Manifest OK` or the error count).
 
-## 8. Project checks
+## 9. Project checks
 
 ![Project checks page](screenshots/editor-checks.jpg)
 
@@ -312,7 +351,7 @@ node scripts/art-manifest.mjs --check   # or: npm run art:check
 curl http://localhost:4173/api/checks
 ```
 
-## 9. Common tasks
+## 10. Common tasks
 
 ### Add a lore entry and link it from dialogue
 
@@ -353,12 +392,28 @@ curl http://localhost:4173/api/checks
 
 ### Replace hero art
 
-1. Prepare a 128×192 walk sheet and/or a 96×96 portrait (see [ART_SPEC.md](ART_SPEC.md)).
+1. Prepare a 128×192 walk sheet (4 frames per direction) and/or a 96×96 portrait (see
+   [ART_SPEC.md](ART_SPEC.md)). An 8-frame walk sheet is 256×192 and needs `columns: 8`,
+   `frameCount: 32` in `data/art-manifest.json`.
 2. **Assets → Replace** on `sprites/rin.png` and/or `portraits/rin.png`.
 3. Confirm the card shows **Manifest OK** and open the game to check the map sprite, dialogue portrait
    and pause menu.
 
-## 10. Troubleshooting
+### Create a new enemy with a Bogey monster
+
+1. **Enemies → + New enemy**. Give it a **Name** and pick stats.
+2. In the **Enemy sprite picker**, filter **tier** = `Mythic` (or search `bogey-01`) and click a
+   monster preview. The sprite key and label update under the picker.
+3. Press **Save enemy**. The new record is written to `data/enemies.json`; the three demo enemies stay
+   unchanged. Check the new enemy id in **Project checks** if you want to use it in an encounter.
+
+### Restore the old placeholder art
+
+The live art is Navi's pack. The old generated placeholder PNGs are kept in `art-fallback/` (outside
+`public/assets/`). Run `npm run art:restore-fallback` to copy them back over `public/assets/` and run
+the art check. The 12 Bogey sheets and their 96 entries stay in place.
+
+## 11. Troubleshooting
 
 | Symptom | Fix |
 | --- | --- |
@@ -369,6 +424,8 @@ curl http://localhost:4173/api/checks
 | Art preview is blank or shows an error | Run `npm run art:check`; the message gives the image size and expected grid. Re-upload with the correct dimensions. |
 | Upload succeeded but old picture shows | The preview URL uses a timestamp; refresh with Ctrl+F5. For uploaded files the production server reads `public/assets/` directly. |
 | Check says an image is not in the manifest | Click **Sync manifest** on the Assets page, or run `npm run art:sync`. |
+| "Enemy sprite … is not in the art manifest" | Pick a registered enemy in the **Enemies** page picker and save `data/enemies.json`. |
+| An enemy walk sheet frame count is wrong | Sprites must have 2–16 columns and 4 rows; set `columns`, `rows`, `frameCount` and `animFrames` in `data/art-manifest.json` to match the PNG. |
 
 For full file syntax see [DATA_FORMATS.md](DATA_FORMATS.md). For art sizes and manifests see
 [ART_SPEC.md](ART_SPEC.md). For server routes and engine structure see [ARCHITECTURE.md](ARCHITECTURE.md).

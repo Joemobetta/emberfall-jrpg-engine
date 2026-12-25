@@ -4,7 +4,7 @@ The project has four layers:
 
 1. **Pure engine** (`src/engine/*`) — all rules and state transitions. No DOM, no timers, no fetch. Unit-testable under Node.
 2. **Browser shell** (`src/game/*`) — canvas rendering, keyboard input, cutscene movement, DOM overlays, battle UI and browser debug hooks.
-3. **Desktop editor** (`editor.html`, `src/editor/*`) — a plain TypeScript + DOM single-page app at `/editor.html` with seven pages that edit the same JSON through `/api/data/*`.
+3. **Desktop editor** (`editor.html`, `src/editor/*`) — a plain TypeScript + DOM single-page app at `/editor.html` with eight pages (including **Enemies**) that edit the same JSON through `/api/data/*`.
 4. **Server + content + shared checks** (`server.mjs`, `data/`, `public/assets/`, `scripts/lib/*`) — serves the built game and editor, exposes the JSON content, asset and check APIs, derives the runtime manifest from `data/art-manifest.json`, and validates/round-trips every data file.
 
 ## Engine modules
@@ -21,6 +21,7 @@ The project has four layers:
 | `battle.ts` | Damage formula, affinities, buffs, turn order, party actions, enemy AI, round resolution, victory rewards, defeat, flee, auto-action helper. |
 | `events.ts` | Script interpreter (`runScript`, `runScene`) against an `EventContext` supplied by the host. |
 | `dialogue.ts` | Placeholder formatting (`{leader}`, `{gold}`), `[[label|lore_id]]` tokenizer and `formatDialogueTokens` (keeps lore tokens clickable). |
+| `animation.ts` | Pure frame selection from manifest frame counts: walk columns and the steady 320 ms walk cycle, enemy frame cells (row layout or `frames` list), idle loop and attack playback, and renderer source rectangles. |
 | `lore.ts` | Lore links, backlinks (from lore and dialogues), broken-link finder, search by text/category and tag collection. |
 | `npcs.ts` | NPC lookup, schedule/time-of-day checks and `npcDialogueFor` (conditional dialogue branches on flags, lore, variables and time). |
 
@@ -69,6 +70,12 @@ All living party members and living enemies are sorted by effective SPD (descend
 **EXP** (`expToNext`)
 
 `next = floor(base * level ^ power * multiplier)`; the demo uses `standard: base 16, power 1.35, maxLevel 30`. A hero's `exp` field stores total accumulated EXP. The boss gives 220 EXP, which takes every level-1 hero to level 4.
+
+**Animation** (`animation.ts`)
+
+Walk sheets read `columns` from the manifest (2–16 frames per direction, always 4 rows). `walkFrameColumn(def, timeMs, moving)` maps time to a column so one full loop always takes `WALK_CYCLE_MS = 320 ms` whatever the frame count; idle uses the first walk column. Running and walking share the same cycle.
+
+Enemy assets with `frameCount: 1` draw one cell, as before. With `frameCount > 1` (frames across a row) or a `frames` cell list, `enemyFrameAt`/`enemyFrameRect` loop the idle frames at `ENEMY_IDLE_FRAME_MS = 320 ms` per frame. When an attack start time is given, the attack frames (`attackFrames` or all frames) play once at `ENEMY_ATTACK_FRAME_MS = 90 ms` per frame, then the sprite returns to its idle loop. `idleFrames` and `attackFrames` are optional lists of indices into the frame list.
 
 ## Server (`server.mjs`)
 
@@ -124,7 +131,7 @@ Saving through the data API is the persistence path for the editor. The game its
 `runBattle(encounterId)` snapshots the party (for defeat retry), hides HUD/toasts, resets actors, sets mode `battle`, and hands control to `BattleUI`. `BattleUI` stores the engine `BattleState` on the game so the canvas keeps drawing the battle background and enemies behind DOM panels. It loops:
 
 1. For each living party member in party order, prompt for one action (nested pickers for abilities, items, tools, Aetherlings, summons and targets).
-2. Call `resolveRound(...)` once and animate the returned log events with short delays while updating enemy cards and party cards.
+2. Call `resolveRound(...)` once and animate the returned log events with short delays while updating enemy cards and party cards. Enemy attack log events carry `source` (the enemy uid); `BattleUI` sets `enemyAttack = { uid, start }` and passes it through `game.setBattleView(battle, targetUid, enemyAttack)` to `renderer.renderBattle(...)`, so that enemy plays its attack frames. The state is cleared at the end of the round.
 3. On `victory`: `awardVictory` adds EXP/gold, levels up, returns recovering spirits to Set, syncs stats, then show rewards and wait for **Continue**.
 4. On `fled`: settle recovering spirits and leave.
 5. On `defeat`: show **Retry Battle** (restore the pre-battle snapshot and rebuild the battle) or **Return to Title**.
@@ -151,8 +158,8 @@ Battle UI never computes damage or turn order; it only renders state and collect
 ### `renderer.ts`
 
 - Loads every image in the runtime manifest derived from `data/art-manifest.json` (`tilesets`, `sprites`, `portraits`, `props.tiles`, `enemies`, `ui`). No image paths or frame sizes are hard-coded.
-- Draws map layers from flat arrays, props from their own frame `src`/`col`/`row`/`anchor`, character frames from 4-direction sheets using `frameWidth`, `frameHeight`, `rowOrder` and `anchor`, the arrow trail for the Longbow, and the lighting pass. NPC entities with an `npcId` draw the NPC record's sprite.
-- Draws battle scenes procedurally (arches, floor ellipses, motes, ward aura, target bracket) and enemy sprites from the enemy sheet using the manifest frame, col/row, scale and anchor.
+- Draws map layers from flat arrays, props from their own frame `src`/`col`/`row`/`anchor`, character frames from 4-direction sheets using the manifest `columns`/`rows`, `rowOrder`, `anchor` and `animation.ts` (`walkFrameColumn` + `characterFrame`), the arrow trail for the Longbow, and the lighting pass. NPC entities with an `npcId` draw the NPC record's sprite.
+- Draws battle scenes procedurally (arches, floor ellipses, motes, ward aura, target bracket) and enemy sprites from their sheet frames using `enemyFrameRect` (single cell, idle loop, or attack playback when `enemyAttack` matches the enemy uid), `scale` and `anchor`. Map trigger markers with a `marker` enemy key draw the same enemy and its idle loop on the map.
 
 ### Debug hook
 
@@ -173,9 +180,11 @@ Battle UI never computes damage or turn order; it only renders state and collect
 
 ## Assets
 
-`scripts/generate-assets.mjs` contains a small PNG encoder (zlib + CRC) and pixel-drawing routines. It produces the 18 original PNGs under `public/assets/` (tileset, seven 4-direction character sheets, seven 96×96 portraits, prop sheet, enemy sheet, title painting), then writes the legacy `data/manifest.json`. Re-run `npm run assets` to restore the fallback art.
+`public/assets/` holds **Navi's art pack**: 30 image files — tileset, seven character walk sheets, seven 96×96 portraits, prop sheet, demo enemy sheet, title painting, and the 12 Bogey monster sheets under `public/assets/sprites/enemies-bogey/` (96 monsters).
 
-`data/art-manifest.json` (v2) is the canonical art manifest: 35 assets across those 18 image files, with kind, key, path, frame grid, anchor and kind-specific cells. `scripts/art-manifest.mjs` (`npm run art:check`, `npm run art:sync`, `--init`) and the editor's **Assets** page maintain it. See [ART_SPEC.md](ART_SPEC.md).
+The old code-generated placeholder set is kept in `art-fallback/` (18 PNGs + `README.md`), outside the served path. `scripts/generate-assets.mjs` contains a small PNG encoder (zlib + CRC) and pixel-drawing routines that produce those 18 PNGs and the legacy `data/manifest.json`; `npm run art:restore-fallback` copies `art-fallback/` back into `public/assets/` and runs `art:check`, and `npm run assets` redraws the placeholders in `public/assets/`. The 12 Bogey sheets and their manifest entries stay in place either way.
+
+`data/art-manifest.json` (v2) is the canonical art manifest: **131 assets** across those 30 image files (1 tileset, 7 sprites, 7 portraits, 16 props, 99 enemies, 1 UI image), with kind, key, path, frame grid, anchor and kind-specific cells. Sprites accept 2–16 columns × 4 rows; enemy assets may be single-frame (`frameCount: 1`) or animated (`frameCount > 1` across a row, or a `frames` list, with optional `idleFrames`/`attackFrames` and `tier`). `scripts/art-manifest.mjs` (`npm run art:check`, `npm run art:sync`, `--init`) and the editor's **Assets** page maintain it. See [ART_SPEC.md](ART_SPEC.md).
 
 `scripts/seed-demo.mjs` writes the Emberfall data files: project, characters, classes, abilities, items, equipment, tools, enemies, encounters, shops, spirits, summons, dialogues, story, 13 lore entries, 3 NPC records and both tile maps. It leaves `art-manifest.json` and `manifest.json` untouched.
 
@@ -183,8 +192,8 @@ Battle UI never computes damage or turn order; it only renders state and collect
 
 - `editor.html` loads `/src/editor/main.ts`; Vite builds it as a second HTML entry (`dist/editor.html`).
 - `src/editor/store.ts` loads `/api/data/*` and `/api/project` once, tracks dirty files, saves one file or all dirty files, and refreshes dependent state. `src/editor/api.ts` wraps the data, asset and check endpoints. `src/editor/ui.ts` holds shared helpers (`esc`, `field`, stat labels, lore categories, save notices).
-- Seven pages in `src/editor/pages/`: `characters.ts`, `classes.ts`, `story.ts`, `lore.ts`, `npcs.ts`, `assets.ts`, `checks.ts`. Each page renders into its own root element and saves through the same store.
+- Eight pages in `src/editor/pages/`: `characters.ts`, `classes.ts`, `story.ts`, `lore.ts`, `npcs.ts`, `enemies.ts`, `assets.ts`, `checks.ts`. Each page renders into its own root element and saves through the same store. The **Enemies** page edits `data/enemies.json` and builds its enemy sprite picker from every `enemy.<key>` asset in the manifest (99 with the demo and Bogey art), with cell previews, search and tier filter.
 - The editor mirrors the game formulas (character stat preview, NPC dialogue tree, lore links/backlinks) and uses engine helpers (`npcDialogueFor`, `searchLore`, `loreBacklinks`, `dialogueLoreBacklinks`); edits are checked with `validateProject` on the server.
-- Playwright coverage: `tests/e2e/editor.e2e.mjs` exercises all seven pages, the test-play flow and the game load confirmation, then restores `data/`.
+- Playwright coverage: `tests/e2e/editor.e2e.mjs` exercises all eight pages (including the Enemies picker and a new enemy with Bogey art), the test-play flow and the game load confirmation, then restores `data/`.
 
 Engine rules stay UI-agnostic; the editor and the game share types, checks and formulas.

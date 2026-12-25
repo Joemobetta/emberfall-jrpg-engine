@@ -54,9 +54,15 @@ export interface PropTilesDef {
   tiles: Record<string, { index: number; col?: number; row?: number; frameWidth?: number; frameHeight?: number; anchor?: AnchorPoint; src?: string }>;
 }
 
+export interface EnemyFrameCell {
+  col: number;
+  row: number;
+}
+
 export interface EnemySpriteDef {
   src: string;
   columns: number;
+  rows?: number;
   cell: number;
   col: number;
   row: number;
@@ -65,6 +71,10 @@ export interface EnemySpriteDef {
   frameWidth?: number;
   frameHeight?: number;
   frameCount?: number;
+  frames?: EnemyFrameCell[];
+  idleFrames?: number[];
+  attackFrames?: number[];
+  tier?: string;
   label?: string;
 }
 
@@ -103,6 +113,10 @@ export interface ArtAssetDef {
   col?: number;
   row?: number;
   scale?: number;
+  tier?: string;
+  frames?: EnemyFrameCell[];
+  idleFrames?: number[];
+  attackFrames?: number[];
   rowOrder?: Dir[];
   animFrames?: number[];
   tiles?: Record<string, TileDef>;

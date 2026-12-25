@@ -23,6 +23,7 @@ import {
   type StorageLike,
 } from '../engine/state';
 import { syncPartyStats } from '../engine/stats';
+import { walkFrameColumn } from '../engine/animation';
 import {
   attemptMove,
   directionFromDelta,
@@ -148,7 +149,7 @@ export class Game {
   private warpLockUntil = 0;
   private suppressEncounters = false;
   private stepsSinceBattle = 0;
-  private activeBattleView: { battle: EngineBattleState; targetUid: string | null } | null = null;
+  private activeBattleView: { battle: EngineBattleState; targetUid: string | null; enemyAttack: { uid: string; start: number } | null } | null = null;
   private lastFrame = 0;
   private storageBackend: StorageLike = {
     getItem: () => null,
@@ -248,6 +249,18 @@ export class Game {
   // -------------------------------------------------------------------------
   private charDef(id: string | undefined) {
     return id ? this.db.characters.find((c) => c.id === id) : undefined;
+  }
+
+  /** Walk-cycle frame column from the manifest (works for 2..16 frames per direction). */
+  private walkFrame(spriteId: string, now: number, moving: boolean): number {
+    return walkFrameColumn(this.db?.manifest?.sprites?.[spriteId], now, moving);
+  }
+
+  private entityWalkFrame(entityId: string, now: number, moving: boolean): number {
+    const ent = getEffectiveEntities(this.state, this.currentMap()).find((e) => e.id === entityId);
+    const npc = ent?.npcId ? this.db.npcs.find((n) => n.id === ent.npcId) : undefined;
+    const spriteId = npc?.sprite || ent?.sprite || 'shopkeep';
+    return this.walkFrame(spriteId, now, moving);
   }
 
   private trailingTile(map: GameMap, x: number, y: number, dir: Dir): { x: number; y: number } {
@@ -389,7 +402,7 @@ export class Game {
     const prevY = this.state.y;
     const res: MoveResult = attemptMove(this.db, this.state, map, dir);
     if (!res.moved) {
-      leader.frame = 0;
+      leader.frame = this.walkFrame(leader.spriteId, now, false);
       return;
     }
     const duration = this.running ? 108 : 170;
@@ -402,7 +415,7 @@ export class Game {
       start: now,
       duration,
     };
-    leader.frame = 1;
+    leader.frame = this.walkFrame(leader.spriteId, now, true);
     this.followerQueue.push({ x: prevX, y: prevY });
     if (this.followerQueue.length > 3) this.followerQueue.splice(0, this.followerQueue.length - 3);
     if (res.circuit) {
@@ -463,11 +476,11 @@ export class Game {
       const t = clamp((now - a.start) / a.duration, 0, 1);
       f.x = a.fromX + (a.toX - a.fromX) * t;
       f.y = a.fromY + (a.toY - a.fromY) * t;
-      f.frame = t < 1 ? 1 + (Math.floor(now / 90) % 2) : 0;
+      f.frame = this.walkFrame(f.spriteId, now, t < 1);
       if (t >= 1) {
         f.x = a.toX;
         f.y = a.toY;
-        f.frame = 0;
+        f.frame = this.walkFrame(f.spriteId, now, false);
         this.followerAnim = null;
       }
       return;
@@ -487,7 +500,7 @@ export class Game {
         start: now,
         duration: Math.max(70, this.lastStepDuration - 12),
       };
-      f.frame = 1;
+      f.frame = this.walkFrame(f.spriteId, now, true);
       break;
     }
   }
@@ -516,14 +529,14 @@ export class Game {
         leader.x = a.fromX + (a.toX - a.fromX) * t;
         leader.y = a.fromY + (a.toY - a.fromY) * t;
         leader.dir = this.state.direction;
-        leader.frame = t < 1 ? 1 + (Math.floor(now / 88) % 2) : 0;
+        leader.frame = this.walkFrame(leader.spriteId, now, t < 1);
       }
       if (t >= 1) {
         this.stepAnim = null;
         if (leader) {
           leader.x = a.toX;
           leader.y = a.toY;
-          leader.frame = 0;
+          leader.frame = this.walkFrame(leader.spriteId, now, false);
         }
         this.onStepFinished(now);
       }
@@ -547,12 +560,12 @@ export class Game {
         if (dir) {
           this.tryStep(dir, now);
           stepped = Boolean(this.stepAnim);
-          if (!stepped) leader.frame = 0;
+          if (!stepped) leader.frame = this.walkFrame(leader.spriteId, now, false);
         } else {
-          leader.frame = 0;
+          leader.frame = this.walkFrame(leader.spriteId, now, false);
         }
       } else {
-        leader.frame = 0;
+        leader.frame = this.walkFrame(leader.spriteId, now, false);
       }
     }
     this.updateFollower(now);
@@ -588,6 +601,7 @@ export class Game {
         this.state,
         now,
         this.activeBattleView.targetUid,
+        this.activeBattleView.enemyAttack,
       );
     }
     requestAnimationFrame(this.frame);
@@ -878,7 +892,7 @@ export class Game {
           x: fromX + (toX - fromX) * t,
           y: fromY + (toY - fromY) * t,
           dir,
-          frame: t < 1 ? 1 + (Math.floor(now / 90) % 2) : 0,
+          frame: this.entityWalkFrame(entityId, now, t < 1),
         };
         if (t < 1) requestAnimationFrame(tick);
         else resolve();
@@ -890,8 +904,12 @@ export class Game {
   // -------------------------------------------------------------------------
   // Battles
   // -------------------------------------------------------------------------
-  setBattleView(battle: EngineBattleState | null, targetUid: string | null): void {
-    this.activeBattleView = battle ? { battle, targetUid } : null;
+  setBattleView(
+    battle: EngineBattleState | null,
+    targetUid: string | null,
+    enemyAttack: { uid: string; start: number } | null = null,
+  ): void {
+    this.activeBattleView = battle ? { battle, targetUid, enemyAttack } : null;
   }
 
   async runBattle(encounterId: string): Promise<'victory' | 'fled' | 'title'> {

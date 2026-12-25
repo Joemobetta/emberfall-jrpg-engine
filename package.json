@@ -15,6 +15,7 @@
     "test:editor": "node tests/e2e/editor.e2e.mjs",
     "art:check": "node scripts/art-manifest.mjs --check",
     "art:sync": "node scripts/art-manifest.mjs --write",
+    "art:restore-fallback": "node scripts/restore-art-fallback.mjs",
     "assets": "node scripts/generate-assets.mjs",
     "seed": "node scripts/seed-demo.mjs"
   },

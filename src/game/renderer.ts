@@ -11,6 +11,7 @@ import type {
   SpriteDef,
 } from '../engine/types';
 import { getEffectiveEntities, getEffectiveObjects } from '../engine/maps';
+import { characterFrame, enemyFrameRect } from '../engine/animation';
 
 export const VIEW_W = 480;
 export const VIEW_H = 320;
@@ -127,10 +128,9 @@ export class Renderer {
     if (!m || !def) return;
     const img = this.image(def.src);
     if (!img) return;
-    const fw = def.frameWidth || 32;
-    const fh = def.frameHeight || 48;
-    const row = Math.max(0, def.rowOrder.indexOf(dir));
-    const col = ((frame % def.columns) + def.columns) % def.columns;
+    const frameRect = characterFrame(def, dir, frame);
+    const fw = frameRect.sw;
+    const fh = frameRect.sh;
     const ctx = this.ctx;
     const anchor = def.anchor || { x: 0.5, y: 1 };
     const footX = px + 16;
@@ -144,21 +144,20 @@ export class Renderer {
     ctx.beginPath();
     ctx.ellipse(Math.round(footX), Math.round(footY), 10, 4, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.drawImage(img, col * fw, row * fh, fw, fh, Math.round(destX), Math.round(destY), fw, fh);
+    ctx.drawImage(img, frameRect.sx, frameRect.sy, frameRect.sw, frameRect.sh, Math.round(destX), Math.round(destY), fw, fh);
     ctx.restore();
   }
 
-  private drawEnemySprite(spriteKey: string, cx: number, cy: number, time: number, alpha = 1, scaleMul = 1): { w: number; h: number } {
+  private drawEnemySprite(spriteKey: string, cx: number, cy: number, time: number, alpha = 1, scaleMul = 1, attackStart: number | null = null): { w: number; h: number } {
     const m = this.manifest;
     const def = m?.enemies?.[spriteKey];
     if (!m || !def) return { w: 80, h: 80 };
     const img = this.image(def.src);
     if (!img) return { w: 80, h: 80 };
     const cell = def.cell || 64;
-    const fw = def.frameWidth || cell;
-    const fh = def.frameHeight || cell;
+    const rect = enemyFrameRect(def, time, attackStart);
     const size = cell * (def.scale ?? 1.5) * scaleMul;
-    const bob = Math.sin(time / 520 + cx * 0.05) * 2.2;
+    const bob = rect.phase === 'attack' ? 0 : Math.sin(time / 520 + cx * 0.05) * 2.2;
     const anchor = def.anchor || { x: 0.5, y: 0.5 };
     const footY = cy + (0.92 - anchor.y) * size;
     const ctx = this.ctx;
@@ -173,7 +172,7 @@ export class Renderer {
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(img, def.col * fw, def.row * fh, fw, fh, Math.round(cx - anchor.x * size), Math.round(cy + bob - anchor.y * size), size * (fw / cell), size * (fh / cell));
+    ctx.drawImage(img, rect.sx, rect.sy, rect.sw, rect.sh, Math.round(cx - anchor.x * size), Math.round(cy + bob - anchor.y * size), size * (rect.sw / cell), size * (rect.sh / cell));
     ctx.restore();
     return { w: size * 0.74, h: size * 0.86 };
   }
@@ -443,7 +442,7 @@ export class Renderer {
   // -------------------------------------------------------------------------
   // Battle rendering
   // -------------------------------------------------------------------------
-  renderBattle(battle: BattleState, db: GameDb, state: GameState, time: number, targetUid?: string | null): Array<{ uid: string; x: number; y: number; w: number; h: number }> {
+  renderBattle(battle: BattleState, db: GameDb, state: GameState, time: number, targetUid?: string | null, enemyAttack?: { uid: string; start: number } | null): Array<{ uid: string; x: number; y: number; w: number; h: number }> {
     const ctx = this.ctx;
     ctx.imageSmoothingEnabled = false;
     const W = VIEW_W, H = VIEW_H;
@@ -543,7 +542,8 @@ export class Renderer {
         ctx.strokeRect(Math.round(cx - s), Math.round(cy - s), s * 2, s * 2);
         ctx.restore();
       }
-      const size = this.drawEnemySprite(spriteKey, cx, cy, time);
+      const attackStart = enemyAttack && enemyAttack.uid === enemy.uid ? enemyAttack.start : null;
+      const size = this.drawEnemySprite(spriteKey, cx, cy, time, 1, 1, attackStart);
       hitboxes.push({ uid: enemy.uid, x: cx - size.w / 2, y: cy - size.h / 2, w: size.w, h: size.h });
     });
     // subtle vignette

@@ -88,6 +88,8 @@ export interface BattleEvent {
   big?: boolean;
   target?: string;
   amount?: number;
+  /** Enemy uid that performed the action, for attack animations. */
+  source?: string;
 }
 
 export type TurnActor =
@@ -611,14 +613,14 @@ function doEnemyAction(db: GameDb, state: GameState, battle: BattleState, enemy:
       return;
     }
     if (move.target === 'all') {
-      event(events, `${enemy.name} uses ${move.name}!`, 'enemy');
+      event(events, `${enemy.name} uses ${move.name}!`, 'enemy', { source: enemy.uid });
       for (const target of [...getAliveParty(state)]) {
         enemyDamageParty(db, state, battle, enemy, target, move.power, move.element, events);
       }
     } else {
       const target = pickPartyTarget(db, state, battle, enemy, enemy.ai.targeting);
       if (!target) return;
-      event(events, `${enemy.name} uses ${move.name} on ${characterName(db, target.id)}!`, 'enemy');
+      event(events, `${enemy.name} uses ${move.name} on ${characterName(db, target.id)}!`, 'enemy', { source: enemy.uid });
       enemyDamageParty(db, state, battle, enemy, target, move.power, move.element, events);
     }
     return;
@@ -626,7 +628,7 @@ function doEnemyAction(db: GameDb, state: GameState, battle: BattleState, enemy:
 
   const target = pickPartyTarget(db, state, battle, enemy, enemy.ai.targeting);
   if (!target) return;
-  event(events, `${enemy.name} attacks ${characterName(db, target.id)}!`, 'enemy');
+  event(events, `${enemy.name} attacks ${characterName(db, target.id)}!`, 'enemy', { source: enemy.uid });
   enemyDamageParty(db, state, battle, enemy, target, 100, undefined, events);
 }
 

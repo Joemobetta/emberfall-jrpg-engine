@@ -121,6 +121,7 @@ export function validateProject({ dataDir, assetsDir }) {
   const mapIds = new Set(Object.keys(raw.maps));
   const portraitIds = new Set(Object.values(raw.artManifest?.assets || {}).filter((a) => a.kind === 'portrait').map((a) => a.key));
   const spriteIds = new Set(Object.values(raw.artManifest?.assets || {}).filter((a) => a.kind === 'sprite').map((a) => a.key));
+  const enemySpriteIds = new Set(Object.values(raw.artManifest?.assets || {}).filter((a) => a.kind === 'enemy').map((a) => a.key));
   const mapOf = (id) => raw.maps[id];
   const inBounds = (map, x, y) => isObj(map) && isInt(x) && isInt(y) && x >= 0 && y >= 0 && x < map.width && y < map.height;
 
@@ -297,6 +298,7 @@ export function validateProject({ dataDir, assetsDir }) {
     const f = `enemies[${i}]`;
     if (!isStr(e.id) || !isStr(e.name)) err('enemies.json', `${f}.id`, 'Enemy id and name are required.');
     if (!isStr(e.sprite)) err('enemies.json', `${f}.sprite`, 'Enemy sprite key is required.');
+    else if (enemySpriteIds.size && !enemySpriteIds.has(e.sprite)) err('enemies.json', `${f}.sprite`, `Enemy sprite "${e.sprite}" is not in the art manifest. Pick a registered enemy key in the editor Enemies page.`);
     checkElement('enemies.json', `${f}.element`, e.element);
     for (const k of ['maxHp', 'atk', 'def', 'spd']) if (!isNum(e.stats?.[k])) err('enemies.json', `${f}.stats.${k}`, 'Enemy stat must be a number.');
     if (!isNum(e.exp) || !isNum(e.gold)) err('enemies.json', `${f}.exp`, 'EXP and gold must be numbers.');
@@ -520,6 +522,7 @@ export function validateProject({ dataDir, assetsDir }) {
         if (e.action === 'shop' && e.shopId && !shopIds.has(e.shopId)) err(file, `${f}.shopId`, `Unknown shop "${e.shopId}".`);
         if (e.action === 'inn' && e.innId && !innIds.has(e.innId)) err(file, `${f}.innId`, `Unknown inn "${e.innId}".`);
         if (e.sceneId && !sceneIds.has(e.sceneId)) err(file, `${f}.sceneId`, `Unknown scene "${e.sceneId}".`);
+        if (e.marker && enemySpriteIds.size && !enemySpriteIds.has(e.marker)) err(file, `${f}.marker`, `Enemy marker "${e.marker}" is not in the art manifest.`);
       } else if (!['savepoint', 'sign', 'door', 'trigger', 'chest', 'npc'].includes(e.kind)) {
         warn(file, `${f}.kind`, `Unknown entity kind "${e.kind}".`);
       }

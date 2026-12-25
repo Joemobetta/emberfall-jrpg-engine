@@ -2,7 +2,7 @@
 
 **Emberfall: The Sunken Bell** is the playable demo of the **Aurelith Engine**: a small, data-driven, turn-based JRPG core written in TypeScript with a 480×320 canvas renderer, a plain-JSON content folder, a Node server, a launcher, and a desktop-style **content editor** at `/editor.html`.
 
-All art is original and drawn in code. No game framework is used. Repository: <https://github.com/Joemobetta/emberfall-jrpg-engine>.
+The demo art is **Navi's art pack** (original pixel art made for this project): the tileset, seven walk sheets, seven portraits, props, enemies, the title painting and the 12-sheet Bogey monster pack. The first code-drawn placeholder set is kept in `art-fallback/` and can be restored with `npm run art:restore-fallback`. No game framework is used. Repository: <https://github.com/Joemobetta/emberfall-jrpg-engine>.
 
 Stage 2 adds the editor, the in-game world wiki (lore reader), NPC records, the swappable art manifest and project checks. The Stage 1 demo still runs unchanged, and the same `npm start` launcher starts both the game and the editor.
 
@@ -10,16 +10,25 @@ Stage 2 adds the editor, the in-game world wiki (lore reader), NPC records, the 
 
 ## The editor
 
-The editor writes plain JSON to `data/` through the local server. It has seven pages: **Characters**, **Classes**, **Story**, **Lore**, **NPCs**, **Assets** and **Project checks**.
+The editor writes plain JSON to `data/` through the local server. It has eight pages: **Characters**, **Classes**, **Story**, **Lore**, **NPCs**, **Enemies**, **Assets** and **Project checks**.
 
 | | |
 | --- | --- |
 | ![Characters editor](docs/screenshots/editor-characters.jpg) | ![Classes editor](docs/screenshots/editor-classes.jpg) |
 | ![Story editor](docs/screenshots/editor-story.jpg) | ![Flow graph](docs/screenshots/editor-story-flow.jpg) |
 | ![Lore editor](docs/screenshots/editor-lore.jpg) | ![NPCs editor](docs/screenshots/editor-npcs.jpg) |
-| ![Assets browser](docs/screenshots/editor-assets.jpg) | ![Project checks](docs/screenshots/editor-checks.jpg) |
+| ![Enemies editor](docs/screenshots/editor-enemies.jpg) | ![Assets browser](docs/screenshots/editor-assets.jpg) |
+| ![Project checks](docs/screenshots/editor-checks.jpg) | ![In-game lore reader](docs/screenshots/editor-game-lore.jpg) |
 
-![In-game lore reader](docs/screenshots/editor-game-lore.jpg)
+## Navi's art in the game
+
+Screenshots with Navi's art pack (full set in [`docs/screenshots/navi/`](docs/screenshots/navi/)):
+
+| | |
+| --- | --- |
+| ![Title screen](docs/screenshots/navi/title.jpg) | ![Larkspur town](docs/screenshots/navi/town.jpg) |
+| ![Dialogue with Elder Maren](docs/screenshots/navi/dialogue.jpg) | ![Battle: Gloom Bat and Moss Slime](docs/screenshots/navi/battle.jpg) |
+| ![Boss battle: The Hollow Bellringer](docs/screenshots/navi/boss.jpg) | ![Old Aqueduct: Hall of Echoes](docs/screenshots/navi/aqueduct.jpg) |
 
 ### Open the editor
 
@@ -61,7 +70,7 @@ See [docs/WORLD_BUILDING.md](docs/WORLD_BUILDING.md) for a guided tour of every 
 - **Aetherlings (elemental spirits)** — `Set` gives a passive stat bonus and counts toward class requirements; `Standby` gives up the bonus but makes the spirit usable for battle summons; `Summon` spends Standby spirits, hits hard, then sends them to `Recovery`. Class, stats and abilities update when spirits change mode.
 - **Saves** — two slots in `localStorage` (`aurelith.save.1`, `aurelith.save.2`) storing party, flags, items, spirits, map and position (plus objects, quests, tools, gold, play time).
 - **Demo content** — Larkspur town with three NPCs (Elder Maren, Tilda, Bram), shop and inn, one Old Aqueduct map with an entrance hall, two puzzle rooms, a vault, a belfry and a boss room; a chest with one spirit; winnable battles including **The Hollow Bellringer** boss; and waystones in town and the dungeon.
-- **Generated pixel art** — `scripts/generate-assets.mjs` draws every tile, sprite, portrait, prop, enemy and the title backdrop itself. The PNGs are the fallback art set.
+- **Pixel art** — the live art is Navi's art pack: 30 image files under `public/assets/` (tileset, 7 walk sheets, 7 portraits, props, demo enemies, title painting and the 12 Bogey sheets). The original code-drawn placeholders (`scripts/generate-assets.mjs`) are kept in `art-fallback/` and can be restored with `npm run art:restore-fallback`.
 
 ### Stage 2 additions
 
@@ -71,9 +80,13 @@ See [docs/WORLD_BUILDING.md](docs/WORLD_BUILDING.md) for a guided tour of every 
 - **Story** — chapters, scenes, quests and a flow graph. The **event-script builder** edits `say`, `move`, `wait`, `giveItem`, `setFlag`, `startBattle`, `openShop` and the other engine commands with typed fields. Quests have steps with done flags, rewards and status. The **Flow graph** draws every scene node and its "Leads to" links; click a node to edit that scene. **Test play** saves and opens `/index.html?testplay=<sceneId>`, which starts a fresh party and runs that scene first.
 - **Lore (world wiki)** — entries in six categories (**Places**, **Factions**, **Elements & Gods**, **History**, **Items**, **Magic**) with summary, tags, rich body text (`**bold**`, `[[label|lore_id]]` links), an in-game reader preview with clickable links, lore backlinks and dialogue backlinks, search and category/tag filters. `data/lore.json` now holds 13 linked demo entries. In the game, gold **lore terms** in dialogue open a lore popup with links and backlinks; the pause menu has a **Lore** tab with search and backlinks; `project.startLore` gives the party `larkspur`, `sunken_bell` and `aetherlings` at the start.
 - **NPCs** — full NPC records in `data/npcs.json` for Elder Maren, Tilda and Bram: appearance text, sprite/portrait, **home map placement picker**, home facing and label, **schedule by time of day**, dialogue with **conditional branches** on flags, lore and time of day, relationships to NPCs and factions, shop/inn/quest/side activity, likes and dislikes, personal lore entry. Saving an NPC syncs its map entity (`npc_<id>`) on the home map and removes it from other maps. In the game, the NPC record wins for map sprite and dialogue.
-- **Assets** — lists every image under `public/assets/` (18 images, 35 manifest assets) with preview, size, files, manifest ids and **where it is used**. Upload new images, **replace** existing files, search/filter, **sync manifest** and see manifest status. Uploading or replacing art needs no code change and no rebuild of the game bundle on the production server.
+- **Enemies** — the roster of `data/enemies.json` (the three demo enemies) with a live **enemy sprite picker**: every registered enemy in `data/art-manifest.json` (99: 3 demo + 96 Bogey pack monsters) appears with a cell preview, its key and tier badge, plus search and a tier filter (Common, Uncommon, Rare, Epic, Legendary, Mythic). **+ New enemy** creates a valid draft, **Save enemy** writes `data/enemies.json`. The 96 Bogey monsters are not added to the demo story, and the demo enemies stay unchanged unless you edit them.
+- **Navi's art pack** — the verdant tileset, seven walk sheets (`rin`, `mira`, `tobin`, `sable`, `elder`, `shopkeep`, `innkeep`), seven portraits, props, the demo enemy sheet, the title painting and the 12 Bogey sheets were copied over the placeholder files. Manifest ids did not change, so every existing reference works. The old placeholders are in `art-fallback/` (outside the served path) with `npm run art:restore-fallback`.
+- **Bogey monster pack** — 12 sheets in `public/assets/sprites/enemies-bogey/enemies-bogey-01..12.png` (256×128 each, 4 × 2 cells of 64×64) are registered as 96 `enemy.mon-b*` assets (`mon-b001-01` … `mon-b108-18`) with a `tier`. Pick them in the editor **Enemies** page; the demo story keeps its three enemies.
+- **Manifest-driven animation** — walk sheets read `columns` from the manifest (2–16 frames per direction, 4 rows; 8 frames = 256×192) and loop in a steady 320 ms cycle whatever the frame count. Enemies with `frameCount: 1` draw one cell as before; with `frameCount > 1` across a row (for example 4 frames at 64×64) or a `frames` cell list they idle-loop (320 ms per frame) and play their attack frames once (90 ms per frame) when the enemy attacks. Optional `idleFrames`/`attackFrames` choose subsets. Pure frame selection lives in `src/engine/animation.ts`; `BattleUI` passes the attacking enemy to the renderer.
+- **Assets** — lists every image under `public/assets/` (30 images, 131 manifest assets, including the 12 Bogey sheets) with preview, size, files, manifest ids and **where it is used**. Upload new images, **replace** existing files, search/filter, **sync manifest** and see manifest status. Uploading or replacing art needs no code change and no rebuild of the game bundle on the production server.
 - **Project checks** — validates all 20 JSON files with errors grouped by file and field, shows the **art manifest** check (assets checked, images on disk, errors, warnings), and runs the **round trip**: load → save → reload → compare for every JSON file (20 of 20 pass).
-- **Swappable art** — `data/art-manifest.json` (v2) is the single source of truth for paths, frame sizes, grids, anchors and tile/prop/enemy cells. The server derives the runtime manifest from it (`buildRuntimeManifest`); game code has no hard-coded art paths or frame sizes. The legacy `data/manifest.json` stays as a fallback. See **[docs/ART_SPEC.md](docs/ART_SPEC.md)**.
+- **Swappable art** — `data/art-manifest.json` (v2) is the single source of truth for paths, frame sizes, grids, anchors, tile/prop/enemy cells and animation fields. The server derives the runtime manifest from it (`buildRuntimeManifest`); game code has no hard-coded art paths or frame sizes. The legacy `data/manifest.json` stays as a fallback. See **[docs/ART_SPEC.md](docs/ART_SPEC.md)** for the walk/enemy layouts, the Bogey pack and `art-fallback/`.
 
 ### New server and launcher helpers
 
@@ -98,6 +111,7 @@ See [docs/WORLD_BUILDING.md](docs/WORLD_BUILDING.md) for a guided tour of every 
 | `npm run test:editor` | Build, start a temporary server on port 4318, run the editor + game confirmation test in headless Chromium |
 | `npm run art:check` | Validate `data/art-manifest.json` against `public/assets/` |
 | `npm run art:sync` | Add untracked images under `public/assets/` to the art manifest, then check |
+| `npm run art:restore-fallback` | Copy the old placeholder PNGs from `art-fallback/` over `public/assets/`, then check |
 | `npm run seed` | Regenerate the Emberfall demo JSON files (does not touch art or `art-manifest.json`) |
 | `npm run assets` | Regenerate the original pixel art PNGs and legacy `data/manifest.json` |
 
@@ -147,13 +161,13 @@ If the party falls, the defeat screen offers **Retry Battle** (restores the part
 
 ```bash
 npm run typecheck   # tsc --noEmit
-npm test            # vitest: 8 files, 58 unit tests
+npm test            # vitest: 9 files, 71 unit tests
 npm run test:e2e    # game walkthrough (headless Chromium, temporary server on port 4317)
 npm run test:editor # editor edits + game confirmation (headless Chromium, temporary server on port 4318)
 npm run art:check   # art manifest check
 ```
 
-Current results: **58 unit tests pass**, the **game E2E test passes**, the **editor E2E test passes**, and `npm run art:check` reports **35 assets checked, 18 images on disk, 0 errors, 0 warnings**.
+Current results: **71 unit tests pass** (9 files), the **game E2E test passes**, the **editor E2E test passes**, and `npm run art:check` reports **131 assets checked, 30 images on disk, 0 errors, 0 warnings**.
 
 Playwright needs a Chromium binary. If it is not installed yet:
 
@@ -172,10 +186,11 @@ The editor E2E test (`tests/e2e/editor.e2e.mjs`) backs up `data/`, opens `/edito
 3. Checks the Story page scenes, event-script steps, quests, chapters, flow graph and **Test play** (opens the game, runs `enter_depths`, confirms the `entered_dungeon` flag).
 4. Searches lore, follows a `[[label|id]]` preview link, checks lore and dialogue backlinks, creates a linked entry and confirms `data/lore.json`.
 5. Edits Tilda (name, sprite, default dialogue `maren_opening`), adds and removes a dialogue branch, picks home tile `(9, 8)` in the map picker, saves, and confirms both `data/npcs.json` and the synced town entity in `data/maps/town.json`.
-6. Checks the asset list and usage, uploads a new portrait (`portrait.e2e_upload` is registered and valid), replaces it, and confirms the manifest stays valid with 36 assets.
-7. Runs Project checks (PASS, 0 errors) and the round trip (20 of 20 files).
-8. Opens the game with `?testplay=enter_depths`, confirms the HUD and pause menu show **Rin E2E** with ATK 34 (30 base + 4 from the Wanderer's Blade), DEF 11, class Wanderer; opens the Lore tab and filters with search; teleports to `(9, 9)` facing Tilda's new tile, confirms the NPC record's dialogue (`maren_opening`, speaker **Elder Maren**) plays, and clicks the gold **The Sunken Bell** lore term to open the in-game wiki popup.
-9. Confirms there were no browser errors or failed requests, then removes the uploaded test image and restores `data/` so the committed demo data stays unchanged.
+6. Checks the Enemies page: the roster shows the 3 demo enemies, the sprite picker lists all 99 registered enemies with previews (including the 12 Bogey sheets and their tiers), adds **E2E Cloudmite** with Bogey sprite `mon-b001-01`, saves `data/enemies.json`, and confirms the three demo enemies are unchanged.
+7. Checks the asset list and usage (30 images including the 12 Bogey sheets), uploads a new portrait (`portrait.e2e_upload` is registered and valid), replaces it, and confirms the manifest stays valid with 132 assets.
+8. Runs Project checks (PASS, 0 errors) and the round trip (20 of 20 files).
+9. Opens the game with `?testplay=enter_depths`, confirms the HUD and pause menu show **Rin E2E** with ATK 34 (30 base + 4 from the Wanderer's Blade), DEF 11, class Wanderer; opens the Lore tab and filters with search; teleports to `(9, 9)` facing Tilda's new tile, confirms the NPC record's dialogue (`maren_opening`, speaker **Elder Maren**) plays, and clicks the gold **The Sunken Bell** lore term to open the in-game wiki popup.
+10. Confirms there were no browser errors or failed requests, then removes the uploaded test image and restores `data/` so the committed demo data stays unchanged.
 
 Useful environment switches (the editor test supports `E2E_URL`, `E2E_PORT` and `E2E_HEADED`; the game test also supports `E2E_SCREENSHOTS`):
 
@@ -184,13 +199,13 @@ Useful environment switches (the editor test supports `E2E_URL`, `E2E_PORT` and 
 - `E2E_HEADED=1` — show the browser window.
 - `E2E_SCREENSHOTS=docs/screenshots` — save PNG screenshots during the game E2E run.
 
-Unit coverage (`tests/unit/`): battle damage and turn order, spirit Set/Standby/Summon and class changes (including `defaultClass`), flags/items/shop/save round trip, collision/warps/block pushing/gates, puzzle responses, event-script flow, editor data round trip, art-manifest checks and runtime derivation, validation errors by file/field, lore links/backlinks/search, NPC schedule/dialogue branches, and in-game lore/NPC engine helpers.
+Unit coverage (`tests/unit/`): battle damage and turn order, spirit Set/Standby/Summon and class changes (including `defaultClass`), flags/items/shop/save round trip, collision/warps/block pushing/gates, puzzle responses, event-script flow, editor data round trip, art-manifest checks and runtime derivation, animation frame selection (8-frame walk cycle, 4-frame enemy idle/attack, cell lists, live manifest counts for the 96 Bogey monsters), validation errors by file/field, lore links/backlinks/search, NPC schedule/dialogue branches, and in-game lore/NPC engine helpers.
 
 ## Documentation
 
 | Document | Contents |
 | --- | --- |
-| [docs/WORLD_BUILDING.md](docs/WORLD_BUILDING.md) | How to use the editor: open it, then characters, classes, story and test play, lore and links, NPCs and map placement, assets, checks, common tasks |
+| [docs/WORLD_BUILDING.md](docs/WORLD_BUILDING.md) | How to use the editor: open it, then characters, classes, story and test play, lore and links, NPCs and map placement, enemies and the enemy picker, assets, checks, common tasks |
 | [docs/ART_SPEC.md](docs/ART_SPEC.md) | Artist-facing art specification: every file, size, grid, anchor, tile/prop/enemy layout, `art-manifest.json` schema, how to swap/upload art, validation rules and fallbacks |
 | [docs/DATA_FORMATS.md](docs/DATA_FORMATS.md) | Every JSON file: project, characters (`defaultClass`), classes, items, dialogues (`[[label|id]]` lore terms), story and scripts, `lore.json`, `npcs.json`, maps, `art-manifest.json`, validation/round trip and server API |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Engine modules, server, browser shell, renderer and debug hook |
@@ -202,9 +217,12 @@ data/                 plain JSON content: project, art-manifest (v2), manifest (
                       characters, classes, abilities, items, equipment, tools, enemies, encounters,
                       shops, spirits, summons, dialogues, story, lore (13 entries), npcs (3 records),
                       maps/town.json, maps/dungeon.json
-public/assets/        code-generated PNGs (tilesets, sprites, portraits, props, enemies, UI)
+public/assets/        Navi's art pack: 30 PNGs (tilesets, walk sheets, portraits, props, enemies,
+                      sprites/enemies-bogey/enemies-bogey-01..12.png, UI)
+art-fallback/         old code-generated placeholder PNGs (outside public/assets/, not served) + README
 scripts/
-  generate-assets.mjs   draws all pixel art and writes data/manifest.json (npm run assets)
+  generate-assets.mjs   draws the 18 placeholder PNGs and writes data/manifest.json (npm run assets)
+  restore-art-fallback.mjs  copies art-fallback/ over public/assets/, then runs art:check
   seed-demo.mjs         writes the Emberfall demo JSON files incl. lore/npcs (npm run seed)
   art-manifest.mjs      art manifest CLI: --check, --write (sync), --init
   lib/art-manifest.mjs  art manifest load/check/sync/runtime derivation
@@ -213,20 +231,23 @@ scripts/
 server.mjs            Node server: data API, assets upload, checks, dev Vite middleware, production static server
 editor.html           editor entry page (/editor.html)
 src/engine/           pure TypeScript game logic (no DOM): types, rng, stats, spirits, state,
-                      maps, field, battle, events, dialogue, lore, npcs
+                      maps, field, battle, events, dialogue, lore, npcs, animation
 src/game/             browser shell: main.ts, renderer.ts, overlays.ts, battle-ui.ts
-src/editor/           editor shell: main.ts, api.ts, store.ts, ui.ts, pages/* (7 pages), editor.css
+src/editor/           editor shell: main.ts, api.ts, store.ts, ui.ts, pages/* (8 pages), editor.css
 src/style.css         UI styling for the game and editor previews
 index.html            game page shell and layers
-tests/unit/           Vitest tests (8 files, 58 tests)
+tests/unit/           Vitest tests (9 files, 71 tests)
 tests/e2e/            demo.e2e.mjs (game walkthrough), editor.e2e.mjs (editor + game confirmation)
-docs/                 WORLD_BUILDING.md, ART_SPEC.md, DATA_FORMATS.md, ARCHITECTURE.md, screenshots/
+docs/                 WORLD_BUILDING.md, ART_SPEC.md, DATA_FORMATS.md, ARCHITECTURE.md,
+                      screenshots/ (navi/ = screenshots with Navi's art pack)
 ```
 
 ## Art workflow (short version)
 
-- `data/art-manifest.json` lists every asset with its file path, frame grid, anchor and kind. The runtime manifest is derived from it.
+- `data/art-manifest.json` lists every asset with its file path, frame grid, anchor and kind (plus animation fields and the Bogey `tier`). The runtime manifest is derived from it.
+- The live art is Navi's art pack (30 images, 131 assets). The 12 Bogey sheets (`sprites/enemies-bogey/`) hold 96 registered enemy assets; pick them in the editor **Enemies** page.
 - Open **Assets** in the editor to see every image under `public/assets/` with its usage, upload new images, replace existing files and sync the manifest.
+- The old code-generated placeholder art is kept in `art-fallback/`; `npm run art:restore-fallback` copies it back and checks the manifest.
 - From the command line: `npm run art:check` validates the manifest against the files; `npm run art:sync` registers untracked images.
 - To swap art, keep the same pixel size and grid and overwrite the file (or use **Replace**). The asset key and all references stay the same.
 - Full spec, including every tile/prop/enemy cell and all manifest fields: **[docs/ART_SPEC.md](docs/ART_SPEC.md)**.

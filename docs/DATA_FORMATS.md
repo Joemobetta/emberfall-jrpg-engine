@@ -169,7 +169,7 @@ All game content lives in plain JSON under `data/`. The server loads these files
 }
 ```
 
-- `sprite` keys must exist as `enemy.<key>` assets in `data/art-manifest.json`.
+- `sprite` keys must exist as `enemy.<key>` assets in `data/art-manifest.json`. The demo records keep the three keys `moss_slime`, `gloom_bat` and `hollow_bellringer`. The manifest also registers the 96 Bogey pack monsters as `enemy.mon-b*` (`mon-b001-01` … `mon-b108-18`); they are selectable as `sprite` keys in the editor **Enemies** page but are not added to the demo story.
 - `affinities` multiply **outgoing** damage against this enemy per element (1.5 = weak, 0.6 = resistant). The boss `hollow_bellringer` has `"boss": true`, 210 HP, and Ember 1.25 / Gale 0.6.
 - `ai.pattern` is a repeating list of move ids or `"attack"`; `targeting` is `"random"`, `"lowest"` (lowest current HP) or `"first"` (first living party member). The pattern advances once per enemy turn. Optional `ai.wardRegen` and species/instance `ward` reduce incoming damage to 10% until broken.
 - `encounters.json` entries: `{ id, name, enemies: [speciesId…], expBonus, goldBonus, canFlee, isBoss?, intro?, background: "cavern" | "boss", music }`. EXP and gold are the sum of the enemies' values plus bonuses.
@@ -483,21 +483,39 @@ The canonical list of every image asset. See [ART_SPEC.md](ART_SPEC.md) for the 
       "frameWidth": 32, "frameHeight": 48, "columns": 4, "rows": 4, "frameCount": 16,
       "rowOrder": ["down", "left", "right", "up"], "animFrames": [0, 1, 2, 3],
       "anchor": { "x": 0.5, "y": 1 }
+    },
+    "enemy.ember_wisp": {
+      "kind": "enemy", "key": "ember_wisp", "label": "Ember Wisp",
+      "path": "/assets/sprites/enemies/ember_wisp.png",
+      "frameWidth": 64, "frameHeight": 64, "columns": 4, "rows": 1, "frameCount": 4,
+      "col": 0, "row": 0, "scale": 1.5,
+      "idleFrames": [0, 1], "attackFrames": [0, 1, 2, 3],
+      "anchor": { "x": 0.5, "y": 0.5 }
+    },
+    "enemy.mon-b001-01": {
+      "kind": "enemy", "key": "mon-b001-01", "label": "Cloudmite Pup", "tier": "Common",
+      "path": "/assets/sprites/enemies-bogey/enemies-bogey-01.png",
+      "frameWidth": 64, "frameHeight": 64, "columns": 4, "rows": 2, "frameCount": 1,
+      "col": 0, "row": 0, "scale": 1.5, "anchor": { "x": 0.5, "y": 0.5 }
     }
   }
 }
 ```
 
-- Asset ids are `"<kind>.<key>"` with kinds `tileset`, `sprite`, `portrait`, `prop`, `enemy`, `ui`, `image`. Data files use the key only.
-- The server derives the runtime manifest (`tilesets`, `sprites`, `portraits`, `props.tiles`, `enemies`, `ui`) with `buildRuntimeManifest()` in `scripts/lib/art-manifest.mjs`; `/api/project` returns it as `manifest` and also returns the raw `artManifest`.
-- `checkArtManifest()` validates files, pixel sizes, grids, anchors, tile indices, prop/enemy cells and untracked images. The editor's **Assets** page edits and syncs this file; `npm run art:check` validates it from the CLI and `npm run art:sync` registers untracked images.
+- Asset ids are `"<kind>.<key>"` with kinds `tileset`, `sprite`, `portrait`, `prop`, `enemy`, `ui`, `image`. Data files use the key only. With Navi's art pack the manifest has **131 assets** across **30 images**: 1 tileset (48 tiles), 7 sprites, 7 portraits, 16 props, 99 enemies (3 demo + 96 Bogey `mon-b*`) and 1 title image.
+- **Walk sheets:** `columns` = frames per direction, **2–16**; `rows` must be **4** (`down`, `left`, `right`, `up`). `frameCount` = `columns × 4`. An 8-frame sheet is 256×192 with `columns: 8`, `frameCount: 32`. `animFrames` is optional; when absent every column is a walk frame. One walk cycle always takes 320 ms (`src/engine/animation.ts`).
+- **Single-frame enemies:** `frameCount: 1` with `col` and `row`; the cell is drawn as before in idle and on attack.
+- **Animated enemies:** `frameCount > 1` across a row (`col + frameCount <= columns`), or `frames: [{ col, row }, …]` with `frames.length === frameCount`. `idleFrames` and `attackFrames` are optional lists of frame indices (`0 … frameCount-1`); all frames loop while idle (320 ms per frame) and play once on attack (90 ms per frame) when not restricted. `tier` is an optional display string used by the editor's tier filter (Bogey pack: Common, Uncommon, Rare, Epic, Legendary, Mythic). See [ART_SPEC.md](ART_SPEC.md#8-enemy-sheets--spritesenemiespng-and-spritesenemies-bogey).
+- The server derives the runtime manifest (`tilesets`, `sprites`, `portraits`, `props.tiles`, `enemies`, `ui`) with `buildRuntimeManifest()` in `scripts/lib/art-manifest.mjs`; `/api/project` returns it as `manifest` and also returns the raw `artManifest`. Sprite `animFrames`, enemy `frames`/`idleFrames`/`attackFrames` and `tier` are passed through for the renderer and editor.
+- `checkArtManifest()` validates files, pixel sizes, grids, anchors, tile indices, prop/enemy cells, sprite columns (2–16) and rows (4), enemy frame layouts (`frames`, `idleFrames`, `attackFrames`, `tier`) and untracked images. The editor's **Assets** page edits and syncs this file; `npm run art:check` validates it from the CLI and `npm run art:sync` registers untracked images.
+- The old generated placeholder PNGs live outside the served path in `art-fallback/`; `npm run art:restore-fallback` copies them back to `public/assets/` and checks the manifest.
 - If `art-manifest.json` is missing or invalid JSON, the server falls back to `data/manifest.json` (the legacy Stage 1 shape: `tilesets`, `sprites`, `portraits`, `props`, `enemies`, `ui`, `audio`). The legacy file is otherwise unused by the editor.
 
 ## Validation, round trip and server API
 
 `scripts/lib/project-checks.mjs` is shared by the server, the editor and the tests.
 
-- `validateProject({ dataDir, assetsDir })` checks every JSON file: JSON syntax, required ids and envelopes, duplicate ids, characters (`portrait`/`sprite` in the art manifest, `defaultClass`, `learnset` abilities, `startingEquipment` ids), classes (requirements, multipliers, ability ids), abilities, items, equipment, tools, enemies (sprite keys in art manifest), encounters, shops, spirits, summons, dialogues (speaker/portrait, `next`/`scene`/choice targets, lore links), story (chapters, scene ids, chapter/character/lore/links targets, quests, steps, rewards, variable names, script op ids and fields), lore (unique ids, categories, link targets), NPCs (sprite/portrait, home map and tile, schedules, dialogue ids, branch conditions, relationships, activity and shop ids, lore ids), `project.json` (`start` map/tile/party/items/tools, `inns`, `startLore`), and all maps (tileset, layer sizes, tile names, collision size, entity/object/warp targets, trigger scenes). Results are `{ ok, errors: [{ severity, file, field, message }], errorsByFile, filesChecked, summary: { errors, warnings, files } }`.
+- `validateProject({ dataDir, assetsDir })` checks every JSON file: JSON syntax, required ids and envelopes, duplicate ids, characters (`portrait`/`sprite` in the art manifest, `defaultClass`, `learnset` abilities, `startingEquipment` ids), classes (requirements, multipliers, ability ids), abilities, items, equipment, tools, enemies (each `sprite` must be a registered `enemy.<key>` in the art manifest), encounters, shops, spirits, summons, dialogues (speaker/portrait, `next`/`scene`/choice targets, lore links), story (chapters, scene ids, chapter/character/lore/links targets, quests, steps, rewards, variable names, script op ids and fields), lore (unique ids, categories, link targets), NPCs (sprite/portrait, home map and tile, schedules, dialogue ids, branch conditions, relationships, activity and shop ids, lore ids), `project.json` (`start` map/tile/party/items/tools, `inns`, `startLore`), and all maps (tileset, layer sizes, tile names, collision size, entity/object/warp targets, trigger scenes, and trigger `marker` enemy keys in the art manifest). Results are `{ ok, errors: [{ severity, file, field, message }], errorsByFile, filesChecked, summary: { errors, warnings, files } }`.
 - `validateDataName({ dataDir, assetsDir, name })` validates one file and its cross-references; it is returned after each `PUT /api/data/:name`.
 - `roundTripData({ dataDir })` loads every JSON file under `data/`, writes it with the same 2-space writer the editor uses, reloads it and deep-compares the value. It returns `{ ok, files, passed, failed, results: [{ file, ok, bytes, message }], ranAt }`. The demo has 20 files and passes 20/20.
 

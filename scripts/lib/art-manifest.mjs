@@ -144,7 +144,7 @@ export function createArtManifestFromLegacy(legacy, assetsDir) {
       frameWidth: sp.frameWidth || 32, frameHeight: sp.frameHeight || 48,
       columns, rows, frameCount: columns * rows,
       rowOrder: sp.rowOrder || ['down', 'left', 'right', 'up'],
-      animFrames: sp.animFrames || [0, 1, 2, 3],
+      animFrames: Array.isArray(sp.animFrames) && sp.animFrames.length ? sp.animFrames : Array.from({ length: columns }, (_, i) => i),
       anchor: { x: 0.5, y: 1 },
     };
   }
@@ -228,15 +228,17 @@ export function buildRuntimeManifest(art) {
           anchor, tiles: def.tiles || {},
         };
         break;
-      case 'sprite':
+      case 'sprite': {
+        const columns = def.columns || 4;
         sprites[key] = {
           src: def.path, frameWidth: def.frameWidth, frameHeight: def.frameHeight,
-          columns: def.columns, rows: def.rows, frameCount: def.frameCount,
+          columns, rows: def.rows, frameCount: def.frameCount,
           rowOrder: def.rowOrder || ['down', 'left', 'right', 'up'],
-          animFrames: def.animFrames || [0, 1, 2, 3],
+          animFrames: Array.isArray(def.animFrames) && def.animFrames.length ? def.animFrames : Array.from({ length: columns }, (_, i) => i),
           anchor, label: def.label || key,
         };
         break;
+      }
       case 'portrait':
         portraits[key] = def.path;
         break;
@@ -251,14 +253,20 @@ export function buildRuntimeManifest(art) {
         if (!propPrimary) propPrimary = def;
         break;
       }
-      case 'enemy':
-        enemies[key] = {
-          src: def.path, columns: def.columns || 4, cell: def.frameWidth || 64,
+      case 'enemy': {
+        const out = {
+          src: def.path, columns: def.columns || 4, rows: def.rows || 2, cell: def.frameWidth || 64,
           frameWidth: def.frameWidth || 64, frameHeight: def.frameHeight || 64,
           col: def.col || 0, row: def.row || 0, frameCount: def.frameCount || 1,
           scale: def.scale ?? 1.5, anchor, label: def.label || key,
         };
+        if (Array.isArray(def.frames)) out.frames = def.frames.map((c) => ({ col: c.col, row: c.row }));
+        if (Array.isArray(def.idleFrames)) out.idleFrames = [...def.idleFrames];
+        if (Array.isArray(def.attackFrames)) out.attackFrames = [...def.attackFrames];
+        if (typeof def.tier === 'string') out.tier = def.tier;
+        enemies[key] = out;
         break;
+      }
       case 'ui':
         ui[key] = def.path;
         break;
@@ -361,6 +369,10 @@ export function checkArtManifest(art, { assetsDir, file = 'art-manifest.json' } 
       err(`${f}.anchor`, 'anchor x and y must be between 0 and 1.');
     }
     if (a.kind === 'sprite') {
+      const colsN = Number(a.columns);
+      const rowsN = Number(a.rows);
+      if (Number.isInteger(colsN) && (colsN < 2 || colsN > 16)) err(`${f}.columns`, `Sprite columns must be between 2 and 16 frames per direction (got ${colsN}).`);
+      if (Number.isInteger(rowsN) && rowsN !== 4) err(`${f}.rows`, `Sprite sheets must have 4 rows (down, left, right, up); got ${rowsN}.`);
       const order = a.rowOrder;
       if (!Array.isArray(order) || order.length !== 4 || !['up', 'down', 'left', 'right'].every((d) => order.includes(d))) {
         err(`${f}.rowOrder`, 'rowOrder must list up, down, left and right once each.');
@@ -368,6 +380,37 @@ export function checkArtManifest(art, { assetsDir, file = 'art-manifest.json' } 
       if (a.animFrames && (!Array.isArray(a.animFrames) || a.animFrames.some((n) => !Number.isInteger(n) || n < 0 || n >= Number(a.columns || 4)))) {
         err(`${f}.animFrames`, 'animFrames must be column indices inside the sheet.');
       }
+    }
+    if (a.kind === 'enemy') {
+      const colsN = Number(a.columns) || 0;
+      const rowsN = Number(a.rows) || 0;
+      const count = Number(a.frameCount) || 0;
+      if (Number.isInteger(count) && count >= 1 && colsN >= 1 && rowsN >= 1) {
+        if (Array.isArray(a.frames)) {
+          if (a.frames.length !== count) err(`${f}.frames`, `frames list must have frameCount (${count}) cells.`);
+          a.frames.forEach((c, i) => {
+            if (!c || !Number.isInteger(c.col) || !Number.isInteger(c.row) || c.col < 0 || c.row < 0 || c.col >= colsN || c.row >= rowsN) {
+              err(`${f}.frames[${i}]`, `Frame cell must be inside the ${colsN}x${rowsN} grid.`);
+            }
+          });
+        } else if (a.frames !== undefined) {
+          err(`${f}.frames`, 'frames must be a list of { col, row } cells.');
+        } else if (count > 1) {
+          const col = Number(a.col || 0);
+          const row = Number(a.row || 0);
+          if (col + count > colsN) {
+            err(`${f}.frameCount`, `frameCount ${count} starting at col ${col} does not fit in a row of ${colsN} columns. Use a wider sheet or a frames cell list.`);
+          }
+          if (row < 0 || row >= rowsN) err(`${f}.row`, `Frame row ${row} is outside the ${colsN}x${rowsN} grid.`);
+        }
+        for (const [fieldName, list] of [['idleFrames', a.idleFrames], ['attackFrames', a.attackFrames]]) {
+          if (list === undefined) continue;
+          if (!Array.isArray(list) || !list.length || list.some((n) => !Number.isInteger(n) || n < 0 || n >= count)) {
+            err(`${f}.${fieldName}`, `${fieldName} must be a non-empty list of frame indices between 0 and ${count - 1}.`);
+          }
+        }
+      }
+      if (a.tier !== undefined && typeof a.tier !== 'string') err(`${f}.tier`, 'tier must be a string such as "Common".');
     }
     if (a.kind === 'tileset') {
       const tiles = a.tiles || {};

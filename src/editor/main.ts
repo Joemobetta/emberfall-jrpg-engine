@@ -7,6 +7,7 @@ import { renderClassesPage } from './pages/classes';
 import { renderStoryPage } from './pages/story';
 import { renderLorePage } from './pages/lore';
 import { renderNpcsPage } from './pages/npcs';
+import { renderEnemiesPage } from './pages/enemies';
 import { renderAssetsPage } from './pages/assets';
 import { renderChecksPage } from './pages/checks';
 
@@ -25,6 +26,7 @@ const ROUTES: RouteDef[] = [
   { id: 'story', label: 'Story', icon: 'S', title: 'Story', sub: 'Chapters, scenes with the event-script builder, quests and a flow graph of which scene leads to which.', render: renderStoryPage },
   { id: 'lore', label: 'Lore', icon: 'L', title: 'Lore', sub: 'World wiki entries for places, factions, elements and gods, history, items and magic, with rich text, tags, links and backlinks.', render: renderLorePage },
   { id: 'npcs', label: 'NPCs', icon: 'N', title: 'NPCs', sub: 'Appearance, home and schedule by time of day, dialogue trees with flag and lore conditions, relationships, shop or side activity, likes and dislikes.', render: renderNpcsPage },
+  { id: 'enemies', label: 'Enemies', icon: 'E', title: 'Enemies', sub: 'Enemy records from data/enemies.json with the enemy sprite picker: every registered enemy (demo enemies, Bogey pack, animated sheets) with a live preview.', render: renderEnemiesPage },
   { id: 'assets', label: 'Assets', icon: 'A', title: 'Assets', sub: 'Every image in public/assets: preview, where it is used, upload, replace and manifest sync.', render: renderAssetsPage },
   { id: 'checks', label: 'Project checks', icon: '✓', title: 'Project checks', sub: 'Validate all data files with errors by file and field, and run the load → save → reload round-trip test.', render: renderChecksPage },
 ];

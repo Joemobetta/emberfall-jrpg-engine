@@ -59,6 +59,7 @@ export class BattleUI {
   private actionLabels: Record<string, string> = {};
   private activeChar: string | null = null;
   private targetUid: string | null = null;
+  private enemyAttack: { uid: string; start: number } | null = null;
   private delayMs = 250;
   private summary: VictorySummary | null = null;
 
@@ -166,7 +167,7 @@ export class BattleUI {
   }
 
   private setBattleView(): void {
-    this.game.setBattleView(this.battle, this.targetUid);
+    this.game.setBattleView(this.battle, this.targetUid, this.enemyAttack);
   }
 
   private pushLog(text: string, type?: string, big?: boolean): void {
@@ -497,6 +498,7 @@ export class BattleUI {
     this.actions = {};
     this.actionLabels = {};
     this.targetUid = null;
+    this.enemyAttack = null;
     for (const member of this.game.state.party) {
       if (member.hp <= 0) continue;
       this.activeChar = member.id;
@@ -521,11 +523,16 @@ export class BattleUI {
       this.renderEnemyCards();
       this.renderPartyCards();
       this.targetUid = ev.type === 'damage' && ev.target && this.battle.enemies.some((e) => e.uid === ev.target) ? ev.target : null;
+      if (ev.source && this.battle.enemies.some((e) => e.uid === ev.source)) {
+        // Play the enemy's attack frames once when it acts; the renderer falls back to idle after.
+        this.enemyAttack = { uid: ev.source, start: performance.now() };
+      }
       this.setBattleView();
       const ms = ev.type === 'round' ? 180 : ev.big ? 460 : ev.type === 'summon' ? 520 : this.delayMs;
       await delay(ms);
     }
     this.targetUid = null;
+    this.enemyAttack = null;
     this.setBattleView();
     this.updateAll();
   }

@@ -34,7 +34,7 @@ function assetUsage(ctx: EditorContext, asset: any): string[] {
       const npcs = d.npcs.filter((n: any) => n.sprite === key).map((n: any) => n.name || n.id);
       if (heroes.length) lines.push(`Hero sprite: ${heroes.join(', ')}`);
       if (npcs.length) lines.push(`NPC sprite: ${npcs.join(', ')}`);
-      if (!heroes.length && !npcs.length) lines.push('Overworld sprite sheet (4 directions × 4 frames)');
+      if (!heroes.length && !npcs.length) lines.push(`Overworld sprite sheet (4 directions × ${asset.columns || 4} frames per direction)`);
       break;
     }
     case 'portrait': {
@@ -50,6 +50,7 @@ function assetUsage(ctx: EditorContext, asset: any): string[] {
     case 'enemy': {
       const enemies = d.enemies.filter((e: any) => e.sprite === key).map((e: any) => e.name || e.id);
       lines.push(enemies.length ? `Battle / map enemy: ${enemies.join(', ')}` : 'Enemy sprite (not assigned)');
+      if (asset.tier) lines.push(`Tier: ${asset.tier} · pick it on the Enemies page`);
       break;
     }
     case 'ui': {
@@ -152,7 +153,7 @@ export async function renderAssetsPage(root: HTMLElement, ctx: EditorContext): P
     const assetLines = assets
       .map((a) => {
         const frame = a.kind === 'tileset' || a.kind === 'sprite' || a.kind === 'enemy' || a.kind === 'prop'
-          ? `${a.frameWidth}×${a.frameHeight} · grid ${a.columns}×${a.rows}${a.kind === 'prop' ? ` · cell (${a.col ?? 0}, ${a.row ?? 0})` : ''} · anchor ${a.anchor?.x ?? '?'},${a.anchor?.y ?? '?'}`
+          ? `${a.frameWidth}×${a.frameHeight} · grid ${a.columns}×${a.rows}${a.kind === 'prop' ? ` · cell (${a.col ?? 0}, ${a.row ?? 0})` : ''}${a.kind === 'enemy' ? ` · ${a.frameCount || 1} frame${Number(a.frameCount) === 1 ? '' : 's'} · cell (${a.col ?? 0}, ${a.row ?? 0})` : ''}${a.kind === 'sprite' ? ` · ${a.columns} frame${Number(a.columns) === 1 ? '' : 's'}/direction` : ''} · anchor ${a.anchor?.x ?? '?'},${a.anchor?.y ?? '?'}`
           : `${a.frameWidth}×${a.frameHeight} · anchor ${a.anchor?.x ?? '?'},${a.anchor?.y ?? '?'}`;
         const uses = assetUsage(ctx, a);
         return `<div style="margin-bottom:5px"><span class="badge badge-blue">${esc(a.kind)}.${esc(a.key)}</span> <span class="dim small">${esc(frame)}</span><div>${uses.map((u) => esc(u)).join('<br>')}</div></div>`;

@@ -97,7 +97,9 @@ async function main() {
     await page.waitForSelector('[data-testid="char-list"]');
     assert.equal(await page.textContent('#ed-page-title'), 'Characters');
     assert.equal(await page.locator('[data-char-select]').count(), 4);
-    console.log('  ok  editor opens at /editor.html: sidebar, seven pages and hero roster');
+    assert.equal(await page.locator('.ed-nav-btn').count(), 8, 'editor should have eight pages');
+    assert.equal(await page.locator('[data-testid="nav-enemies"]').count(), 1, 'editor should have an Enemies page');
+    console.log('  ok  editor opens at /editor.html: sidebar, eight pages and hero roster');
 
     // -----------------------------------------------------------------------
     // 2. Edit a character + live preview, save, verify JSON
@@ -265,13 +267,54 @@ async function main() {
     console.log('  ok  NPC edit: appearance, dialogue branch builder, map picker home (9,8), save + map entity sync verified in JSON');
 
     // -----------------------------------------------------------------------
-    // 7. Asset browser: list, usage, upload, replace, manifest sync
+    // 7. Enemies: picker lists every registered enemy, add a Bogey monster, save
+    // -----------------------------------------------------------------------
+    await page.click('[data-testid="nav-enemies"]');
+    await page.waitForSelector('[data-testid="enemy-list"]');
+    assert.equal(await page.locator('[data-enemy-select]').count(), 3, 'three demo enemy records');
+    assert.equal(await page.locator('[data-testid="enemy-picker"] [data-enemy-pick]').count(), 99, 'picker should list the 3 demo enemies and 96 Bogey monsters');
+    assert.match(await page.textContent('[data-testid="enemy-picker-count"]'), /99 of 99 registered enemies/);
+    const pickerThumb = await page.getAttribute('[data-testid="enemy-picker-option-mon-b001-01"] .sprite-frame', 'style');
+    assert.ok(pickerThumb && pickerThumb.includes('enemies-bogey-01.png'), `Bogey preview should use the Navi sheet, got ${pickerThumb}`);
+    const pickerDemoThumb = await page.getAttribute('[data-testid="enemy-picker-option-gloom_bat"] .sprite-frame', 'style');
+    assert.ok(pickerDemoThumb && pickerDemoThumb.includes('/assets/sprites/enemies.png'), 'demo enemy preview should use enemies.png');
+    await page.fill('[data-testid="enemy-picker-search"]', 'Cloudmite');
+    await page.waitForFunction(() => /1 of 99 registered enemies/.test(document.querySelector('[data-testid="enemy-picker-count"]')?.textContent || ''));
+    await page.click('[data-testid="enemy-add"]');
+    assert.equal(await page.locator('[data-enemy-select]').count(), 4, 'new enemy record added to the editor list');
+    await page.fill('[data-testid="enemy-name"]', 'E2E Cloudmite');
+    await page.fill('[data-testid="enemy-picker-search"]', 'mon-b001-01');
+    await page.waitForFunction(() => /1 of 99 registered enemies/.test(document.querySelector('[data-testid="enemy-picker-count"]')?.textContent || ''));
+    await page.click('[data-testid="enemy-picker-option-mon-b001-01"]');
+    await page.waitForFunction(() => document.querySelector('[data-testid="enemy-sprite-chip"]')?.textContent === 'mon-b001-01');
+    assert.equal(await page.getAttribute('[data-testid="enemy-picker-option-mon-b001-01"]', 'aria-pressed'), 'true');
+    await page.click('[data-testid="enemy-save"]');
+    await page.waitForSelector('#enemy-notice .notice-ok');
+    assert.match(await page.textContent('#enemy-notice'), /Saved data\/enemies\.json/);
+    const savedEnemies = await page.evaluate(async () => (await (await fetch('/api/data/enemies')).json()).enemies);
+    assert.equal(savedEnemies.length, 4);
+    const addedEnemy = savedEnemies.find((e) => e.name === 'E2E Cloudmite');
+    assert.ok(addedEnemy, 'new enemy record should be saved in data/enemies.json');
+    assert.equal(addedEnemy.sprite, 'mon-b001-01');
+    assert.equal(savedEnemies.find((e) => e.id === 'moss_slime').sprite, 'moss_slime');
+    assert.equal(savedEnemies.find((e) => e.id === 'gloom_bat').sprite, 'gloom_bat');
+    assert.equal(savedEnemies.find((e) => e.id === 'hollow_bellringer').sprite, 'hollow_bellringer');
+    console.log('  ok  enemies page: enemy picker shows 99 registered enemies with previews, Bogey monster picked, new enemy saved, three demo enemies unchanged');
+
+    // -----------------------------------------------------------------------
+    // 8. Asset browser: list, usage, upload, replace, manifest sync
     // -----------------------------------------------------------------------
     await page.click('[data-testid="nav-assets"]');
     await page.waitForSelector('[data-testid="asset-grid"] .asset-card');
-    assert.equal(await page.locator('[data-testid="asset-grid"] .asset-card').count(), 18);
+    assert.equal(await page.locator('[data-testid="asset-grid"] .asset-card').count(), 30, 'all 30 images (18 replaced + 12 Bogey sheets) should be listed');
     assert.match(await page.textContent('[data-testid="asset-usage-portraits_rin_png"]'), /Hero portrait: Rin/);
-    await page.waitForFunction(() => /Manifest OK/.test(document.querySelector('[data-testid="asset-art-status"]')?.textContent || ''));
+    await page.waitForFunction(() => /Manifest OK · 131 assets/.test(document.querySelector('[data-testid="asset-art-status"]')?.textContent || ''));
+    await page.fill('[data-testid="asset-search"]', 'enemies-bogey');
+    assert.equal(await page.locator('[data-testid="asset-grid"] .asset-card').count(), 12, 'all 12 Bogey sheets should be listed');
+    const bogeyUsage = await page.textContent('[data-testid="asset-usage-sprites_enemies_bogey_enemies_bogey_01_png"]');
+    assert.match(bogeyUsage, /enemy\.mon-b001-01/);
+    assert.match(bogeyUsage, /Tier: Common/);
+    await page.fill('[data-testid="asset-search"]', '');
     await page.fill('[data-testid="asset-search"]', 'portraits/rin.png');
     assert.equal(await page.locator('[data-testid="asset-grid"] .asset-card').count(), 1);
     await page.fill('[data-testid="asset-search"]', '');
@@ -300,13 +343,13 @@ async function main() {
       const checks = await (await fetch('/api/checks')).json();
       return { assetCount: Object.keys(art.assets).length, asset: art.assets['portrait.e2e_upload'], artOk: checks.artCheck?.ok };
     });
-    assert.equal(afterReplace.assetCount, 36);
+    assert.equal(afterReplace.assetCount, 132);
     assert.equal(afterReplace.asset.key, 'e2e_upload');
     assert.equal(afterReplace.artOk, true);
-    console.log('  ok  asset browser: 18 images with usage, upload registers portrait.e2e_upload, replace keeps asset id, manifest stays valid');
+    console.log('  ok  asset browser: 30 images (incl. 12 Bogey sheets) with usage, upload registers portrait.e2e_upload, replace keeps asset id, manifest stays valid');
 
     // -----------------------------------------------------------------------
-    // 8. Project checks: validation + round trip
+    // 9. Project checks: validation + round trip
     // -----------------------------------------------------------------------
     await page.click('[data-testid="nav-checks"]');
     await page.waitForSelector('[data-testid="checks-status"]');
@@ -321,7 +364,7 @@ async function main() {
     console.log('  ok  project checks: validation PASS with 0 errors and round-trip passed for 20/20 JSON files');
 
     // -----------------------------------------------------------------------
-    // 9. Game loads the saved changes
+    // 10. Game loads the saved changes
     // -----------------------------------------------------------------------
     const game = await context.newPage();
     watch(game, 'game');
@@ -383,8 +426,8 @@ async function main() {
     await game.close();
 
     assert.deepEqual(pageErrors, [], `browser errors: ${pageErrors.join(' | ')}`);
-    console.log('\nEDITOR E2E PASS: characters, classes, story/flow/test-play, lore, NPCs/map picker, asset upload/replace,');
-    console.log('                 project checks + round trip, and game confirmation all succeeded with no browser errors.');
+    console.log('\nEDITOR E2E PASS: characters, classes, story/flow/test-play, lore, NPCs/map picker, enemies/picker,');
+    console.log('                 asset upload/replace, project checks + round trip, and game confirmation all succeeded with no browser errors.');
   } catch (err) {
     if (pageErrors.length) console.error('Browser errors:', pageErrors);
     if (serverLog) console.error('--- server log ---\n' + serverLog.slice(-3000));

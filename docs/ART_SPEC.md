@@ -5,8 +5,14 @@ All art is plain image files under `public/assets/` and is registered in one fil
 Game code never contains an image path or a frame size. Change the manifest and the files, and the game,
 the editor and the project checks all use the new art.
 
-The checked-in PNGs are generated pixel art (see `scripts/generate-assets.mjs`). They are the fallback
-set and show the correct size, layout and naming for each slot.
+The checked-in PNGs under `public/assets/` are **Navi's art pack**: the verdant tileset, seven walk
+sheets, seven portraits, the prop sheet, the demo enemy sheet, the title painting, and the 12 Bogey
+monster sheets under `sprites/enemies-bogey/`. The first code-generated placeholder set is kept
+outside the served path in `art-fallback/` (see [section 13](#13-fallbacks-and-safety)). Both sets
+use the same sizes, layouts and naming for every slot.
+
+Screenshots of the game with Navi's art are in `docs/screenshots/navi/` (title, town, dialogue,
+battle, boss and the Old Aqueduct).
 
 ![Asset browser](screenshots/editor-assets.jpg)
 
@@ -20,15 +26,20 @@ set and show the correct size, layout and naming for each slot.
 | `public/assets/ui/` | Full-screen UI art (title backdrop) |
 | `data/art-manifest.json` | Canonical list of every asset: id, kind, key, path, frame grid, anchor |
 | `data/manifest.json` | Legacy Stage 1 runtime manifest. Kept only as a fallback if `art-manifest.json` is missing |
+| `public/assets/sprites/enemies-bogey/` | Bogey monster pack: `enemies-bogey-01.png` … `enemies-bogey-12.png` (8 monsters each, 96 total) |
+| `art-fallback/` | The old generated placeholder PNGs (18 files), outside `public/assets/` so the server never serves them. Restore with `npm run art:restore-fallback` |
+| `src/engine/animation.ts` | Pure frame selection for walk cycles and enemy idle/attack playback |
 | `scripts/lib/art-manifest.mjs` | Shared library: load, validate, sync, and build the runtime view |
 | `scripts/art-manifest.mjs` | Command line tool: `--check`, `--write`, `--init` |
+| `scripts/restore-art-fallback.mjs` | `npm run art:restore-fallback`: copies `art-fallback/` over `public/assets/`, then checks the manifest |
 
 Supported file types: PNG (recommended), GIF, JPEG, WebP and SVG. PNG with an alpha channel is expected
 for all sprites, portraits, props, tiles and enemies.
 
 ## 2. File summary
 
-There are **18 image files** in the demo, and they provide **35 manifest assets**:
+There are **30 image files** in the demo, and they provide **131 manifest assets**
+(1 tileset asset with 48 tiles, 7 walk sheets, 7 portraits, 16 props, 99 enemies and 1 title image):
 
 | File | Pixel size | Layout | Manifest assets | Used for |
 | --- | --- | --- | --- | --- |
@@ -42,6 +53,7 @@ There are **18 image files** in the demo, and they provide **35 manifest assets*
 | `sprites/innkeep.png` | 128×192 | 4 × 4, 32×48 | `sprite.innkeep` | Bram (NPC) |
 | `sprites/props.png` | 256×64 | 8 cols × 2 rows, 32×32 frames | 16 `prop.*` assets | Chests, doors, gates, torches, switches, crystals, etc. |
 | `sprites/enemies.png` | 256×128 | 4 cols × 2 rows, 64×64 frames | 3 `enemy.*` assets | Moss Slime, Gloom Bat, Hollow Bellringer |
+| `sprites/enemies-bogey/enemies-bogey-01.png` … `-12.png` | 256×128 each | 4 cols × 2 rows, 64×64 frames | 8 `enemy.mon-b*` assets each (96 total) | Bogey monster pack; selectable enemy looks in the editor |
 | `portraits/rin.png` | 96×96 | Single frame | `portrait.rin` | Rin in dialogue and party menus |
 | `portraits/mira.png` | 96×96 | Single frame | `portrait.mira` | Mira |
 | `portraits/tobin.png` | 96×96 | Single frame | `portrait.tobin` | Tobin |
@@ -51,8 +63,9 @@ There are **18 image files** in the demo, and they provide **35 manifest assets*
 | `portraits/innkeep.png` | 96×96 | Single frame | `portrait.innkeep` | Bram |
 | `ui/title.png` | 480×320 | Single frame | `ui.title` | Title screen backdrop (drawn behind the menu) |
 
-All character sprite sheets are identical in layout, so a new hero or NPC sheet can replace an old one
-without code changes.
+All seven character sprite sheets use the same 4 × 4 layout, so a new hero or NPC sheet can replace
+an old one without code changes. The engine reads the frame count from the manifest, so a sheet with
+more columns (for example 8 frames per direction) also works without code changes (section 5).
 
 ## 3. Style and drawing rules
 
@@ -100,23 +113,38 @@ Notes:
 
 ## 5. Character walk sheets — `sprites/<key>.png`
 
-Seven sheets exist: `rin`, `mira`, `tobin`, `sable`, `elder`, `shopkeep`, `innkeep`.
+Seven sheets exist: `rin`, `mira`, `tobin`, `sable`, `elder`, `shopkeep`, `innkeep`. Navi's pack
+draws each one at 128×192 with 4 columns × 4 rows. The engine reads the column count from the
+manifest instead of assuming 4, so a sheet can have **2 to 16 frames per direction**.
 
-- Size: **128×192** px. Grid: **4 columns × 4 rows** of **32×48** frames (16 frames).
+- Frame size: **32×48** px. Grid: **`columns` columns × 4 rows**, where `columns` is the number of
+  walk frames per direction (2–16). Sheet size = `columns × 32` wide by `4 × 48 = 192` tall:
+  - 4 frames per direction → **128×192** (the demo sheets in Navi's pack)
+  - 8 frames per direction → **256×192**
+  - 16 frames per direction → **512×192**
 - Anchor: `{ "x": 0.5, "y": 1 }` (bottom centre of the 32×48 frame sits on the character's foot point).
-- Rows follow `rowOrder: ["down", "left", "right", "up"]`:
+- Rows follow `rowOrder: ["down", "left", "right", "up"]`. Rows are always 4; only the number of
+  columns changes:
 
 | Row | Facing | Frame columns |
 | --- | --- | --- |
-| 0 | `down` (toward the viewer) | 0, 1, 2, 3 |
-| 1 | `left` | 0, 1, 2, 3 |
-| 2 | `right` | 0, 1, 2, 3 |
-| 3 | `up` (away from the viewer) | 0, 1, 2, 3 |
+| 0 | `down` (toward the viewer) | `0 … columns-1` |
+| 1 | `left` | `0 … columns-1` |
+| 2 | `right` | `0 … columns-1` |
+| 3 | `up` (away from the viewer) | `0 … columns-1` |
 
-- `animFrames: [0, 1, 2, 3]` are the walk-cycle columns used while moving. Column 1 or 0 is a good
-  neutral standing frame; the demo uses frames 0–3 as a four-step walk loop and frame 0 when idle.
+- `animFrames` is optional. It lists the walk-cycle columns in loop order; when it is absent or
+  empty, every column `0 … columns-1` is used (columns 0–3 on a 4-frame sheet, columns 0–7 on an
+  8-frame sheet). Idle uses the first walk column (column 0), so column 0 should be a neutral
+  standing frame.
+- Walk speed: one full walk cycle takes **320 ms** (`WALK_CYCLE_MS`) whatever the frame count, so a
+  2-, 4-, 8- and 16-frame sheet all play a smooth loop at the same pace. Each frame is shown for
+  `320 / frameCount` ms (80 ms at 4 frames, 40 ms at 8 frames, 20 ms at 16 frames). Frame selection
+  lives in `walkColumns()` and `walkFrameColumn()` in `src/engine/animation.ts`; the renderer's
+  `characterFrame()` picks the row for the facing direction.
 - The figure is 32 px wide and up to 48 px tall, so a head or hat may rise above the 32×32 tile while the
-  feet sit at the bottom centre. Leave the bottom 2 px transparent so the feet do not clip the shadow.
+  feet sit at the bottom centre. Leave the bottom 2 px of each frame transparent so the feet do not
+  clip the shadow.
 - Characters are drawn in draw order by their foot row, so all four directions must show the whole body.
 - Who uses each sheet in the demo: `rin`, `mira`, `tobin`, `sable` (party heroes); `elder` (Elder Maren);
   `shopkeep` (Tilda, and the fallback for any NPC without a valid sprite); `innkeep` (Bram).
@@ -151,18 +179,25 @@ Seven portraits exist with the same keys as the character sheets: `rin`, `mira`,
 - `chest_closed`/`chest_open`, `gate_closed`/`gate_open`, `switch_off`/`switch_on`,
   `crystal_off`/`crystal_on`, `torch_off`/`torch_on`, `save_off`/`save_on` are state pairs. Keep each
   pair visually related: the "on/open" frame should be easy to tell from the "off/closed" frame.
-- `arrow` is drawn rotated by the game to the firing direction, with its anchor at the arrow's tile.
+- `arrow` is a legacy slot for a fired-arrow picture. The current renderer draws the Longbow shot
+  itself as a trail line and spark, so this cell is not drawn on the map; Navi's sheet shows a small
+  signpost/banner in this cell. Leave it in place (16 prop cells) so prop indices and the sheet grid
+  stay unchanged.
 - `block` and `gate_closed` are solid map objects; their frames should fill most of the tile so the
   obstacle reads clearly.
 - To add a prop, add a transparent 32×32 cell in the sheet (or a new sheet), add a `prop.<key>` entry
   with its `col`/`row` to the manifest, and reference the prop name in map objects if the renderer
   knows it.
 
-## 8. Enemy sheet — `sprites/enemies.png`
+## 8. Enemy sheets — `sprites/enemies.png` and `sprites/enemies-bogey/`
+
+Every enemy uses **64×64** cells. `anchor` is `{ "x": 0.5, "y": 0.5 }` (drawn centred on the
+battle/scene spot) and `scale` is the draw multiplier on the 480×320 canvas. An enemy can be a
+single cell (`frameCount: 1`) or an animated set of frames (idle loop + attack playback).
+
+### Demo sheet — `sprites/enemies.png`
 
 - Size: **256×128** px. Grid: **4 columns × 2 rows** of **64×64** frames.
-- Anchor: `{ "x": 0.5, "y": 0.5 }` (drawn centred on the battle/scene spot). `scale` is the draw
-  multiplier on the 480×320 canvas.
 - Three frames are defined; the other five cells are empty transparent placeholders and can hold new
   enemies.
 
@@ -173,8 +208,54 @@ Seven portraits exist with the same keys as the character sheets: `rin`, `mira`,
 | `hollow_bellringer` | 0 | 1 | 2.1 | Boss; 64×64 cell draws at about 134×134, so keep 8–10 px of clear margin around the figure |
 
 - Leave the outer 4 px of each 64×64 cell transparent; the boss is scaled up and must not clip.
-- `enemy.<key>` entries carry `label`, `col`, `row`, `scale`, `frameWidth`/`frameHeight` (64) and
-  `frameCount: 1`. Enemies are chosen by key in `data/enemies.json` (`sprite` field).
+- Enemies are chosen by key in `data/enemies.json` (`sprite` field).
+
+### Animated enemies — 4 frames per row, or a cell list
+
+An `enemy.<key>` asset can use more than one frame. Two ways to list the frames:
+
+- **Across a row:** set `frameCount` greater than 1. The frames are `frameCount` consecutive cells
+  across the row that starts at `col,row`: `(col,row)`, `(col+1,row)`, … `(col+frameCount-1,row)`.
+  A 4-frame, 64×64 enemy needs 4 columns, so use a **256×64** sheet (`columns: 4, rows: 1`) or a
+  256×128 sheet (`columns: 4, rows: 2` on the 4-column rows) with `"col": 0, "row": 0,
+  "frameCount": 4`. `col + frameCount` must fit inside `columns`.
+- **Cell list:** set `frames` to a list of `{ "col", "row" }` cells in play order, for example
+  `[{ "col": 0, "row": 0 }, { "col": 1, "row": 0 }, { "col": 2, "row": 1 }, { "col": 3, "row": 1 }]`.
+  `frames` overrides the row layout and its length must equal `frameCount`. Every cell must be inside
+  the sheet grid.
+
+Playback (`src/engine/animation.ts`):
+
+- **Idle loop:** while the enemy waits or is on the map as a trigger marker, its frames loop in
+  order, one frame each **320 ms** (`ENEMY_IDLE_FRAME_MS`).
+- **Attack:** when the enemy attacks in battle, its frames play once in order, one frame each
+  **90 ms** (`ENEMY_ATTACK_FRAME_MS`), then the sprite returns to the idle loop. `BattleEvent.source`
+  marks the enemy that attacked; `BattleUI` passes `{ uid, start }` to the renderer as `enemyAttack`.
+- `idleFrames` and `attackFrames` are optional lists of frame **indices** into the enemy's frame list
+  (`0 … frameCount-1`). Example: a 4-frame enemy with `"idleFrames": [0, 1]` and
+  `"attackFrames": [0, 1, 2, 3]` loops frames 0–1 while idle and plays all four frames when it
+  attacks. When omitted, every frame is used for both idle and attack.
+- `frameCount: 1` with no `frames` behaves exactly as before: the one `col`/`row` cell is drawn in
+  idle and during its attack.
+- `enemyFrameCells()`, `enemyFrameAt()` and `enemyFrameRect()` in `src/engine/animation.ts` return the
+  cell and source rectangle for a time value (`timeMs`) and optional attack start time; the battle
+  renderer and the map marker renderer both use them.
+
+### Bogey monster pack — `sprites/enemies-bogey/enemies-bogey-01..12.png`
+
+- **12 sheets**, each **256×128** = 4 columns × 2 rows of 64×64, 8 monsters per sheet = **96 monsters**.
+- Put the sheets in `public/assets/sprites/enemies-bogey/`. All 96 are registered as `enemy.mon-b*`
+  in `data/art-manifest.json` with `frameCount: 1`, `col`, `row`, `scale: 1.5`, anchor `0.5/0.5` and a
+  `tier`: Common (29), Uncommon (24), Rare (19), Epic (14), Legendary (5), Mythic (5).
+- Keys and names come from the pack's draft manifest (for example `mon-b001-01` = Cloudmite Pup on
+  `enemies-bogey-01.png` cell 0,0). The numbering has gaps: 96 monsters use keys in the range
+  `mon-b001-01` … `mon-b108-18`.
+- The 96 monsters are **not** added to the demo story: `data/enemies.json` still holds only the three
+  demo enemies. The editor **Enemies** page lists every registered enemy (3 demo + 96 Bogey) in its
+  enemy sprite picker with a preview, search and tier filter; add a new enemy record there to use a
+  Bogey monster in an encounter.
+- The Bogey cells are fully used and the figures reach the bottom row of each 64×64 cell (they have
+  almost no bottom margin). Some draft names are very long; the picker wraps them.
 
 ## 9. UI art — `ui/title.png`
 
@@ -229,6 +310,20 @@ This is the single source of truth for art. Shape:
       "frameWidth": 64, "frameHeight": 64, "columns": 4, "rows": 2, "frameCount": 1,
       "col": 0, "row": 0, "scale": 1.5, "anchor": { "x": 0.5, "y": 0.5 }
     },
+    "enemy.ember_wisp": {
+      "kind": "enemy", "key": "ember_wisp", "label": "Ember Wisp",
+      "path": "/assets/sprites/enemies/ember_wisp.png",
+      "frameWidth": 64, "frameHeight": 64, "columns": 4, "rows": 1, "frameCount": 4,
+      "col": 0, "row": 0, "scale": 1.5,
+      "idleFrames": [0, 1], "attackFrames": [0, 1, 2, 3],
+      "anchor": { "x": 0.5, "y": 0.5 }
+    },
+    "enemy.mon-b001-01": {
+      "kind": "enemy", "key": "mon-b001-01", "label": "Cloudmite Pup", "tier": "Common",
+      "path": "/assets/sprites/enemies-bogey/enemies-bogey-01.png",
+      "frameWidth": 64, "frameHeight": 64, "columns": 4, "rows": 2, "frameCount": 1,
+      "col": 0, "row": 0, "scale": 1.5, "anchor": { "x": 0.5, "y": 0.5 }
+    },
     "ui.title": {
       "kind": "ui", "key": "title", "label": "title",
       "path": "/assets/ui/title.png",
@@ -256,19 +351,25 @@ has `"sprite": "moss_slime"`; dialogue has `"portrait": "elder"`.
 | `frameCount` | all | Number of frames used. Tilesets and sprites must equal `columns × rows` |
 | `anchor` | all | `{ x, y }` in 0..1: point of the frame placed on the target position |
 | `tiles` | tileset | Map of tile name → `{ index, solid }` |
-| `rowOrder`, `animFrames` | sprite | Row directions (all four of down/left/right/up) and walk columns |
-| `col`, `row` | prop, enemy | Cell inside the shared sheet |
+| `rowOrder` | sprite | Row directions, all four of down/left/right/up |
+| `animFrames` | sprite | Optional walk columns in loop order; when absent, every column is used |
+| `col`, `row` | prop, enemy | Cell inside the shared sheet (for an animated enemy: the first frame cell) |
+| `frameCount` | enemy | 1 = one cell (old behaviour); > 1 = that many frames, across a row or `frames.length` |
+| `frames` | enemy | Optional list of `{ col, row }` cells in play order; overrides the row layout |
+| `idleFrames`, `attackFrames` | enemy | Optional lists of frame indices (`0 … frameCount-1`) looped while idle / played once on attack |
+| `tier` | enemy | Optional display tier string (Bogey pack: Common, Uncommon, Rare, Epic, Legendary, Mythic) |
 | `scale` | enemy | Draw multiplier |
 
 ### Runtime view
 
 The server (and the tests) derive the runtime manifest from `data/art-manifest.json` with
 `buildRuntimeManifest()` in `scripts/lib/art-manifest.mjs`. It produces the shape the game consumes:
-`tilesets[key]` (with `tiles`), `sprites[key]` (with `frameWidth`, `frameHeight`, `rowOrder`,
-`anchor`), `portraits[key]`, `enemies[key]`, `ui[key]`, and `props` with one tile entry per prop
-(including its own `src`, `col`, `row`, `frameWidth`, `frameHeight` and `anchor`). If
-`data/art-manifest.json` is absent, the server falls back to `data/manifest.json` (the legacy Stage 1
-manifest).
+`tilesets[key]` (with `tiles`), `sprites[key]` (with `frameWidth`, `frameHeight`, `columns`, `rows`,
+`rowOrder`, `animFrames` and `anchor`; `animFrames` defaults to every column), `portraits[key]`,
+`enemies[key]` (with `col`, `row`, `frameCount`, `frames`, `idleFrames`, `attackFrames` and `tier`
+passed through when present), `ui[key]`, and `props` with one tile entry per prop (including its own
+`src`, `col`, `row`, `frameWidth`, `frameHeight` and `anchor`). If `data/art-manifest.json` is absent,
+the server falls back to `data/manifest.json` (the legacy Stage 1 manifest).
 
 ## 11. How to replace or add art
 
@@ -276,7 +377,8 @@ manifest).
 
 1. Start the editor (`npm run editor`, or open `/editor.html` after `npm start`).
 2. Open **Assets**. Every image under `public/assets/` is listed with a preview, size, files, manifest
-   asset ids, and **where it is used** (for example "Hero portrait: Rin" or "Tile sheet for town and dungeon").
+   asset ids, and **where it is used** (for example "Hero portrait: Rin", "Tile sheet for town and dungeon"
+   or "Bogey enemy sheet: 8 enemy assets"). The demo lists 30 images, including the 12 Bogey sheets.
 3. Use **Upload / replace**:
    - Enter a path under `public/assets/` (for example `portraits/navi_rin.png` or
      `sprites/rin.png`) and choose an image file.
@@ -304,30 +406,59 @@ editor's timestamped preview URL) shows the new image.
 
 ### Replacing a sheet with the same layout
 
-1. Export the PNG at the exact size in the table (for example a hero sheet at **128×192**, 32×48
-   frames, 4×4).
+1. Export the PNG at the exact size and grid of the slot (for example a hero sheet at **128×192**,
+   32×48 frames, 4×4; or **256×192** for 8 frames per direction).
 2. Keep the row order down, left, right, up (rows 0–3) and the anchor at `{ "x": 0.5, "y": 1 }`.
 3. Overwrite `public/assets/sprites/<key>.png` (or upload it in **Assets → Replace**).
 4. Run `npm run art:check`. It should print `0 errors`.
 5. Open the game and the editor; the new art appears everywhere the old art was used, because the
    manifest key did not change.
 
+**Changing the frame count of a walk sheet:** the file size and the manifest must agree. For 8
+frames per direction, use a 256×192 PNG and set `columns: 8`, `rows: 4`, `frameCount: 32` and
+(optionally) `animFrames: [0, 1, 2, 3, 4, 5, 6, 7]` on the sprite asset in `data/art-manifest.json`.
+For 16 frames, use 512×192 with `columns: 16`, `frameCount: 64`. `rows` stays 4.
+
 ### Adding a new hero or NPC look
 
-1. Add `public/assets/sprites/<newkey>.png` (128×192, 4×4 layout) and/or
-   `public/assets/portraits/<newkey>.png` (96×96).
+1. Add `public/assets/sprites/<newkey>.png` (2–16 columns × 4 rows, 32×48 frames; 128×192 for 4
+   frames per direction, 256×192 for 8) and/or `public/assets/portraits/<newkey>.png` (96×96).
 2. Run `npm run art:sync` (or use **Upload** in the editor). This adds `sprite.<newkey>` and/or
-   `portrait.<newkey>` to the manifest.
+   `portrait.<newkey>` to the manifest. Check `columns`, `rows` and `frameCount` for a wider sheet.
 3. In the editor, open **Characters** (or **NPCs**), pick `<newkey>` in the **Sprite key** and
    **Portrait key** lists, and save. The lists come from the manifest, so the new keys appear automatically.
 
 ### Adding a new enemy look
 
-1. Draw a 64×64 frame into an empty cell of `sprites/enemies.png` (or upload a new sheet).
+1. Draw a 64×64 frame into an empty cell of `sprites/enemies.png`, or upload a new sheet (for
+   example `sprites/enemies/<key>.png`).
 2. Add an `enemy.<key>` entry to `data/art-manifest.json` with `path`, `columns`, `rows`,
    `frameWidth: 64`, `frameHeight: 64`, `frameCount: 1`, `col`, `row`, `scale` and
    `anchor: { "x": 0.5, "y": 0.5 }`.
-3. Set `"sprite": "<key>"` on the enemy in `data/enemies.json` (or check `data/art-manifest.json` after sync).
+3. In the editor, open **Enemies**, press **+ New enemy**, pick the new sprite in the enemy sprite
+   picker and press **Save enemy**. The new record is written to `data/enemies.json`; it does not
+   add an encounter or story scene on its own.
+
+### Adding an animated (multi-frame) enemy
+
+1. Export the frames on one sheet with 64×64 cells, for example **256×64** (4 columns × 1 row) for a
+   4-frame enemy, or **256×128** (4 × 2) with `frames` if the frames sit in different rows.
+2. Add the `enemy.<key>` entry with `columns`, `rows`, `frameCount` (for example 4) and either
+   `col`/`row` at the first cell of the row or a `frames` list. Add `idleFrames`/`attackFrames` if the
+   idle and attack should use different frames (section 8).
+3. Run `npm run art:check`. A row that does not fit (`col + frameCount > columns`) or a bad
+   `frames` / `idleFrames` / `attackFrames` list is reported as an error.
+4. Select the enemy in the editor **Enemies** page (or set `"sprite": "<key>"` in `data/enemies.json`).
+   The idle loop plays in battle and on map markers; the attack frames play once when the enemy attacks.
+
+### Using a Bogey monster
+
+1. The 12 sheets are already in `public/assets/sprites/enemies-bogey/` and all 96 monsters are
+   registered as `enemy.mon-b*` assets (`mon-b001-01` … `mon-b108-18`), each with a `tier`.
+2. In the editor, open **Enemies → + New enemy**. The picker lists all 99 registered enemies; search
+   by name, key, tier or sheet (for example `bogey-01`, `Mythic`, `mon-b001-01`) and click a preview.
+3. Edit the stats and press **Save enemy** (`data/enemies.json`). Add the new enemy id to an
+   encounter in `data/encounters.json` when it should appear in a battle.
 
 ## 12. Validation rules (`npm run art:check`)
 
@@ -340,12 +471,20 @@ the check fail; warnings do not.
 - The image must be a readable PNG, GIF, JPEG, WebP or SVG and its real pixel size must equal
   `columns × frameWidth` by `rows × frameHeight`.
 - `frameWidth`, `frameHeight`, `columns`, `rows`, `frameCount` must be positive; `tileset` and `sprite`
-  frames must equal `columns × rows`.
+  frames must equal `columns × rows`; an enemy `frameCount` can be `1 … columns × rows`.
 - `anchor` must have numeric `x` and `y` between 0 and 1.
-- Sprites need a `rowOrder` that lists `up`, `down`, `left`, `right` once each, and `animFrames` must
-  be column indices inside the sheet.
+- Sprites need **2 to 16 columns** (frames per direction) and **exactly 4 rows**, a `rowOrder` that lists
+  `up`, `down`, `left`, `right` once each, and `animFrames`, when present, must be column indices
+  inside the sheet.
 - Tileset tile indices must be between `0` and `frameCount - 1`; a tileset with no tiles is a warning.
 - Prop and enemy `col`/`row` must be inside the sheet grid.
+- Enemy frame layouts: with `frames`, the list length must equal `frameCount` and every `{ col, row }`
+  cell must be inside the sheet grid; without `frames` and with `frameCount > 1`, `col + frameCount`
+  must fit in one row and `row` must be inside the grid. `idleFrames` and `attackFrames`, when
+  present, must be non-empty lists of frame indices between `0` and `frameCount - 1`. `tier`, when
+  present, must be a string.
+- In `data/enemies.json`, every enemy `sprite` must be a registered `enemy.<key>` asset (for example
+  `moss_slime` or `mon-b001-01`). A map trigger `marker` must also be a registered enemy key.
 - Any image under `public/assets/` that is not referenced by the manifest is reported with a warning:
   run `npm run art:sync` to register it.
 
@@ -357,10 +496,14 @@ The **Project checks** page runs the same check and shows errors with their mani
 - **No hard-coded art in game code.** The renderer, dialogue box, party menu, pause menu and editor
   previews all read paths and frame sizes from the manifest. Replacing a file or editing the manifest
   updates every screen.
-- **Generated art is the fallback set.** `scripts/generate-assets.mjs` writes the 18 PNGs and the legacy
-  `data/manifest.json`; `npm run assets` regenerates them from code if you need to restore the original
-  look. (`npm run art:init` / `node scripts/art-manifest.mjs --init` rebuilds the v2 manifest from the
-  legacy one.)
+- **Navi's art pack is the live set; the generated placeholders are the fallback.** Navi's pack
+  replaced all 18 files in `public/assets/` and added the 12 Bogey sheets. The old placeholder PNGs
+  are kept in `art-fallback/` (18 PNGs + `README.md`), outside the served path. `npm run
+  art:restore-fallback` copies `art-fallback/` over `public/assets/` and runs `art:check`; the Bogey
+  sheets and their 96 manifest entries stay in place. `scripts/generate-assets.mjs` can still redraw
+  the 18 placeholder PNGs and the legacy `data/manifest.json` (`npm run assets`);
+  `npm run art:init` / `node scripts/art-manifest.mjs --init` rebuilds the v2 manifest from the legacy
+  one.
 - **Legacy manifest fallback.** If `data/art-manifest.json` is missing or unreadable, the server builds
   the runtime manifest from `data/manifest.json` so the game still runs.
 - **Missing image safety.** If a sprite sheet, frame definition or image fails to load, the renderer
