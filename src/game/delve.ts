@@ -19,6 +19,7 @@ import { walkFrameColumn } from '../engine/animation';
 import { cloneState, giveItem, type StorageLike } from '../engine/state';
 import { iconHtml } from './icons';
 import { TILE, VIEW_H, VIEW_W, type ActorVisual } from './renderer';
+import { DuelUI } from './duel-ui';
 import {
   DELVE_PORT,
   DELVE_ROOM_NAME,
@@ -27,12 +28,20 @@ import {
   isDelveSize,
   isDelveWalkable,
   PLAYER_MAX_HP,
+  type DelveBagView,
+  type DelveChallengePromptMessage,
+  type DelveChallengeResolvedMessage,
+  type DelveDuelErrorMessage,
+  type DelveDuelStartMessage,
+  type DelveDuelUpdateMessage,
+  type DelveDuelView,
   type DelveGeneratedMap,
   type DelveHurtMessage,
   type DelveJoinOptions,
   type DelveLootMessage,
   type DelveMonsterView,
   type DelveNoticeMessage,
+  type DelveOpenMessage,
   type DelveRejectedMessage,
   type DelveResult,
   type DelveResultMessage,
@@ -40,6 +49,8 @@ import {
   type DelveSpotView,
   type DelveStateView,
   type DelveWelcomeMessage,
+  type DuelAction,
+  type DuelFighterView,
   type GearSummary,
   type LootEntry,
 } from '../../shared/delve';
@@ -63,9 +74,20 @@ export interface DelveDebugSnapshot {
   size: DelveSize | '';
   remainingMs: number;
   exit: { x: number; y: number };
-  players: { key: string; guestId: string; name: string; x: number; y: number; hp: number; gear: string; extracted: boolean; dead: boolean; resolved: boolean; lootCount: number }[];
+  players: { key: string; guestId: string; name: string; x: number; y: number; hp: number; maxHp: number; pp: number; maxPp: number; gear: string; extracted: boolean; dead: boolean; resolved: boolean; inFight: boolean; lootCount: number }[];
   spots: { id: string; x: number; y: number; opened: boolean; openedBy: string }[];
   monsters: { id: string; enemy: string; name: string; x: number; y: number; damage: number }[];
+  bags: DelveBagView[];
+  duels: DelveDuelView[];
+  prompt: { duelId: string; fromName: string; secondsLeft: number } | null;
+  duel: {
+    duelId: string;
+    round: number;
+    phase: 'active' | 'over';
+    myKey: string;
+    me: DuelFighterView | null;
+    opponent: DuelFighterView | null;
+  } | null;
   loot: LootEntry[];
   profileItems: Record<string, number>;
   result: (DelveResult & { banked?: boolean }) | null;
@@ -95,6 +117,9 @@ interface DelveActor {
   dead: boolean;
   resolved: boolean;
   lootCount: number;
+  pp: number;
+  maxPp: number;
+  inFight: boolean;
 }
 
 const MOVE_KEYS: Record<string, Dir> = {
@@ -167,9 +192,17 @@ export class DelveClient {
   private exit = { x: 0, y: 0 };
   private spots: DelveSpotView[] = [];
   private monsters: DelveMonsterView[] = [];
+  private bags: DelveBagView[] = [];
+  private duels: DelveDuelView[] = [];
   private spotTiles = new Set<string>();
   private monsterTiles = new Set<string>();
+  private bagTiles = new Set<string>();
   private actors = new Map<string, DelveActor>();
+  private duelUI: DuelUI | null = null;
+  private prompt: { duelId: string; fromName: string; expiresAt: number } | null = null;
+  private promptSig = '';
+  private promptEl: HTMLElement | null = null;
+  private deferEndScreen = false;
 
   private camX = 0;
   private camY = 0;
@@ -228,6 +261,20 @@ export class DelveClient {
     return def?.sprite || 'rin';
   }
 
+  /** Battle consumables (heal HP/PP) from the single-player pack, sent as the delver's duel pack. */
+  private battlePack(): Record<string, number> {
+    const out: Record<string, number> = {};
+    const inv = this.game.state.inventory || {};
+    for (const item of this.game.db.items) {
+      if (item.kind !== 'consumable' || !item.usableInBattle) continue;
+      const eff = item.effect;
+      if (!eff || !((eff.healHp ?? 0) > 0 || (eff.healPp ?? 0) > 0)) continue;
+      const count = Math.max(0, Math.min(20, Math.floor(inv[item.id] || 0)));
+      if (count > 0) out[item.id] = count;
+    }
+    return out;
+  }
+
   async enter(options: EnterDelveOptions = {}): Promise<boolean> {
     if (this.phase === 'connecting' || this.phase === 'active') return false;
     const identity = this.resolveIdentity(this.game.storage(), options);
@@ -240,11 +287,14 @@ export class DelveClient {
     this.buildLayer();
     this.showConnecting(true);
 
+    const leader = this.game.state.party[0];
     const joinOptions: DelveJoinOptions = {
       guestId: identity.guestId,
       name: identity.name,
       sprite: this.leaderSprite(),
       gear: this.leaderGear(),
+      ...(leader ? { leader: { id: leader.id, level: leader.level } } : {}),
+      items: this.battlePack(),
     };
     try {
       const client = new Client(this.serverUrl());
@@ -426,9 +476,20 @@ export class DelveClient {
     this.exit = { x: 0, y: 0 };
     this.spots = [];
     this.monsters = [];
+    this.bags = [];
+    this.duels = [];
     this.spotTiles.clear();
     this.monsterTiles.clear();
+    this.bagTiles.clear();
     this.actors.clear();
+    this.prompt = null;
+    this.deferEndScreen = false;
+    if (this.duelUI) {
+      this.duelUI = null;
+      const battleLayer = document.getElementById('battle-layer');
+      if (battleLayer) battleLayer.innerHTML = '';
+    }
+    this.layer.classList.remove('duel-hidden');
     this.camX = 0;
     this.camY = 0;
     this.camSnap = true;
@@ -446,6 +507,7 @@ export class DelveClient {
     this.tagsEl = null;
     this.endHost = null;
     this.connectingEl = null;
+    this.promptEl = null;
     this.layer.classList.remove('active');
     this.layer.innerHTML = '';
   }
@@ -457,6 +519,7 @@ export class DelveClient {
     this.layer.innerHTML = `
       <div class="delve-hud" data-testid="delve-hud"></div>
       <div class="delve-tags" data-testid="delve-tags"></div>
+      <div class="delve-duel-host" data-testid="delve-duel-host"></div>
       <div class="delve-end-host"></div>
       <div class="delve-connecting" data-testid="delve-connecting">
         <div class="delve-connecting-card">
@@ -469,7 +532,14 @@ export class DelveClient {
     this.hudEl = this.layer.querySelector<HTMLElement>('.delve-hud');
     this.tagsEl = this.layer.querySelector<HTMLElement>('.delve-tags');
     this.endHost = this.layer.querySelector<HTMLElement>('.delve-end-host');
+    this.promptEl = this.layer.querySelector<HTMLElement>('.delve-duel-host');
     this.connectingEl = this.layer.querySelector<HTMLElement>('.delve-connecting');
+    this.hudEl?.addEventListener('click', (e) => {
+      const target = e.target as HTMLElement | null;
+      const btn = target?.closest?.('[data-challenge-key]') as HTMLButtonElement | null;
+      if (!btn || btn.disabled) return;
+      this.sendChallenge(btn.dataset.challengeKey || '');
+    });
   }
 
   private showConnecting(on: boolean): void {
@@ -492,7 +562,8 @@ export class DelveClient {
     room.onMessage('loot', (msg: DelveLootMessage) => {
       this.myLoot = msg.loot || [];
       const names = (msg.items || []).map((e) => `${this.lootName(e)}${e.count > 1 ? ` x${e.count}` : ''}`);
-      this.game.ui.toast(names.length ? `Found: ${names.join(', ')}` : 'The chest is empty.', 2600);
+      const empty = msg.bagId ? 'The loot bag is empty.' : 'The chest is empty.';
+      this.game.ui.toast(names.length ? `${msg.bagId ? 'Bag loot' : 'Found'}: ${names.join(', ')}` : empty, 2600);
       this.hudSig = '';
     });
     room.onMessage('hurt', (msg: DelveHurtMessage) => {
@@ -506,6 +577,11 @@ export class DelveClient {
     });
     room.onMessage('moveRejected', (msg: DelveRejectedMessage) => this.onMoveRejected(msg));
     room.onMessage('result', (msg: DelveResultMessage) => this.onResult(msg));
+    room.onMessage('challengePrompt', (msg: DelveChallengePromptMessage) => this.onChallengePrompt(msg));
+    room.onMessage('challengeResolved', (msg: DelveChallengeResolvedMessage) => this.onChallengeResolved(msg));
+    room.onMessage('duelStart', (msg: DelveDuelStartMessage) => this.onDuelStart(msg));
+    room.onMessage('duelUpdate', (msg: DelveDuelUpdateMessage) => this.onDuelUpdate(msg));
+    room.onMessage('duelError', (msg: DelveDuelErrorMessage) => this.onDuelError(msg));
     room.onLeave(() => this.onRoomLeave());
     room.onDrop(() => {
       this.connectionLost = true;
@@ -543,8 +619,184 @@ export class DelveClient {
     else this.myLoot = [];
     this.clearInput();
     this.phase = 'ended';
-    this.renderEnd();
+    if (this.duelUI && this.duelUI.isOpen()) {
+      // The duel result screen plays first; the run summary shows when it closes.
+      this.deferEndScreen = true;
+    } else {
+      this.renderEnd();
+    }
     this.hudSig = '';
+  }
+
+  // -------------------------------------------------------------------------
+  // Player fights (challenges, duel UI bridge)
+  // -------------------------------------------------------------------------
+  private onChallengePrompt(msg: DelveChallengePromptMessage): void {
+    if (!msg || msg.targetKey !== this.myKey) return;
+    this.prompt = {
+      duelId: msg.duelId,
+      fromName: msg.fromName || 'A delver',
+      expiresAt: performance.now() + Math.max(0, msg.expiresInMs),
+    };
+    this.renderPrompt(performance.now());
+    this.hudSig = '';
+  }
+
+  private onChallengeResolved(msg: DelveChallengeResolvedMessage): void {
+    if (this.prompt && this.prompt.duelId === msg.duelId) {
+      this.prompt = null;
+      this.promptSig = '';
+      this.renderPrompt(performance.now());
+    }
+    if (msg.reason === 'declined') this.game.ui.toast(`${msg.byName || 'The other delver'} declined the challenge.`, 2400);
+    else if (msg.reason === 'expired') this.game.ui.toast('The challenge expired. No fight.', 2400);
+    else if (msg.reason === 'cancelled') this.game.ui.toast('The challenge was cancelled.', 2200);
+    this.hudSig = '';
+  }
+
+  private ensureDuelUI(): DuelUI {
+    if (this.duelUI && this.duelUI.isOpen()) return this.duelUI;
+    const ui = new DuelUI(this.game, {
+      sendAction: (duelId: string, action: DuelAction) => {
+        this.room?.send('duelAction', { duelId, action });
+      },
+      onClose: (duelId: string) => this.onDuelClosed(duelId),
+    });
+    this.duelUI = ui;
+    return ui;
+  }
+
+  private onDuelStart(msg: DelveDuelStartMessage): void {
+    if (!msg || !msg.duelId) return;
+    if (this.duelUI && this.duelUI.isOpen() && this.duelUI.duelId === msg.duelId) return;
+    this.clearInput();
+    this.prompt = null;
+    this.promptSig = '';
+    this.renderPrompt(performance.now());
+    const ui = this.ensureDuelUI();
+    ui.open(msg, this.myKey);
+    this.hudSig = '';
+  }
+
+  private onDuelUpdate(msg: DelveDuelUpdateMessage): void {
+    if (!msg || !msg.duelId) return;
+    if (!this.duelUI || !this.duelUI.isOpen()) {
+      // Reconnected or missed the start: open the battle screen from the server snapshot.
+      const ui = this.ensureDuelUI();
+      ui.open(
+        { duelId: msg.duelId, round: msg.round, fighters: msg.fighters, awaiting: msg.awaiting || [] },
+        this.myKey,
+      );
+    }
+    this.ensureDuelUI().applyUpdate(msg);
+    this.hudSig = '';
+  }
+
+  private onDuelError(msg: DelveDuelErrorMessage): void {
+    if (!msg) return;
+    if (this.duelUI && this.duelUI.isOpen()) this.duelUI.showError(msg);
+    this.game.ui.toast(msg.message || 'That action is not allowed.', 2400);
+  }
+
+  private onDuelClosed(_duelId: string): void {
+    this.duelUI = null;
+    this.hudSig = '';
+    this.clearInput();
+    if (this.deferEndScreen) {
+      this.deferEndScreen = false;
+      this.renderEnd();
+    }
+  }
+
+  private sendChallenge(targetKey: string): string | null {
+    const my = this.actors.get(this.myKey);
+    if (!my || !this.room || this.phase !== 'active' || this.result || this.statePhase !== 'active') return null;
+    if (my.inFight || this.duelUI?.isOpen()) {
+      this.game.ui.toast('You are already in a duel or a challenge.', 2000);
+      return null;
+    }
+    const target = this.actors.get(targetKey);
+    if (!target || targetKey === this.myKey) return null;
+    if (target.resolved || target.dead || target.extracted || !target.connected) {
+      this.game.ui.toast(`${target.name} cannot fight now.`, 2000);
+      return null;
+    }
+    this.clearInput();
+    this.room.send('challenge', { target: targetKey });
+    return targetKey;
+  }
+
+  /** Debug/UI helper: challenge one delver by guest id, or the nearest other delver. */
+  debugChallenge(guestId?: string): string | null {
+    if (guestId) {
+      const target = Array.from(this.actors.values()).find((a) => a.guestId === guestId);
+      return target ? this.sendChallenge(target.key) : null;
+    }
+    const my = this.actors.get(this.myKey);
+    if (!my) return null;
+    const others = Array.from(this.actors.values())
+      .filter((a) => a.key !== this.myKey && !a.resolved && !a.dead && !a.extracted && a.connected && !a.inFight)
+      .sort((a, b) => Math.abs(a.tileX - my.tileX) + Math.abs(a.tileY - my.tileY) - (Math.abs(b.tileX - my.tileX) + Math.abs(b.tileY - my.tileY)));
+    return others.length ? this.sendChallenge(others[0].key) : null;
+  }
+
+  private challengeNearest(): void {
+    const my = this.actors.get(this.myKey);
+    if (!my) return;
+    const others = Array.from(this.actors.values())
+      .filter((a) => a.key !== this.myKey && !a.resolved && !a.dead && !a.extracted && a.connected && !a.inFight)
+      .sort((a, b) => Math.abs(a.tileX - my.tileX) + Math.abs(a.tileY - my.tileY) - (Math.abs(b.tileX - my.tileX) + Math.abs(b.tileY - my.tileY)));
+    if (!others.length) {
+      this.game.ui.toast('No other delver to challenge right now.', 2000);
+      return;
+    }
+    this.sendChallenge(others[0].key);
+  }
+
+  private respondChallenge(duelId: string, accept: boolean): void {
+    if (!this.room) return;
+    this.room.send('challengeRespond', { duelId, accept });
+    if (this.prompt?.duelId === duelId) {
+      // Clear the prompt at once; the server's challengeResolved / duelStart follow.
+      this.prompt = null;
+      this.promptSig = '';
+      this.renderPrompt(performance.now());
+      this.hudSig = '';
+    }
+  }
+
+  /** Show the accept/decline prompt for the challenged player. Counts down from the server's deadline. */
+  private renderPrompt(now: number): void {
+    const host = this.promptEl;
+    if (!host) return;
+    const p = this.prompt;
+    if (!p) {
+      if (host.innerHTML !== '') host.innerHTML = '';
+      this.promptSig = '';
+      return;
+    }
+    const secs = Math.max(0, Math.ceil((p.expiresAt - now) / 1000));
+    const sig = `${p.duelId}|${secs}`;
+    if (sig === this.promptSig) return;
+    this.promptSig = sig;
+    const existing = host.querySelector<HTMLElement>('.delve-prompt');
+    if (existing && existing.dataset.duelId === p.duelId) {
+      const span = existing.querySelector<HTMLElement>('[data-testid="duel-prompt-secs"]');
+      if (span) span.textContent = `${secs}s`;
+      return;
+    }
+    host.innerHTML = `
+      <div class="delve-prompt" data-testid="delve-challenge-prompt" data-duel-id="${esc(p.duelId)}" role="dialog" aria-modal="true" aria-label="Duel challenge">
+        <div class="delve-prompt-kicker">Player fight</div>
+        <strong>${esc(p.fromName)} challenges you to a duel!</strong>
+        <p>Accept or decline within <span data-testid="duel-prompt-secs">${secs}s</span>. While it is open you cannot move or open chests.</p>
+        <div class="delve-prompt-actions">
+          <button class="btn btn-primary" type="button" data-testid="duel-accept">Accept</button>
+          <button class="btn" type="button" data-testid="duel-decline">Decline</button>
+        </div>
+      </div>`;
+    host.querySelector<HTMLButtonElement>('[data-testid="duel-accept"]')?.addEventListener('click', () => this.respondChallenge(p.duelId, true));
+    host.querySelector<HTMLButtonElement>('[data-testid="duel-decline"]')?.addEventListener('click', () => this.respondChallenge(p.duelId, false));
   }
 
   private onMoveRejected(msg: DelveRejectedMessage): void {
@@ -647,6 +899,9 @@ export class DelveClient {
           dead: p.dead,
           resolved: p.resolved,
           lootCount: p.lootCount,
+          pp: p.pp ?? 0,
+          maxPp: p.maxPp ?? 0,
+          inFight: Boolean(p.inFight),
         };
         this.actors.set(key, a);
         return;
@@ -656,6 +911,9 @@ export class DelveClient {
       a.sprite = p.sprite || a.sprite;
       a.hp = p.hp;
       a.maxHp = p.maxHp || a.maxHp;
+      a.pp = p.pp ?? a.pp;
+      a.maxPp = p.maxPp ?? a.maxPp;
+      a.inFight = Boolean(p.inFight);
       a.gear = p.gear;
       a.connected = p.connected;
       a.extracted = p.extracted;
@@ -716,20 +974,66 @@ export class DelveClient {
     this.monsterTiles = monsterTiles;
     if (monsters.length) this.exit = { x: state.exitX, y: state.exitY };
 
-    // Rebuild the render input only when a chest opens (or the monster set changes).
-    const sig = `${spotSig}|${monsterSig}`;
+    // Loot bags dropped by defeated delvers (fixed contents live on the server).
+    const bags: DelveBagView[] = [];
+    const bagTiles = new Set<string>();
+    let bagSig = '';
+    state.bags?.forEach((b, key) => {
+      bags.push({ id: key, x: b.x, y: b.y, ownerName: b.ownerName, count: b.count, opened: b.opened, openedBy: b.openedBy });
+      bagTiles.add(`${b.x},${b.y}`);
+      bagSig += `${key}:${b.x},${b.y}:${b.count}:${b.opened ? '1' : (b.openedBy || '')};`;
+    });
+    this.bags = bags;
+    this.bagTiles = bagTiles;
+
+    // Challenges and fights (the full battle state travels in duel messages).
+    const duels: DelveDuelView[] = [];
+    state.duels?.forEach((d, key) => {
+      duels.push({
+        id: key,
+        phase: d.phase,
+        challenger: d.challenger,
+        target: d.target,
+        challengerName: d.challengerName,
+        targetName: d.targetName,
+        expiresAt: d.expiresAt,
+        round: d.round,
+        awaiting: d.awaiting,
+      });
+    });
+    this.duels = duels;
+    const pendingForMe = duels.find((d) => d.phase === 'pending' && d.target === this.myKey);
+    if (pendingForMe) {
+      if (!this.prompt || this.prompt.duelId !== pendingForMe.id) {
+        this.prompt = {
+          duelId: pendingForMe.id,
+          fromName: pendingForMe.challengerName,
+          expiresAt: now + Math.max(0, pendingForMe.expiresAt - Date.now()),
+        };
+      }
+    } else if (this.prompt && !duels.some((d) => d.id === this.prompt!.duelId && d.phase === 'pending')) {
+      this.prompt = null;
+      this.promptSig = '';
+    }
+
+    // Rebuild the render input when a chest, loot bag or monster changes.
+    const sig = `${spotSig}|${monsterSig}|${bagSig}`;
     if (sig !== this.viewSig) {
       this.viewSig = sig;
       const baseMap = this.generated.map;
       const monsterEntities = monsters.map(
         (m) => ({ id: m.id, kind: 'trigger', x: m.x, y: m.y, marker: m.enemy, label: m.name }) as MapEntity,
       );
-      this.viewMap = { ...baseMap, entities: [...baseMap.entities, ...monsterEntities] };
+      const bagEntities = bags.map(
+        (b) => ({ id: b.id, kind: 'bag', x: b.x, y: b.y, ownerName: b.ownerName, count: b.count, opened: b.opened }) as MapEntity,
+      );
+      this.viewMap = { ...baseMap, entities: [...baseMap.entities, ...monsterEntities, ...bagEntities] };
       const runtime = cloneState(this.game.state);
       runtime.mapId = baseMap.id;
       runtime.objects = {};
       runtime.entities = {};
       for (const s of spots) runtime.entities[`${baseMap.id}:${s.id}`] = { opened: s.opened };
+      for (const b of bags) runtime.entities[`${baseMap.id}:${b.id}`] = { opened: b.opened };
       runtime.flags = {};
       this.viewRuntime = runtime;
     }
@@ -759,7 +1063,8 @@ export class DelveClient {
     }
 
     const my = this.actors.get(this.myKey);
-    if (my && this.phase === 'active' && !this.result && this.statePhase === 'active') {
+    const inFight = this.isInFight();
+    if (my && this.phase === 'active' && !this.result && this.statePhase === 'active' && !inFight) {
       if (!my.anim && now - my.lastStepAt >= DELVE_STEP_MS - 12) {
         const held = this.heldDir();
         let dir: Dir | null = null;
@@ -795,11 +1100,27 @@ export class DelveClient {
       this.abandonArmedUntil = 0;
       this.hudSig = '';
     }
+    this.renderPrompt(now);
     this.updateHud(now);
+  }
+
+  /** True while the local player has a pending challenge or an active duel. */
+  private isInFight(): boolean {
+    if (this.duelUI?.isOpen()) return true;
+    const my = this.actors.get(this.myKey);
+    if (my?.inFight) return true;
+    return this.duels.some((d) => d.challenger === this.myKey || d.target === this.myKey);
   }
 
   render(now: number): void {
     if (!this.generated || !this.viewMap || !this.viewRuntime) return;
+    if (this.duelUI && this.duelUI.isOpen()) {
+      const scene = this.duelUI.scene();
+      if (scene) {
+        this.game.renderer.renderDuel(this.game.db, scene, now);
+        return;
+      }
+    }
     const actors: ActorVisual[] = [];
     for (const a of this.actors.values()) {
       if (a.dead || a.extracted) continue;
@@ -831,6 +1152,7 @@ export class DelveClient {
     if (!isDelveWalkable(map, x, y)) return false;
     if (this.spotTiles.has(`${x},${y}`)) return false;
     if (this.monsterTiles.has(`${x},${y}`)) return false;
+    if (this.bagTiles.has(`${x},${y}`)) return false;
     return true;
   }
 
@@ -838,6 +1160,7 @@ export class DelveClient {
   private attemptStep(dir: Dir, now: number): boolean {
     const a = this.actors.get(this.myKey);
     if (!a || !this.room || this.phase !== 'active' || this.result || this.statePhase !== 'active') return false;
+    if (a.inFight || this.isInFight()) return false;
     a.dir = dir;
     a.lastStepAt = now;
     this.room.send('move', { dir });
@@ -859,6 +1182,26 @@ export class DelveClient {
       if (k === 'enter' || k === 'z' || k === ' ' || k === 'escape') {
         e.preventDefault();
         void this.returnToCamp(true);
+      }
+      return;
+    }
+    if (this.duelUI?.isOpen()) {
+      // The duel battle screen owns input; movement, chests and leaving wait until it closes.
+      return;
+    }
+    if (k === 'c' && !e.repeat) {
+      e.preventDefault();
+      if (this.phase === 'active' && this.statePhase === 'active' && !this.result && !this.isInFight()) this.challengeNearest();
+      return;
+    }
+    if (this.isInFight()) {
+      if (!e.repeat) {
+        if (k === 'escape' || k === 'x') {
+          e.preventDefault();
+          this.game.ui.toast('You are locked in a duel. Accept, decline or finish the fight.', 2000);
+        } else if (MOVE_KEYS[k] || k === 'z' || k === 'enter' || k === ' ') {
+          e.preventDefault();
+        }
       }
       return;
     }
@@ -908,26 +1251,44 @@ export class DelveClient {
 
   private interact(): void {
     const my = this.actors.get(this.myKey);
-    if (!my || !this.room || this.phase !== 'active' || this.result) return;
+    if (!my || !this.room || this.phase !== 'active' || this.result || this.isInFight()) return;
     if (my.tileX === this.exit.x && my.tileY === this.exit.y) {
       this.room.send('extract', {});
       return;
     }
-    const spot = this.spots.find((s) => !s.opened && Math.abs(s.x - my.tileX) + Math.abs(s.y - my.tileY) === 1);
-    if (spot) {
-      this.room.send('open', { spotId: spot.id });
+    const bag = this.bags.find((b) => !b.opened && Math.abs(b.x - my.tileX) + Math.abs(b.y - my.tileY) <= 1);
+    if (bag) {
+      this.room.send('open', { bagId: bag.id } satisfies DelveOpenMessage);
       return;
     }
-    this.game.ui.toast('Nothing to open here. Stand next to a chest, or step on the exit portal.', 2000);
+    const spot = this.spots.find((s) => !s.opened && Math.abs(s.x - my.tileX) + Math.abs(s.y - my.tileY) === 1);
+    if (spot) {
+      this.room.send('open', { spotId: spot.id } satisfies DelveOpenMessage);
+      return;
+    }
+    this.game.ui.toast('Nothing to open here. Stand next to a chest or a loot bag, or step on the exit portal.', 2000);
   }
 
   private hintText(my: DelveActor | undefined): string {
     if (!my) return 'WASD / Arrows · Move';
+    if (this.isInFight()) {
+      const pending = this.duels.find((d) => d.phase === 'pending' && (d.challenger === this.myKey || d.target === this.myKey));
+      if (pending) {
+        if (pending.challenger === this.myKey) {
+          const secs = Math.max(0, Math.ceil((pending.expiresAt - Date.now()) / 1000));
+          return `Waiting for ${pending.targetName} to answer the challenge… (${secs}s)`;
+        }
+        return `${pending.challengerName} challenged you — Accept or Decline above.`;
+      }
+      return 'Duel in progress…';
+    }
+    const bag = this.bags.find((b) => !b.opened && Math.abs(b.x - my.tileX) + Math.abs(b.y - my.tileY) <= 1);
+    if (bag) return `Z · Open ${bag.ownerName}'s loot bag`;
     const spot = this.spots.find((s) => !s.opened && Math.abs(s.x - my.tileX) + Math.abs(s.y - my.tileY) === 1);
     if (spot) return 'Z · Open chest';
     if (my.tileX === this.exit.x && my.tileY === this.exit.y) return 'Z · Step through the exit portal';
     if (this.statePhase !== 'active') return 'The delve is closing…';
-    return 'WASD / Arrows · Move · Z · Open a chest next to you · Step on the exit portal to extract · Esc Esc · Leave';
+    return 'WASD / Arrows · Move · Z · Open a chest or loot bag next to you · C · Challenge nearest delver · Step on the exit portal to extract · Esc Esc · Leave';
   }
 
   // -------------------------------------------------------------------------
@@ -981,6 +1342,11 @@ export class DelveClient {
     const opened = this.spots.filter((s) => s.opened).length;
     const armed = now < this.abandonArmedUntil;
     const hint = this.result ? '' : armed ? 'Press Esc again to leave now · your run loot will be lost' : this.hintText(my);
+    const pp = Math.max(0, my?.pp ?? 0);
+    const maxPp = Math.max(0, my?.maxPp ?? 0);
+    const myPending = this.duels.find((d) => d.phase === 'pending' && (d.challenger === this.myKey || d.target === this.myKey));
+    const pendingSecs = myPending ? Math.max(0, Math.ceil((myPending.expiresAt - Date.now()) / 1000)) : 0;
+    const myInFight = Boolean(my?.inFight) || this.isInFight();
 
     const sig = [
       timer,
@@ -991,9 +1357,12 @@ export class DelveClient {
       this.size,
       `${opened}/${this.spots.length}`,
       this.spots.filter((s) => s.opened).map((s) => `${s.id}:${s.openedBy}`).join(','),
-      players.map(({ key, p }) => `${key}:${p.name}:${p.hp}:${p.lootCount}:${p.gear}:${p.connected ? 1 : 0}:${p.extracted ? 1 : 0}:${p.dead ? 1 : 0}:${p.resolved ? 1 : 0}`).join('|'),
-      my ? `${my.guestId}:${my.name}:${my.gear}:${my.hp}` : '',
+      players.map(({ key, p }) => `${key}:${p.name}:${p.hp}:${p.maxHp}:${p.pp}:${p.lootCount}:${p.gear}:${p.connected ? 1 : 0}:${p.extracted ? 1 : 0}:${p.dead ? 1 : 0}:${p.resolved ? 1 : 0}:${p.inFight ? 1 : 0}`).join('|'),
+      my ? `${my.guestId}:${my.name}:${my.gear}:${my.hp}:${my.pp}:${my.inFight ? 1 : 0}` : '',
       this.myLoot.map((e) => `${e.id}x${e.count}`).join(','),
+      this.bags.map((b) => `${b.id}:${b.x},${b.y}:${b.count}:${b.opened ? 1 : 0}:${b.openedBy}`).join('|'),
+      this.duels.map((d) => `${d.id}:${d.phase}:${d.challenger}:${d.target}:${d.round}`).join('|'),
+      myPending ? `${myPending.id}:${myPending.targetName}:${pendingSecs}` : '',
       hint,
     ].join('~');
     if (sig === this.hudSig) return;
@@ -1002,15 +1371,35 @@ export class DelveClient {
     const rows = players
       .filter(({ key }) => key !== this.myKey)
       .map(({ key, p }) => {
-        const status = !p.connected ? 'Offline' : p.extracted ? 'Escaped' : p.dead ? 'Lost' : p.resolved ? 'Out' : `HP ${Math.max(0, p.hp)}`;
-        const cls = `delve-person${p.extracted ? ' is-out' : ''}${p.dead ? ' is-dead' : ''}${p.connected ? '' : ' is-offline'}`;
+        const status = !p.connected ? 'Offline' : p.extracted ? 'Escaped' : p.dead ? 'Lost' : p.resolved ? 'Out' : p.inFight ? 'In a fight' : `HP ${Math.max(0, p.hp)}`;
+        const cls = `delve-person${p.extracted ? ' is-out' : ''}${p.dead ? ' is-dead' : ''}${p.connected ? '' : ' is-offline'}${p.inFight ? ' is-fighting' : ''}`;
+        const badge = p.inFight ? `<span class="delve-fight-badge" data-testid="delve-fight-${esc(p.guestId)}">In a fight</span>` : '';
+        const busy = myInFight || this.result !== null || this.statePhase !== 'active' || !p.connected || p.resolved || p.extracted || p.dead || p.inFight;
         return `<div class="${cls}" data-testid="delve-player-${esc(p.guestId)}" data-player-key="${esc(key)}">
           <span class="delve-person-dot" aria-hidden="true"></span>
-          <span class="delve-person-main"><strong>${esc(p.name)}</strong><small>${esc(p.gear || 'No gear')}</small></span>
+          <span class="delve-person-main"><strong>${esc(p.name)}${badge}</strong><small>${esc(p.gear || 'No gear')}</small></span>
           <span class="delve-person-side"><span class="delve-person-status">${esc(status)}</span><small>${p.lootCount} loot</small></span>
+          <button class="delve-challenge-btn" type="button" data-testid="delve-challenge-${esc(p.guestId)}" data-challenge-key="${esc(key)}"${busy ? ' disabled' : ''} title="Challenge to a duel">Duel</button>
         </div>`;
       })
       .join('');
+
+    const bagRows = this.bags
+      .map((b) => {
+        const near = !!my && Math.abs(b.x - my.tileX) + Math.abs(b.y - my.tileY) <= 1;
+        const state = b.opened ? `Opened by ${b.openedBy || '—'}` : near ? 'Z · Open' : `Unopened · ${b.x},${b.y}`;
+        return `<div class="delve-bag-row${b.opened ? ' is-opened' : ''}" data-testid="delve-bag-${esc(b.id)}">
+          <span class="delve-bag-icon" aria-hidden="true"></span>
+          <span class="delve-bag-main"><strong>${esc(b.ownerName)}'s loot bag</strong><small>${b.count} item${b.count === 1 ? '' : 's'} · ${esc(state)}</small></span>
+        </div>`;
+      })
+      .join('');
+
+    const selfFight = my?.inFight ? '<span class="delve-fight-badge" data-testid="delve-self-fight">In a fight</span>' : '';
+    const waitLine =
+      myPending && myPending.challenger === this.myKey
+        ? `<div class="delve-fight-wait" data-testid="delve-challenge-wait"><span class="spinner"></span>Waiting for ${esc(myPending.targetName)} · ${pendingSecs}s</div>`
+        : '';
 
     hud.innerHTML = `
       <div class="delve-top">
@@ -1026,11 +1415,13 @@ export class DelveClient {
           ${rows || '<div class="delve-empty">No other delvers yet. A second player can step into the same portal.</div>'}
         </div>
         <div class="delve-panel delve-self" data-testid="delve-self">
-          <div class="delve-self-head"><strong>${esc(my?.name || this.myName)}</strong><span data-testid="delve-hp">HP ${hp}/${maxHp}</span></div>
+          <div class="delve-self-head"><strong>${esc(my?.name || this.myName)}</strong>${selfFight}<span data-testid="delve-hp">HP ${hp}/${maxHp}</span></div>
           <div class="delve-bar"><i style="width:${hpPct.toFixed(1)}%"></i></div>
-          <div class="delve-gear" data-testid="delve-gear">${esc(my?.gear || 'No gear')}</div>
+          ${waitLine}
+          <div class="delve-gear" data-testid="delve-gear">PP ${pp}/${maxPp} · ${esc(my?.gear || 'No gear')}</div>
           <div class="delve-loot" data-testid="delve-loot"><span>Run loot</span> ${this.lootInline()}</div>
         </div>
+        ${this.bags.length ? `<div class="delve-panel delve-bags" data-testid="delve-bags"><div class="delve-panel-title">Loot bags <span>${this.bags.length}</span></div>${bagRows}</div>` : ''}
       </div>
       ${this.notice ? `<div class="delve-notice" data-testid="delve-notice-text">${esc(this.notice.text)}</div>` : ''}
       ${hint ? `<div class="delve-hint" data-testid="delve-hint">${esc(hint)}</div>` : ''}
@@ -1056,10 +1447,11 @@ export class DelveClient {
         el.className = 'delve-tag';
         el.dataset.actorKey = key;
         el.dataset.testid = `delve-tag-${a.guestId}`;
-        el.innerHTML = '<span class="delve-tag-name"></span><span class="delve-tag-hp"><i></i></span>';
+        el.innerHTML = '<span class="delve-tag-name"></span><span class="delve-tag-fight">In a fight</span><span class="delve-tag-hp"><i></i></span>';
         host.appendChild(el);
       }
       el.classList.toggle('is-me', key === this.myKey);
+      el.classList.toggle('is-fighting', a.inFight);
       const nameEl = el.querySelector<HTMLElement>('.delve-tag-name');
       if (nameEl && nameEl.textContent !== a.name) nameEl.textContent = a.name;
       const bar = el.querySelector<HTMLElement>('.delve-tag-hp > i');
@@ -1090,7 +1482,8 @@ export class DelveClient {
       title = 'You fell in the delve';
       kicker = 'Run lost';
       const why = r.message ? `${r.message.charAt(0).toUpperCase()}${r.message.slice(1)}. ` : '';
-      sub = `${why}Your run loot dropped in the dark.`;
+      const inDuel = /duel/i.test(r.message || '');
+      sub = inDuel ? `${why}Your run loot dropped in a loot bag where you fell.` : `${why}Your run loot dropped in the dark.`;
     } else if (r.outcome === 'timeout') {
       title = 'The delve collapsed';
       kicker = 'Out of time';
@@ -1155,9 +1548,31 @@ export class DelveClient {
         dead: a.dead,
         resolved: a.resolved,
         lootCount: a.lootCount,
+        maxHp: a.maxHp,
+        pp: a.pp,
+        maxPp: a.maxPp,
+        inFight: a.inFight,
       })),
       spots: this.spots.map((s) => ({ ...s })),
       monsters: this.monsters.map((m) => ({ id: m.id, enemy: m.enemy, name: m.name, x: m.x, y: m.y, damage: m.damage })),
+      bags: this.bags.map((b) => ({ ...b })),
+      duels: this.duels.map((d) => ({ ...d })),
+      prompt: this.prompt
+        ? { duelId: this.prompt.duelId, fromName: this.prompt.fromName, secondsLeft: Math.max(0, Math.ceil((this.prompt.expiresAt - performance.now()) / 1000)) }
+        : null,
+      duel: (() => {
+        const ui = this.duelUI;
+        const scene = ui && ui.isOpen() ? ui.scene() : null;
+        if (!ui || !scene) return null;
+        return {
+          duelId: ui.duelId,
+          round: scene.round,
+          phase: scene.phase,
+          myKey: scene.myKey,
+          me: { ...scene.my },
+          opponent: { ...scene.opp },
+        };
+      })(),
       loot: this.myLoot.map((e) => ({ ...e })),
       profileItems: { ...this.profileItems },
       result: this.result ? { ...this.result, banked: this.banked } : null,
@@ -1167,16 +1582,21 @@ export class DelveClient {
 
   debugStep(dir: Dir): boolean {
     const my = this.actors.get(this.myKey);
-    if (!my || this.phase !== 'active' || this.result || my.anim) return false;
+    if (!my || this.phase !== 'active' || this.result || my.anim || this.isInFight()) return false;
     return this.attemptStep(dir, performance.now());
   }
 
   debugOpen(): string | null {
     const my = this.actors.get(this.myKey);
-    if (!my || !this.room || this.phase !== 'active' || this.result) return null;
+    if (!my || !this.room || this.phase !== 'active' || this.result || this.isInFight()) return null;
+    const bag = this.bags.find((b) => !b.opened && Math.abs(b.x - my.tileX) + Math.abs(b.y - my.tileY) <= 1);
+    if (bag) {
+      this.room.send('open', { bagId: bag.id } satisfies DelveOpenMessage);
+      return bag.id;
+    }
     const spot = this.spots.find((s) => !s.opened && Math.abs(s.x - my.tileX) + Math.abs(s.y - my.tileY) === 1);
     if (!spot) return null;
-    this.room.send('open', { spotId: spot.id });
+    this.room.send('open', { spotId: spot.id } satisfies DelveOpenMessage);
     return spot.id;
   }
 
@@ -1184,7 +1604,7 @@ export class DelveClient {
     if (!this.generated) return null;
     const map = this.generated.map;
     const blocked = (x: number, y: number): boolean =>
-      !isDelveWalkable(map, x, y) || this.spotTiles.has(`${x},${y}`) || this.monsterTiles.has(`${x},${y}`);
+      !isDelveWalkable(map, x, y) || this.spotTiles.has(`${x},${y}`) || this.monsterTiles.has(`${x},${y}`) || this.bagTiles.has(`${x},${y}`);
     const nearMonster = (x: number, y: number): boolean => {
       if (!this.monsterTiles.size) return false;
       for (const d of PATH_DIRS) if (this.monsterTiles.has(`${x + d.dx},${y + d.dy}`)) return true;
@@ -1228,7 +1648,7 @@ export class DelveClient {
 
   /** Walk the local player to a tile with normal client steps (for tests and screenshots). */
   async debugWalkTo(x: number, y: number): Promise<boolean> {
-    if (this.phase !== 'active' || this.result) return false;
+    if (this.phase !== 'active' || this.result || this.isInFight()) return false;
     const first = this.actors.get(this.myKey);
     if (!first) return false;
     const path = this.findPath(first.tileX, first.tileY, x, y);

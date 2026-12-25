@@ -107,6 +107,7 @@ export interface EmberDebug {
   delveStep(dir: Dir): boolean;
   delveWalkTo(x: number, y: number): Promise<boolean>;
   delveOpen(): string | null;
+  delveChallenge(guestId?: string): string | null;
 }
 
 declare global {
@@ -262,6 +263,7 @@ export class Game {
       delveStep: (dir) => game.delve.debugStep(dir),
       delveWalkTo: (x, y) => game.delve.debugWalkTo(x, y),
       delveOpen: () => game.delve.debugOpen(),
+      delveChallenge: (guestId) => game.delve.debugChallenge(guestId),
     };
   }
 

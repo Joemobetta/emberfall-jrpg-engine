@@ -11,8 +11,19 @@ import type {
   SpriteDef,
 } from '../engine/types';
 import { getEffectiveEntities, getEffectiveObjects } from '../engine/maps';
-import { characterFrame, enemyFrameRect } from '../engine/animation';
+import { characterFrame, enemyFrameRect, walkFrameColumn } from '../engine/animation';
 import { paletteAt, paletteOutline, paletteRgba } from '../engine/palette';
+import type { DuelFighterView } from '../../shared/delve';
+
+export interface DuelRenderScene {
+  myKey: string;
+  oppKey: string;
+  my: DuelFighterView;
+  opp: DuelFighterView;
+  targetKey: string | null;
+  attack: { key: string; start: number } | null;
+  hit: { key: string; start: number } | null;
+}
 
 export const VIEW_W = 480;
 export const VIEW_H = 320;
@@ -300,6 +311,52 @@ export class Renderer {
         drawables.push({ sortY: ey * TILE + 31, draw: () => this.drawProp('sign', px, py) });
         return;
       }
+      if (ent.kind === 'bag') {
+        // Defeated delver's loot bag: palette-only pouch (no new art files).
+        const opened = Boolean(ent.opened);
+        drawables.push({
+          sortY: ey * TILE + 30,
+          draw: () => {
+            ctx.save();
+            ctx.fillStyle = paletteRgba(m.palette, '#0f1031', 0.34);
+            ctx.beginPath();
+            ctx.ellipse(px + 16, py + 28, 10, 4, 0, 0, Math.PI * 2);
+            ctx.fill();
+            if (!opened) {
+              const pulse = 0.5 + 0.5 * Math.sin(time / 300);
+              ctx.fillStyle = paletteAt(m.palette, '#a06733');
+              ctx.beginPath();
+              ctx.ellipse(px + 16, py + 21, 8.5, 8.5, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.strokeStyle = paletteAt(m.palette, '#0f1031');
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.ellipse(px + 16, py + 21, 8.5, 8.5, 0, 0, Math.PI * 2);
+              ctx.stroke();
+              // Drawstring tie and a small gold glint mark it as loot.
+              ctx.fillStyle = paletteAt(m.palette, '#f4cc98');
+              ctx.fillRect(px + 12, py + 12, 8, 3);
+              ctx.globalAlpha = 0.45 + pulse * 0.45;
+              ctx.fillRect(px + 18, py + 18, 3, 3);
+            } else {
+              ctx.globalAlpha = 0.72;
+              ctx.fillStyle = paletteAt(m.palette, '#6f6e88');
+              ctx.beginPath();
+              ctx.ellipse(px + 16, py + 25, 10, 4.5, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.strokeStyle = paletteAt(m.palette, '#0f1031');
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.ellipse(px + 16, py + 25, 10, 4.5, 0, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.fillStyle = paletteAt(m.palette, '#f4cc98');
+              ctx.fillRect(px + 13, py + 23, 6, 2);
+            }
+            ctx.restore();
+          },
+        });
+        return;
+      }
       if (ent.kind === 'portal') {
         // Online delve portal: existing crystal prop with a flat palette ring (no new art).
         drawables.push({
@@ -456,6 +513,10 @@ export class Renderer {
         punchLight(px, py, 96, 0.9);
         cool.push({ x: px, y: py, r: 100 });
       }
+      if (ent.kind === 'bag' && !ent.opened) {
+        punchLight(px, py, 64, 0.8);
+        warm.push({ x: px, y: py, r: 72 });
+      }
       if (ent.kind === 'trigger' && ent.marker && !(ent.triggerFlag && state.flags[ent.triggerFlag])) {
         const cx = (ent.x + (ent.w || 1) / 2) * TILE - Math.round(camera.x);
         const cy = (ent.y + (ent.h || 1) / 2) * TILE - Math.round(camera.y);
@@ -563,6 +624,87 @@ export class Renderer {
       hitboxes.push({ uid: enemy.uid, x: cx - size.w / 2, y: cy - size.h / 2, w: size.w, h: size.h });
     });
     return hitboxes;
+  }
+
+  /**
+   * Player duel scene: the normal battle background with the two party leaders facing each other.
+   * Left = opponent (facing right), right = local player (facing left). Uses existing walk sheets only.
+   */
+  renderDuel(db: GameDb, scene: DuelRenderScene, time: number): void {
+    const ctx = this.ctx;
+    ctx.imageSmoothingEnabled = false;
+    const W = VIEW_W;
+    const H = VIEW_H;
+    const m = db.manifest;
+    const pal = m.palette;
+    const bg = m.backgrounds?.battle;
+    const bgImg = bg ? this.image(bg.src) : null;
+    if (bg && bgImg) {
+      ctx.drawImage(bgImg, 0, 0, bg.frameWidth || W, bg.frameHeight || H, 0, 0, W, H);
+    } else {
+      ctx.fillStyle = paletteAt(pal, '#231d4b', 1);
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = paletteAt(pal, '#313758', 10);
+      ctx.fillRect(0, 58, W, 148);
+      ctx.fillStyle = paletteAt(pal, '#49546a', 6);
+      ctx.fillRect(0, 206, W, H - 206);
+      ctx.fillStyle = paletteAt(pal, '#6f6e88', 8);
+      ctx.fillRect(0, 206, W, 8);
+    }
+
+    const drawSide = (f: DuelFighterView, side: 'left' | 'right'): void => {
+      const spriteId = db.characters.find((c) => c.id === f.charId)?.sprite || f.charId || 'rin';
+      const def = m.sprites?.[spriteId];
+      const baseX = side === 'left' ? 150 : 330;
+      const footY = 202;
+      // Ground shadow in palette ink.
+      ctx.save();
+      ctx.fillStyle = paletteRgba(pal, '#0f1031', 0.34);
+      ctx.beginPath();
+      ctx.ellipse(baseX, footY + 3, 28, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      if (!def) return;
+
+      if (scene.targetKey === f.key) {
+        const pulse = 0.5 + 0.5 * Math.sin(time / 260);
+        ctx.save();
+        ctx.strokeStyle = paletteAt(pal, '#f4cc98', 4);
+        ctx.globalAlpha = 0.7 + pulse * 0.3;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.strokeRect(baseX - 38, footY - 106, 76, 118);
+        ctx.restore();
+      }
+
+      const atk = scene.attack && scene.attack.key === f.key ? scene.attack.start : null;
+      const hit = scene.hit && scene.hit.key === f.key ? scene.hit.start : null;
+      let offX = 0;
+      if (atk !== null) {
+        const p = Math.max(0, Math.min(1, (time - atk) / 300));
+        if (p < 1) offX = Math.sin(p * Math.PI) * 26 * (side === 'left' ? 1 : -1);
+      }
+      let shakeX = 0;
+      let alpha = 1;
+      if (hit !== null) {
+        const p = Math.max(0, Math.min(1, (time - hit) / 320));
+        if (p < 1) {
+          shakeX = Math.sin(p * 40) * 3 * (1 - p);
+          alpha = 0.72 + 0.28 * p;
+        }
+      }
+      const dir: Dir = side === 'left' ? 'right' : 'left';
+      const frame = walkFrameColumn(def, time, atk !== null);
+      ctx.save();
+      ctx.translate(baseX + offX + shakeX, footY);
+      ctx.scale(2, 2);
+      // drawCharacter anchors the feet at px+16, py+30, so (-16, -30) puts the feet on the origin.
+      this.drawCharacter(spriteId, dir, frame, -16, -30, alpha);
+      ctx.restore();
+    };
+
+    drawSide(scene.opp, 'left');
+    drawSide(scene.my, 'right');
   }
 }
 

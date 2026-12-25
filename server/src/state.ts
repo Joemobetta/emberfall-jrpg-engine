@@ -21,6 +21,9 @@ export const PlayerState = schema(
     dead: t.boolean(),
     resolved: t.boolean(),
     lootCount: t.number(),
+    pp: t.number(),
+    maxPp: t.number(),
+    inFight: t.boolean(),
   },
   'PlayerState',
 );
@@ -52,6 +55,35 @@ export const MonsterState = schema(
 );
 export type MonsterState = SchemaType<typeof MonsterState>;
 
+export const DuelState = schema(
+  {
+    id: t.string(),
+    phase: t.string(),
+    challenger: t.string(),
+    target: t.string(),
+    challengerName: t.string(),
+    targetName: t.string(),
+    expiresAt: t.number(),
+    round: t.number(),
+    awaiting: t.string(),
+  },
+  'DuelState',
+);
+export type DuelState = SchemaType<typeof DuelState>;
+
+export const LootBagState = schema(
+  {
+    id: t.string(),
+    x: t.number(),
+    y: t.number(),
+    ownerName: t.string(),
+    count: t.number(),
+    opened: t.boolean(),
+    openedBy: t.string(),
+  },
+  'LootBagState',
+);
+export type LootBagState = SchemaType<typeof LootBagState>;
 export const DelveState = schema(
   {
     seed: t.string(),
@@ -70,6 +102,8 @@ export const DelveState = schema(
     players: t.map(PlayerState),
     spots: t.map(LootSpotState),
     monsters: t.map(MonsterState),
+    duels: t.map(DuelState),
+    bags: t.map(LootBagState),
   },
   'DelveState',
 );

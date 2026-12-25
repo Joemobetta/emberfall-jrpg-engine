@@ -23,6 +23,12 @@ export const PLAYER_MAX_HP = 80;
 export const MONSTER_BASE_DAMAGE = 8;
 export const MONSTER_LEVEL_DAMAGE = 2;
 export const LOOT_SPOT_RANGE = 1;
+/** Seconds the challenged player has to accept or decline a duel. */
+export const DUEL_CHALLENGE_SECONDS = 15;
+/** After a successful flee the delver cannot challenge or be challenged for this long. */
+export const DUEL_FLEE_IMMUNITY_MS = 2000;
+/** Short wait after a mid-fight disconnect before the other player wins by forfeit. */
+export const DUEL_DISCONNECT_SECONDS = 5;
 
 export type DelveSize = 'small' | 'medium' | 'large';
 export const DELVE_SIZE_ORDER: DelveSize[] = ['small', 'medium', 'large'];
@@ -152,11 +158,21 @@ export interface GearSummary {
   gear: string;
 }
 
+export interface DelveLeaderInput {
+  /** Character id of the party leader brought into the delve (rin, mira, tobin, sable). */
+  id: string;
+  level?: number;
+}
+
 export interface DelveJoinOptions {
   guestId: string;
   name: string;
   sprite?: string;
   gear?: Partial<Pick<GearSummary, 'weapon' | 'armor' | 'accessory'>>;
+  /** Party leader for player fights and the map hp total. */
+  leader?: DelveLeaderInput;
+  /** Battle consumables (Herb, Ether Drop) the player brings into duels. */
+  items?: Record<string, number>;
 }
 
 export interface DelveCreateOptions {
@@ -166,6 +182,12 @@ export interface DelveCreateOptions {
   size?: DelveSize;
   /** Timer override in seconds (tests / debugging only). Default: from the run size. */
   timerSeconds?: number;
+  /** Challenge answer window override in seconds (tests only). Default: 15. */
+  challengeSeconds?: number;
+  /** Mid-fight disconnect wait override in seconds (tests only). Default: 5. */
+  duelDisconnectSeconds?: number;
+  /** Reconnect hold override in seconds (tests only). Default: 20. */
+  reconnectSeconds?: number;
 }
 
 // Client -> server messages
@@ -173,8 +195,27 @@ export interface DelveMoveMessage {
   dir: Dir;
 }
 export interface DelveOpenMessage {
-  spotId: string;
+  /** Chest spot id (one of spotId / bagId is set). */
+  spotId?: string;
+  /** Loot bag id dropped by a defeated delver. */
+  bagId?: string;
 }
+export interface DelveChallengeMessage {
+  /** Session id of the delver to challenge (must be in the same room). */
+  target: string;
+}
+export interface DelveChallengeRespondMessage {
+  duelId: string;
+  accept: boolean;
+}
+export interface DelveDuelActionMessage {
+  duelId: string;
+  action: unknown;
+}
+
+// Re-export the shared duel action / event shapes (engine is pure, server settles with it).
+export type { DuelAction, DuelEvent, DuelStat, DuelBuffState } from '../src/engine/duel.ts';
+import type { DuelAction, DuelEvent, DuelBuffState } from '../src/engine/duel.ts';
 
 // Server -> client messages
 export interface DelveWelcomeMessage {
@@ -189,6 +230,8 @@ export interface DelveWelcomeMessage {
 }
 export interface DelveLootMessage {
   spotId: string;
+  /** Set when a defeated delver's loot bag was opened. */
+  bagId?: string;
   items: LootEntry[];
   loot: LootEntry[];
 }
@@ -209,6 +252,90 @@ export interface DelveRejectedMessage {
 }
 export interface DelveResultMessage extends DelveResult {
   guestId: string;
+}
+export interface DelveChallengePromptMessage {
+  duelId: string;
+  fromKey: string;
+  fromGuestId: string;
+  fromName: string;
+  targetKey: string;
+  expiresInMs: number;
+}
+export interface DelveChallengeResolvedMessage {
+  duelId: string;
+  accepted: boolean;
+  reason: 'accepted' | 'declined' | 'expired' | 'cancelled';
+  byName?: string;
+}
+/** One fighter in a player duel, as sent to both clients (the client only displays it). */
+export interface DuelFighterView {
+  key: string;
+  guestId: string;
+  playerName: string;
+  charId: string;
+  name: string;
+  className: string;
+  level: number;
+  element: string;
+  hp: number;
+  maxHp: number;
+  pp: number;
+  maxPp: number;
+  atk: number;
+  def: number;
+  spd: number;
+  luck: number;
+  gear: string;
+  abilities: string[];
+  items: Record<string, number>;
+  defending: boolean;
+  buffs: Partial<Record<'atk' | 'def' | 'spd', DuelBuffState>>;
+}
+export interface DelveDuelStartMessage {
+  duelId: string;
+  round: number;
+  fighters: DuelFighterView[];
+  /** Session ids that still have to choose an action for the current round. */
+  awaiting: string[];
+}
+export type DuelUpdateOutcome = 'defeat' | 'fled' | 'forfeit' | 'timeout';
+export interface DelveDuelUpdateMessage {
+  duelId: string;
+  round: number;
+  events: DuelEvent[];
+  fighters: DuelFighterView[];
+  phase: 'active' | 'over';
+  awaiting: string[];
+  outcome?: DuelUpdateOutcome;
+  winnerKey?: string;
+  loserKey?: string;
+  fledKey?: string;
+  reason?: string;
+}
+export interface DelveDuelErrorMessage {
+  duelId: string;
+  message: string;
+}
+export interface DelveDuelView {
+  id: string;
+  phase: 'pending' | 'active' | string;
+  challenger: string;
+  target: string;
+  challengerName: string;
+  targetName: string;
+  expiresAt: number;
+  round: number;
+  /** Session id that still has to choose an action this round ('' when none / pending). */
+  awaiting: string;
+}
+export interface DelveBagView {
+  id: string;
+  x: number;
+  y: number;
+  ownerName: string;
+  count: number;
+  opened: boolean;
+  openedBy: string;
 }
 
 /** Structural view of the decoded Colyseus room state used by the client. */
@@ -231,6 +358,10 @@ export interface DelvePlayerView {
   dead: boolean;
   resolved: boolean;
   lootCount: number;
+  pp: number;
+  maxPp: number;
+  /** True while a challenge is pending or a duel is active. */
+  inFight: boolean;
 }
 export interface DelveSpotView {
   id: string;
@@ -265,6 +396,8 @@ export interface DelveStateView {
   players: { forEach(cb: (p: DelvePlayerView, key: string) => void): void; get(key: string): DelvePlayerView | undefined; size: number };
   spots: { forEach(cb: (s: DelveSpotView, key: string) => void): void; get(key: string): DelveSpotView | undefined; size: number };
   monsters: { forEach(cb: (m: DelveMonsterView, key: string) => void): void; get(key: string): DelveMonsterView | undefined; size: number };
+  duels: { forEach(cb: (d: DelveDuelView, key: string) => void): void; get(key: string): DelveDuelView | undefined; size: number };
+  bags: { forEach(cb: (b: DelveBagView, key: string) => void): void; get(key: string): DelveBagView | undefined; size: number };
 }
 
 // ---------------------------------------------------------------------------

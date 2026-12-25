@@ -6,7 +6,7 @@ The demo art is **Navi's art pack** (original pixel art made for this project): 
 
 Stage 2 adds the editor, the in-game world wiki (lore reader), NPC records, the swappable art manifest and project checks. The Stage 1 demo still runs unchanged, and the same `npm start` launcher starts both the game and the editor.
 
-**Online delve stage:** a separate **Colyseus** server (`server/`, `npm run server`) and a portal in Larkspur open one live **delve** with a second player: a generated place out of time with a server-owned timer, server-rolled chests and one exit portal. The single-player game still works with the delve server off, and no art changed. See **[docs/ONLINE.md](docs/ONLINE.md)**.
+**Online delve stage:** a separate **Colyseus** server (`server/`, `npm run server`) and a portal in Larkspur open one live **delve** with a second player: a generated place out of time with a server-owned timer, server-rolled chests, one exit portal and **player-versus-player fights**. Delvers can challenge each other to turn-based duels; the loser's run loot drops as a loot bag on their tile. The single-player game still works with the delve server off, and no art changed. See **[docs/ONLINE.md](docs/ONLINE.md)**.
 
 ![Title screen](docs/screenshots/title.jpg)
 
@@ -106,7 +106,9 @@ See [docs/WORLD_BUILDING.md](docs/WORLD_BUILDING.md) for a guided tour of every 
 
 ![A delve with two characters in it](docs/screenshots/online/delve.jpg)
 
-The portal in Larkspur (the crystal with the violet ring at `(19,13)`) joins a Colyseus room: **one room is one live delve**. The server owns the seed, theme ("Frost Chapel, the Long Dusk"), size, 6–10 minute timer, generated map, chest rolls, monster spawns and who extracted. Players walk with the normal map view, see each other walk, open chests next to them with `Z`, and step on the exit portal to extract. Kept loot goes into the single-player items when you click **Return to camp**; death, timeout or leaving drops the run loot.
+The portal in Larkspur (the crystal with the violet ring at `(19,13)`) joins a Colyseus room: **one room is one live delve**. The server owns the seed, theme ("Frost Chapel, the Long Dusk"), size, 6–10 minute timer, generated map, chest rolls, monster spawns and who extracted. Players walk with the normal map view, see each other walk, open chests next to them with `Z`, and step on the exit portal to extract. Kept loot goes into the single-player items when you click **Return to camp**; death, timeout or leaving drops the run loot. Inside the delve, press `C` (or click **Duel** on a delver row) to challenge another delver: the target accepts or declines within 15 s, both players lock in, and the normal battle screen opens with the two party leaders. Turns are settled by the server. A defeated delver's run loot drops as a loot bag on their tile, and the winner opens it with `Z` and keeps it only by extracting.
+
+![A player fight in a delve](docs/screenshots/online/duel.jpg)
 
 | ![Delve portal in Larkspur](docs/screenshots/online/portal.jpg) | ![Delve end screen](docs/screenshots/online/delve-end.jpg) |
 | --- | --- |
@@ -129,7 +131,7 @@ Open the game in a second browser (or a private window) for the second player: e
 | `npm run dev` | Vite dev server + data API on port 3000 |
 | `npm run build` | Production build of the game and the editor (`dist/`) |
 | `npm run typecheck` | `tsc --noEmit` |
-| `npm test` | Vitest unit tests (engine, editor checks, delve generator, movement rate, loot roll) |
+| `npm test` | Vitest unit tests (engine, editor checks, delve generator, movement rate, loot roll, player fight rules) |
 | `npm run test:e2e` | Build, start a temporary server on port 4317, run the game walkthrough in headless Chromium |
 | `npm run test:editor` | Build, start a temporary server on port 4318, run the editor + game confirmation test in headless Chromium |
 | `npm run server` | Start the Colyseus delve server on `ws://127.0.0.1:2567` (localhost only; run `npm --prefix server install` once) |
@@ -192,7 +194,7 @@ If the party falls, the defeat screen offers **Retry Battle** (restores the part
 
 ```bash
 npm run typecheck   # tsc --noEmit
-npm test            # vitest: 13 files, 128 unit tests (incl. delve generator, movement rate, loot roll)
+npm test            # vitest: 14 files, 145 unit tests (incl. player fight rules, delve generator, movement rate, loot roll)
 npm run test:online # two Colyseus clients in Node against a real delve server on 127.0.0.1:2599
 npm --prefix server run typecheck  # server package typecheck
 npm run test:e2e    # game walkthrough (headless Chromium, temporary server on port 4317)
@@ -201,7 +203,7 @@ npm run art:check   # art manifest check
 npm run style:check # palette + pixel style check (0 errors = pass)
 ```
 
-Current results: **128 unit tests pass** (13 files), the **online integration test passes** (two clients: join, see each other move, open a chest for both, reconnect, extract, profile bank, leave, empty room disposal), the **game E2E test passes**, the **editor E2E test passes**, `npm run art:check` reports **135 assets checked, 34 images on disk, 0 errors, 0 warnings**, and `npm run style:check` reports **0 errors, 85 warnings** on 34 images (the 30 existing Navi/Bogey sheets are still off-palette and smooth-shaded; the 4 new slot placeholders are clean).
+Current results: **145 unit tests pass** (14 files), the **online integration test passes** (two clients: join, see each other move, open a chest for both, challenge decline/timeout/accept, full duel round, flee, defeat → loot bag → open → extract and bank, disconnect forfeit, reconnect, extract, profile bank, leave, empty room disposal), the **game E2E test passes**, the **editor E2E test passes**, `npm run art:check` reports **135 assets checked, 34 images on disk, 0 errors, 0 warnings**, and `npm run style:check` reports **0 errors, 85 warnings** on 34 images (the 30 existing Navi/Bogey sheets are still off-palette and smooth-shaded; the 4 new slot placeholders are clean).
 
 Playwright needs a Chromium binary. If it is not installed yet:
 
@@ -273,24 +275,25 @@ server.mjs            Node server: data API, assets upload, checks, dev Vite mid
 shared/delve.ts       shared client + server delve code: constants, sizes, themes, protocol types, seeded map generator, move-rate check
 server/               Colyseus delve server, own package.json (colyseus, @colyseus/schema, tsx, typescript):
   src/index.ts          Server entry: /health, define('delve', DelveRoom), listens on 127.0.0.1:2567
-  src/DelveRoom.ts      one room = one delve: seed/map/timer, join, move/open/extract, monsters, reconnect, dispose
-  src/state.ts          Colyseus schema state (players, loot spots, monsters)
+  src/DelveRoom.ts      one room = one delve: seed/map/timer, join, move/open/extract, monsters, duels, loot bags, reconnect, dispose
+  src/state.ts          Colyseus schema state (players, loot spots, monsters, duels, loot bags)
   src/loot.ts           server-side chest roll (weights, stacks, 1-2 entries)
   src/data.ts           loads items/equipment/tools/enemies JSON for the server
+  src/combat.ts         buildLeader: leader stats from data/characters/classes/equipment; validates the duel item pack
   src/profiles.ts       in-memory guest profile tally (kept loot)
 editor.html           editor entry page (/editor.html)
 src/engine/           pure TypeScript game logic (no DOM): types, rng, stats, spirits, state,
-                      maps, field, battle, events, dialogue, lore, npcs, animation, palette, icons
-src/game/             browser shell: main.ts, renderer.ts, overlays.ts, battle-ui.ts, icons.ts, delve.ts (online delve client)
+                      maps, field, battle, duel, events, dialogue, lore, npcs, animation, palette, icons
+src/game/             browser shell: main.ts, renderer.ts, overlays.ts, battle-ui.ts, duel-ui.ts, icons.ts, delve.ts (online delve client)
 src/editor/           editor shell: main.ts, api.ts, store.ts, ui.ts, pages/* (8 pages), editor.css
 src/style.css         UI styling for the game and editor previews
 index.html            game page shell and layers
-tests/unit/           Vitest tests (13 files, 128 tests), incl. delve-map.test.ts and delve-online.test.ts
+tests/unit/           Vitest tests (14 files, 145 tests), incl. duel.test.ts, delve-map.test.ts and delve-online.test.ts
 tests/integration/    delve.integration.ts: two Colyseus clients against a real server (npm run test:online)
 tests/e2e/            demo.e2e.mjs (game walkthrough), editor.e2e.mjs (editor + game confirmation)
 docs/                 STYLE_GUIDE.md, WORLD_BUILDING.md, ART_SPEC.md, DATA_FORMATS.md, ARCHITECTURE.md, ONLINE.md,
                       screenshots/ (navi/ = title, map, dialogue, menu, item list, save, battle, boss, aqueduct;
-                      online/ = portal, delve with two players, delve end screen)
+                      online/ = portal, delve with two players, delve end screen, player fights / prompt / duel bag / duel defeat)
 ```
 
 ## Art workflow (short version)

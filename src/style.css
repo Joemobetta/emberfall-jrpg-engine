@@ -3672,3 +3672,200 @@ kbd {
     transform: rotate(360deg);
   }
 }
+
+/* ---------------------------------------------------------------------- */
+/* Player fights (duels inside a delve)                                    */
+/* ---------------------------------------------------------------------- */
+#delve-layer.duel-hidden {
+  display: none !important;
+}
+
+.delve-duel-host {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 6;
+}
+
+.delve-prompt {
+  pointer-events: auto;
+  width: min(26em, 86%);
+  background: rgba(17, 13, 35, 0.97);
+  border: 1px solid var(--gold);
+  border-radius: 0.8em;
+  padding: 0.9em 1.05em;
+  text-align: center;
+  box-shadow: 0 1em 2.6em rgba(0, 0, 0, 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35em;
+  align-items: center;
+}
+
+.delve-prompt-kicker {
+  color: var(--gold);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 0.72em;
+}
+
+.delve-prompt strong {
+  color: var(--gold-bright);
+  font-size: 1.18em;
+}
+
+.delve-prompt p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.82em;
+  line-height: 1.4;
+}
+
+.delve-prompt-actions {
+  display: flex;
+  gap: 0.5em;
+  margin-top: 0.35em;
+}
+
+.delve-prompt-actions .btn {
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.delve-fight-badge {
+  display: inline-block;
+  margin-left: 0.35em;
+  padding: 0.04em 0.4em;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 122, 122, 0.55);
+  background: rgba(255, 80, 90, 0.18);
+  color: var(--danger);
+  font-size: 0.68em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.delve-self-head .delve-fight-badge {
+  margin-left: auto;
+}
+
+.delve-person.is-fighting .delve-person-dot {
+  background: var(--danger);
+  box-shadow: 0 0 0.5em rgba(255, 80, 90, 0.8);
+}
+
+.delve-challenge-btn {
+  pointer-events: auto;
+  cursor: pointer;
+  flex: none;
+  font: inherit;
+  font-size: 0.62em;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--gold-bright);
+  background: rgba(40, 28, 80, 0.9);
+  border: 1px solid rgba(240, 199, 126, 0.45);
+  border-radius: 0.4em;
+  padding: 0.25em 0.5em;
+}
+
+.delve-challenge-btn:hover:not(:disabled) {
+  border-color: var(--gold-bright);
+  background: rgba(74, 54, 132, 0.95);
+}
+
+.delve-challenge-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.delve-fight-wait {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  margin-top: 0.3em;
+  color: var(--gold-bright);
+  font-size: 0.72em;
+}
+
+.delve-bags {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35em;
+}
+
+.delve-bag-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+}
+
+.delve-bag-icon {
+  width: 0.8em;
+  height: 0.9em;
+  flex: none;
+  border-radius: 45% 45% 50% 50%;
+  background: #a06733;
+  border: 1px solid rgba(15, 16, 49, 0.8);
+  box-shadow: inset 0 0.12em 0 var(--gold);
+}
+
+.delve-bag-row.is-opened .delve-bag-icon {
+  background: #6f6e88;
+  opacity: 0.7;
+}
+
+.delve-bag-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.delve-bag-main strong {
+  color: var(--ink);
+  font-size: 0.82em;
+}
+
+.delve-bag-main small {
+  color: var(--muted);
+  font-size: 0.68em;
+}
+
+.delve-tag-fight {
+  display: none;
+  margin-top: -0.1em;
+  padding: 0.02em 0.35em;
+  border-radius: 999px;
+  background: rgba(120, 20, 32, 0.9);
+  border: 1px solid rgba(255, 122, 122, 0.6);
+  color: var(--danger);
+  font-size: 0.55em;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.delve-tag.is-fighting .delve-tag-fight {
+  display: inline-block;
+}
+
+.tag-duel {
+  color: var(--danger);
+  border-color: rgba(255, 122, 122, 0.55);
+  background: rgba(255, 80, 90, 0.18);
+}
+
+.duel-tags {
+  justify-content: flex-start;
+  margin-top: 0.16em;
+  font-size: 0.56em;
+  line-height: 1.2;
+}

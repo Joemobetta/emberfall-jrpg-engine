@@ -21,7 +21,13 @@ import {
   DELVE_STEP_MS,
   generateDelveMap,
   isDelveWalkable,
+  type DelveChallengePromptMessage,
+  type DelveChallengeResolvedMessage,
+  type DelveDuelErrorMessage,
+  type DelveDuelStartMessage,
+  type DelveDuelUpdateMessage,
   type DelveGeneratedMap,
+  type DelveLootMessage,
   type DelveResultMessage,
   type DelveStateView,
 } from '../../shared/delve';
@@ -125,7 +131,7 @@ async function waitForServer(): Promise<void> {
 type MessageBag = Record<string, any[]>;
 
 function collect(room: Room<any, DelveStateView>): MessageBag {
-  const bag: MessageBag = { welcome: [], loot: [], hurt: [], notice: [], result: [], moveRejected: [] };
+  const bag: MessageBag = { welcome: [], loot: [], hurt: [], notice: [], result: [], moveRejected: [], challengePrompt: [], challengeResolved: [], duelStart: [], duelUpdate: [], duelError: [] };
   for (const type of Object.keys(bag)) {
     room.onMessage(type, (payload: any) => {
       bag[type].push(payload);
@@ -156,7 +162,7 @@ function dirBetween(from: Point, to: Point): Dir | null {
 }
 
 /** BFS path for the integration client: avoids walls, chests, monster tiles and (if possible) monster sides. */
-function findPath(gen: DelveGeneratedMap, from: Point, to: Point, avoidMonsters = true): Point[] | null {
+function findPath(gen: DelveGeneratedMap, from: Point, to: Point, avoidMonsters = true, extraSolid?: Set<string>): Point[] | null {
   const map = gen.map;
   const solid = new Set<string>();
   for (const s of gen.lootSpots) solid.add(key(s.x, s.y));
@@ -165,6 +171,7 @@ function findPath(gen: DelveGeneratedMap, from: Point, to: Point, avoidMonsters 
   const blocked = (x: number, y: number): boolean => {
     if (!isDelveWalkable(map, x, y)) return true;
     if (solid.has(key(x, y))) return true;
+    if (extraSolid?.has(key(x, y))) return true;
     return false;
   };
   const run = (avoid: boolean): Point[] | null => {
@@ -251,10 +258,15 @@ async function main(): Promise<void> {
       seed: SEED,
       size: 'small',
       timerSeconds: 300,
+      // Short answer/disconnect windows so the two-client test stays quick (15 s / 5 s by default).
+      challengeSeconds: 2,
+      duelDisconnectSeconds: 1,
+      reconnectSeconds: 4,
       guestId: 'guest_ava',
       name: 'Ava',
       sprite: 'rin',
-      gear: { weapon: 'wanderers_blade', armor: 'cloth_tunic' },
+      gear: { weapon: 'sunsteel_blade', armor: 'cloth_tunic' },
+      leader: { id: 'rin', level: 8 },
     });
     const bagA = collect(roomA);
     await waitFor(() => !!roomA.state && roomA.state.seed === SEED && (roomA.state.players as any)?.size === 1, 'first room state on A');
@@ -280,7 +292,9 @@ async function main(): Promise<void> {
       guestId: 'guest_bram',
       name: 'Bram',
       sprite: 'mira',
-      gear: { weapon: 'wanderers_blade' },
+      gear: { armor: 'bulwark_mail' },
+      leader: { id: 'mira', level: 5 },
+      items: { herb: 2, ether_drop: 1, revive_ember: 3, belfry_key: 1 },
     });
     const bagB = collect(roomB);
     assert(roomB.roomId === roomA.roomId, `second client must join the same room (${roomA.roomId} vs ${roomB.roomId})`);
@@ -292,7 +306,9 @@ async function main(): Promise<void> {
     assert(aInB && aInB.p.name === 'Ava', 'B must see A by display name');
     assert(bInA && bInA.p.name === 'Bram', 'A must see B by display name');
     assert(String(aInB.p.gear).includes('Blade') && String(aInB.p.gear).includes('Tunic'), `A gear summary must be synced (got "${aInB.p.gear}")`);
-    assert(aInB.p.hp === 80 && aInB.p.maxHp === 80, 'players join with full hp');
+    assert(aInB.p.hp === aInB.p.maxHp && aInB.p.maxHp > 0, 'players join with full leader hp from data/*.json');
+    assert(bInA.p.hp === bInA.p.maxHp && bInA.p.pp === bInA.p.maxPp, 'B also joins with full leader hp and pp');
+    assert(aInB.p.inFight === false && bInA.p.inFight === false, 'players join not in a fight');
     assert(aInB.p.x !== bInA.p.x || aInB.p.y !== bInA.p.y, 'players spawn on different tiles');
     assert(isDelveWalkable(gen.map, aInB.p.x, aInB.p.y), 'A spawns on a walkable tile');
     const keyA = roomA.sessionId;
@@ -393,7 +409,7 @@ async function main(): Promise<void> {
     await walkPath(roomA, keyA, chosen.path);
     const standA = playerOf(roomA, keyA);
     assert(standA.x === chosen.side.x && standA.y === chosen.side.y, 'A stands next to the chosen chest');
-    assert(standA.hp === 80, `path should avoid monsters so A is at full hp (hp ${standA.hp})`);
+    assert(standA.hp === standA.maxHp, `path should avoid monsters so A is at full hp (hp ${standA.hp}/${standA.maxHp})`);
 
     // Opening from too far is refused: B (still at spawn, far away) tries the same chest.
     if (Math.abs(playerOf(roomB, keyB).x - chosen.spot.x) + Math.abs(playerOf(roomB, keyB).y - chosen.spot.y) > 1) {
@@ -470,11 +486,338 @@ async function main(): Promise<void> {
     assert((roomB.state.spots as any).get(chosen.spot.id).opened === true, 'opened chest stays opened after reconnect');
     log('dropped socket reconnected: seat, position and run loot survived');
 
-    // --- 6. Extract through the exit portal --------------------------------
-    const aNow2 = { x: reconnectedA.x, y: reconnectedA.y };
-    let exitPath = findPath(gen, aNow2, gen.exit, true);
-    if (!exitPath) exitPath = findPath(gen, aNow2, gen.exit, false);
-    assert(exitPath, 'the exit must be reachable from the chest side');
+    // --- 6. Player fights: decline, timeout, exchange, flee, defeat + loot bag, disconnect ---
+    const pendingDuelId = (room: Room<any, DelveStateView>): string => {
+      let id = '';
+      (room.state.duels as any).forEach((d: any, k: string) => {
+        if (d.phase === 'pending') id = k;
+      });
+      return id;
+    };
+    const latest = <T,>(arr: T[]): T => arr[arr.length - 1];
+    const totalCount = (entries: { count: number }[] | undefined): number => (entries || []).reduce((s, e) => s + e.count, 0);
+
+    // 6a. Challenge -> the challenged player declines.
+    const aPosLocked = { x: playerOf(roomA, keyA).x, y: playerOf(roomA, keyA).y };
+    roomA.send('challenge', { target: keyB });
+    await waitFor(
+      () => (roomA.state.duels as any).size === 1 && playerOf(roomA, keyA).inFight === true && playerOf(roomB, keyB).inFight === true,
+      'pending challenge locks both players',
+    );
+    const d1 = pendingDuelId(roomA);
+    assert(d1.length > 0, 'pending duel has an id');
+    const pendingInB = (roomB.state.duels as any).get(d1);
+    assert(pendingInB && pendingInB.phase === 'pending' && pendingInB.target === keyB, 'B sees the pending challenge');
+    await waitFor(() => bagB.challengePrompt.length >= 1, 'challenge prompt to the challenged player');
+    const promptMsg = latest(bagB.challengePrompt) as DelveChallengePromptMessage;
+    assert(promptMsg.duelId === d1 && promptMsg.fromName === 'Ava' && promptMsg.fromKey === keyA, 'prompt names the challenger');
+    assert(promptMsg.expiresInMs > 0 && promptMsg.expiresInMs <= 2000, `prompt carries the answer window (${promptMsg.expiresInMs} ms)`);
+    assert(bagA.notice.some((n: any) => /Waiting for an answer/.test(n.text || '')), 'challenger sees a waiting notice');
+    assert(bagA.notice.some((n: any) => /challenged Bram to a duel/.test(n.text || '')), 'room is told about the challenge');
+
+    // Locked while the challenge is pending: movement is refused by the server.
+    const rejLocked = bagA.moveRejected.length;
+    roomA.send('move', { dir: 'left' });
+    await waitFor(() => bagA.moveRejected.length > rejLocked && latest(bagA.moveRejected).reason === 'in-fight', 'move rejected while in a challenge');
+    assert(playerOf(roomA, keyA).x === aPosLocked.x && playerOf(roomA, keyA).y === aPosLocked.y, 'locked player did not move');
+
+    const resBeforeDecline = bagA.challengeResolved.length;
+    const startsBeforeDecline = bagA.duelStart.length;
+    roomB.send('challengeRespond', { duelId: d1, accept: false });
+    await waitFor(
+      () => (roomA.state.duels as any).size === 0 && playerOf(roomA, keyA).inFight === false && playerOf(roomB, keyB).inFight === false,
+      'decline clears the challenge and unlocks both',
+    );
+    await waitFor(() => bagA.challengeResolved.length > resBeforeDecline, 'decline resolved message');
+    assert((latest(bagA.challengeResolved) as DelveChallengeResolvedMessage).reason === 'declined', 'reason is declined');
+    assert(bagA.duelStart.length === startsBeforeDecline && bagB.duelStart.length === 0, 'decline starts no fight');
+    log('challenge: prompt reached Bram; decline ends it with no fight and unlocks both players');
+
+    // 6b. Challenge -> no answer -> timeout ends it with no fight.
+    roomA.send('challenge', { target: keyB });
+    await waitFor(() => pendingDuelId(roomA).length > 0, 'pending challenge for the timeout case');
+    const dTimeout = pendingDuelId(roomA);
+    const timeoutStart = Date.now();
+    await waitFor(
+      () => (roomA.state.duels as any).size === 0 && playerOf(roomA, keyA).inFight === false && playerOf(roomB, keyB).inFight === false,
+      'challenge times out',
+      8000,
+    );
+    const timeoutElapsed = Date.now() - timeoutStart;
+    await waitFor(
+      () => bagA.challengeResolved.some((r: DelveChallengeResolvedMessage) => r.duelId === dTimeout && r.reason === 'expired'),
+      'timeout resolved message',
+    );
+    assert(timeoutElapsed >= 1500, `timeout must wait for the answer window (waited ${timeoutElapsed} ms)`);
+    assert(bagA.duelStart.length === startsBeforeDecline && bagB.duelStart.length === 0, 'timeout starts no fight');
+    log(`challenge timeout: no answer in ${(timeoutElapsed / 1000).toFixed(1)}s ends it with no fight`);
+
+    // 6c. Challenge -> accept -> turn exchange settled by the server.
+    const startsA = bagA.duelStart.length;
+    const startsB = bagB.duelStart.length;
+    const updatesA = bagA.duelUpdate.length;
+    const updatesB = bagB.duelUpdate.length;
+    const aHpBefore = playerOf(roomA, keyA).hp;
+    const bHpBefore = playerOf(roomB, keyB).hp;
+    roomA.send('challenge', { target: keyB });
+    await waitFor(() => pendingDuelId(roomA).length > 0, 'pending challenge for accept');
+    const d2 = pendingDuelId(roomA);
+    roomB.send('challengeRespond', { duelId: d2, accept: true });
+    await waitFor(() => bagA.duelStart.length > startsA && bagB.duelStart.length > startsB, 'duelStart to both players');
+    const startMsg = latest(bagA.duelStart) as DelveDuelStartMessage;
+    assert(startMsg.duelId === d2 && startMsg.fighters.length === 2, 'duel snapshot lists both leaders');
+    const fA = startMsg.fighters.find((f) => f.key === keyA)!;
+    const fB = startMsg.fighters.find((f) => f.key === keyB)!;
+    assert(fA.charId === 'rin' && fA.name === 'Rin' && fA.level === 8, 'A fights with its own party leader (Rin, Lv 8)');
+    assert(fB.charId === 'mira' && fB.name === 'Mira' && fB.level === 5, 'B fights with its own party leader (Mira, Lv 5)');
+    assert(fA.hp === aHpBefore && fB.hp === bHpBefore, 'hp carries over from the map into the fight');
+    assert(fA.maxHp === aHpBefore && fB.maxHp === bHpBefore, 'map hp total equals the leader max HP');
+    assert(fA.abilities.includes('gale_slash') && fB.abilities.includes('tide_bolt'), 'abilities come from data/abilities.json');
+    assert(
+      fB.items.herb === 2 && fB.items.ether_drop === 1 && !('revive_ember' in fB.items) && !('belfry_key' in fB.items),
+      'duel pack keeps only battle healing items',
+    );
+    assert(fA.spd > fB.spd, 'A is faster, so A acts first this round');
+    assert(fA.element === 'gale' && fB.element === 'tide', 'elements come from the character data');
+    assert(playerOf(roomA, keyA).inFight === true && playerOf(roomB, keyB).inFight === true, 'both players show in a fight');
+    log(`accepted: ${fA.name} (Lv ${fA.level}, HP ${fA.hp}) faces ${fB.name} (Lv ${fB.level}, HP ${fB.hp}); hp carried over from the map`);
+
+    // Locked in the fight: opening a chest is refused.
+    const noticeBeforeLocked = bagA.notice.length;
+    roomA.send('open', { spotId: chosen.spot.id });
+    await waitFor(() => bagA.notice.slice(noticeBeforeLocked).some((n: any) => /locked in a duel/i.test(n.text || '')), 'chest opening refused during a duel');
+    assert((roomA.state.spots as any).get(chosen.spot.id).opened === true && bagA.loot.length === 1, 'locked open does not roll loot');
+
+    // The server validates the action: an ability A does not know is refused and the round does not start.
+    roomA.send('duelAction', { duelId: d2, action: { type: 'ability', abilityId: 'sunburst' } });
+    await waitFor(() => bagA.duelError.length >= 1, 'duelError for an unknown ability');
+    const err = latest(bagA.duelError) as DelveDuelErrorMessage;
+    assert(/do not know/i.test(err.message), `duelError explains the refusal (${err.message})`);
+    assert(bagB.duelUpdate.length === updatesB, 'an invalid action does not settle a round');
+
+    // Full turn exchange: both choose Attack; the server settles in speed order.
+    roomA.send('duelAction', { duelId: d2, action: { type: 'attack' } });
+    await sleep(80);
+    assert(bagB.duelUpdate.length === updatesB, 'the round waits for the second player');
+    roomB.send('duelAction', { duelId: d2, action: { type: 'attack' } });
+    await waitFor(() => bagA.duelUpdate.length > updatesA && bagB.duelUpdate.length > updatesB, 'settled round sent to both players');
+    const round1 = latest(bagA.duelUpdate) as DelveDuelUpdateMessage;
+    assert(round1.duelId === d2 && round1.round === 1 && round1.phase === 'active', 'round 1 settled and the fight goes on');
+    const round1B = latest(bagB.duelUpdate) as DelveDuelUpdateMessage;
+    assert(round1B.round === 1 && round1B.fighters.length === 2, 'B gets the same settled round');
+    assert(round1.events[0].type === 'round' && /Round 1/.test(round1.events[0].text), 'round header event');
+    const hits = round1.events.filter((e) => e.type === 'damage');
+    assert(hits.length === 2, 'both attacks landed');
+    assert(hits[0].source === keyA && hits[0].target === keyB && hits[1].source === keyB && hits[1].target === keyA, 'turn order by speed: Ava first, Bram second');
+    const fA1 = round1.fighters.find((f) => f.key === keyA)!;
+    const fB1 = round1.fighters.find((f) => f.key === keyB)!;
+    assert(fA1.hp === aHpBefore - (hits[1].amount || 0), `A hp = carried hp - settled damage (${fA1.hp})`);
+    assert(fB1.hp === bHpBefore - (hits[0].amount || 0), `B hp = carried hp - settled damage (${fB1.hp})`);
+    assert(fA1.hp > 0 && fB1.hp > 0, 'both leaders survive the exchange');
+    await waitFor(() => playerOf(roomA, keyA).hp === fA1.hp && playerOf(roomB, keyB).hp === fB1.hp, 'map hp mirrors the settled fight hp');
+    log(`turn exchange: ${fA.name} hit for ${hits[0].amount}, ${fB.name} hit for ${hits[1].amount}; server settled round 1 in speed order and synced hp back to the map`);
+
+    // 6d. Flee: B tries to flee while A defends; a successful flee ends the fight and grants 2 s of no challenges.
+    let fledUpdate: DelveDuelUpdateMessage | null = null;
+    for (let r = 0; r < 120 && !fledUpdate; r++) {
+      const before = bagB.duelUpdate.length;
+      roomA.send('duelAction', { duelId: d2, action: { type: 'defend' } });
+      roomB.send('duelAction', { duelId: d2, action: { type: 'flee' } });
+      await waitFor(() => bagB.duelUpdate.length > before, `flee round ${r + 1}`);
+      const upd = latest(bagB.duelUpdate) as DelveDuelUpdateMessage;
+      if (upd.phase === 'over') fledUpdate = upd;
+    }
+    assert(fledUpdate && fledUpdate.outcome === 'fled', 'a successful flee ends the duel');
+    assert(fledUpdate.fledKey === keyB && fledUpdate.winnerKey === keyA, 'B escaped, A stays');
+    const fBFled = fledUpdate.fighters.find((f) => f.key === keyB)!;
+    const fAFled = fledUpdate.fighters.find((f) => f.key === keyA)!;
+    await waitFor(() => playerOf(roomB, keyB).inFight === false && playerOf(roomA, keyA).inFight === false, 'flee unlocks both players');
+    await waitFor(() => playerOf(roomB, keyB).hp === fBFled.hp && playerOf(roomA, keyA).hp === fAFled.hp, 'flee returns both players to the map with their fight hp');
+    assert(playerOf(roomB, keyB).dead === false && playerOf(roomB, keyB).resolved === false, 'the fleeing player is still in the run');
+    const immuneNotices = bagA.notice.length;
+    roomA.send('challenge', { target: keyB });
+    await waitFor(() => bagA.notice.slice(immuneNotices).some((n: any) => /No challenges for/i.test(n.text || '')), 'flee immunity blocks a new challenge');
+    await sleep(120);
+    assert((roomA.state.duels as any).size === 0, 'an immune challenge creates no duel');
+    await sleep(2150);
+    log(`flee: B escaped on round ${fledUpdate.round}; both back on the map; challenges blocked for 2 s after the flee`);
+
+    // 6e. B opens a chest so there is run loot to drop in the next fight.
+    const bNow = { x: playerOf(roomB, keyB).x, y: playerOf(roomB, keyB).y };
+    let chestB: { spot: { id: string; x: number; y: number }; side: Point; path: Point[] } | null = null;
+    for (const spot of gen.lootSpots) {
+      if (spot.id === chosen.spot.id) continue;
+      for (const d of DIRS) {
+        const side = { x: spot.x + d.dx, y: spot.y + d.dy };
+        if (!isDelveWalkable(gen.map, side.x, side.y)) continue;
+        if (gen.lootSpots.some((s) => s.x === side.x && s.y === side.y)) continue;
+        if (gen.monsterSpawns.some((m) => m.x === side.x && m.y === side.y)) continue;
+        const path = findPath(gen, bNow, side, true);
+        if (path && path.length <= 90) {
+          chestB = { spot, side, path };
+          break;
+        }
+      }
+      if (chestB) break;
+    }
+    assert(chestB, 'B must be able to reach a side tile of an unopened chest');
+    await walkPath(roomB, keyB, chestB.path);
+    assert(playerOf(roomB, keyB).hp > 0, 'B survives the walk to the chest');
+    const lootBBefore = bagB.loot.length;
+    roomB.send('open', { spotId: chestB.spot.id });
+    await waitFor(() => bagB.loot.length > lootBBefore, 'B opens a chest');
+    const lootBMsg = latest(bagB.loot) as DelveLootMessage;
+    const lootBTotal = totalCount(lootBMsg.items);
+    assert(lootBTotal >= 1, 'B has run loot to drop');
+    log(`B opened a second chest and holds ${lootBTotal} item(s) of run loot`);
+
+    // 6f. Defeat: A wins; B loses the run and a loot bag drops on B's tile; A opens it, keeping the loot for extraction.
+    const bDeathPos = { x: playerOf(roomB, keyB).x, y: playerOf(roomB, keyB).y };
+    roomA.send('challenge', { target: keyB });
+    await waitFor(() => pendingDuelId(roomA).length > 0, 'pending challenge for the defeat case');
+    const d3 = pendingDuelId(roomA);
+    const startsA3 = bagA.duelStart.length;
+    roomB.send('challengeRespond', { duelId: d3, accept: true });
+    await waitFor(() => bagA.duelStart.length > startsA3, 'duelStart for the defeat case');
+    let lastUpdate: DelveDuelUpdateMessage | null = null;
+    for (let r = 0; r < 20 && !(lastUpdate && lastUpdate.phase === 'over'); r++) {
+      const before = bagB.duelUpdate.length;
+      roomA.send('duelAction', { duelId: d3, action: { type: 'attack' } });
+      roomB.send('duelAction', { duelId: d3, action: { type: 'defend' } });
+      await waitFor(() => bagB.duelUpdate.length > before, `defeat round ${r + 1}`);
+      lastUpdate = latest(bagB.duelUpdate) as DelveDuelUpdateMessage;
+    }
+    assert(lastUpdate && lastUpdate.phase === 'over' && lastUpdate.outcome === 'defeat', 'the fight ends in a defeat');
+    assert(lastUpdate.loserKey === keyB && lastUpdate.winnerKey === keyA, 'B falls, A wins');
+    assert(lastUpdate.fighters.find((f) => f.key === keyB)!.hp === 0, 'loser hp is 0');
+    assert((lastUpdate.events || []).some((e) => e.type === 'system' && /falls!/.test(e.text)), 'fall event broadcast');
+    await waitFor(() => bagB.result.length >= 1, 'result message to the defeated player');
+    const bResult = latest(bagB.result) as DelveResultMessage;
+    assert(bResult.outcome === 'death', `defeat ends the run like a monster death (got ${bResult.outcome})`);
+    assert(bResult.kept.length === 0 && totalCount(bResult.lost) === lootBTotal, 'defeated player drops all run loot');
+    const bLostIds = new Map(bResult.lost.map((e) => [e.id, e.count]));
+    for (const item of lootBMsg.items) assert(bLostIds.get(item.id) === item.count, `lost list contains ${item.id} x${item.count}`);
+    await waitFor(() => {
+      const ps = findPlayerByGuest(roomA, 'guest_bram')?.p;
+      return !!ps && ps.dead === true && ps.resolved === true && ps.hp === 0 && ps.inFight === false;
+    }, 'B shows as fallen and unlocked');
+    await waitFor(() => (roomA.state.bags as any).size === 1 && (roomB.state.bags as any).size === 1, 'loot bag appears on both clients');
+    let bagId = '';
+    let bagState: any = null;
+    (roomA.state.bags as any).forEach((b: any, k: string) => {
+      bagId = k;
+      bagState = b;
+    });
+    assert(bagState && bagState.x === bDeathPos.x && bagState.y === bDeathPos.y, 'loot bag sits on the tile where B fell');
+    assert(bagState.ownerName === 'Bram' && bagState.opened === false && bagState.count === lootBTotal, 'bag owner, count and closed state come from the server');
+    assert(playerOf(roomA, keyA).inFight === false, 'winner is unlocked after the fight');
+    log(`defeat: Mira fell; Bram lost the run (${lootBTotal} item(s)) and loot bag ${bagId} dropped at (${bagState.x},${bagState.y})`);
+
+    // Contest the bag: opening too far (if A is far) is refused.
+    const aAfterDuel = { x: playerOf(roomA, keyA).x, y: playerOf(roomA, keyA).y };
+    if (Math.abs(aAfterDuel.x - bagState.x) + Math.abs(aAfterDuel.y - bagState.y) > 1) {
+      const farBagNotice = bagA.notice.length;
+      roomA.send('open', { bagId });
+      await waitFor(() => bagA.notice.slice(farBagNotice).some((n: any) => /Move next to the loot bag/.test(n.text || '')), 'far bag open refusal');
+      assert((roomA.state.bags as any).get(bagId).opened === false, 'far open must not open the bag');
+    }
+    // Walk next to the bag and open it like a chest.
+    const bagTile = { x: bagState.x, y: bagState.y };
+    const bagExtra = new Set<string>([key(bagTile.x, bagTile.y)]);
+    let bagSide: Point | null = null;
+    let bagPath: Point[] | null = null;
+    for (const d of DIRS) {
+      const sx = bagTile.x + d.dx;
+      const sy = bagTile.y + d.dy;
+      if (gen.lootSpots.some((s) => s.x === sx && s.y === sy)) continue;
+      if (gen.monsterSpawns.some((m) => m.x === sx && m.y === sy)) continue;
+      const p = findPath(gen, aAfterDuel, { x: sx, y: sy }, true, bagExtra);
+      if (p && p.length <= 90) {
+        bagSide = { x: sx, y: sy };
+        bagPath = p;
+        break;
+      }
+    }
+    assert(bagSide && bagPath, 'A must reach a tile next to the loot bag');
+    await walkPath(roomA, keyA, bagPath);
+    assert(playerOf(roomA, keyA).hp > 0, 'A survives the walk to the bag');
+    const lootBeforeBag = bagA.loot.length;
+    roomA.send('open', { bagId });
+    await waitFor(() => bagA.loot.length > lootBeforeBag, 'bag loot message to the winner');
+    const bagLootMsg = latest(bagA.loot) as DelveLootMessage;
+    assert(bagLootMsg.bagId === bagId, 'loot message names the bag');
+    assert(totalCount(bagLootMsg.items) === lootBTotal, 'bag gives exactly the dropped items from the server');
+    const bagIds = new Map(bagLootMsg.items.map((e) => [e.id, e.count]));
+    for (const item of lootBMsg.items) assert(bagIds.get(item.id) === item.count, `bag contains ${item.id} x${item.count}`);
+    await waitFor(() => (roomA.state.bags as any).get(bagId).opened === true && (roomB.state.bags as any).get(bagId).opened === true, 'both clients see the bag opened');
+    assert((roomA.state.bags as any).get(bagId).openedBy === 'Ava', 'openedBy shows the winner');
+    for (const item of lootBMsg.items) {
+      assert((bResult.profileItems[item.id] || 0) === 0, `defeated player's bank must not get ${item.id}`);
+    }
+    const secondBagNotice = bagA.notice.length;
+    roomA.send('open', { bagId });
+    await waitFor(() => bagA.notice.slice(secondBagNotice).some((n: any) => /already empty/.test(n.text || '')), 'bag can open only once');
+    assert(bagA.loot.length === lootBeforeBag + 1, 'a second bag open gives no loot');
+    log(`winner opened Bram's loot bag: got ${bagLootMsg.items.map((e: any) => `${e.name} x${e.count}`).join(', ')} (kept only if A extracts)`);
+
+    // 6g. Mid-fight disconnect: the other player wins after a short wait; the drop rule applies.
+    const roomCmid = await clientC.joinOrCreate<DelveStateView>(DELVE_ROOM_NAME, {
+      guestId: 'guest_cara',
+      name: 'Cara',
+      sprite: 'tobin',
+      leader: { id: 'tobin', level: 3 },
+    });
+    const bagCmid = collect(roomCmid);
+    await waitFor(() => (roomA.state.players as any).size === 3 && (roomCmid.state.players as any)?.size === 3, 'Cara joins the active delve');
+    const keyC = roomCmid.sessionId;
+    const cTile = { x: playerOf(roomCmid, keyC).x, y: playerOf(roomCmid, keyC).y };
+    roomCmid.send('challenge', { target: keyA });
+    await waitFor(() => pendingDuelId(roomA).length > 0, 'pending challenge from Cara to Ava');
+    const d4 = pendingDuelId(roomA);
+    const startsA4 = bagA.duelStart.length;
+    roomA.send('challengeRespond', { duelId: d4, accept: true });
+    await waitFor(() => bagA.duelStart.length > startsA4 && bagCmid.duelStart.length >= 1, 'duel starts for the disconnect case');
+    // Drop Cara's socket with auto-reconnect disabled: the server waits 1 s (test override), then forfeits.
+    (roomCmid as any).reconnection.minUptime = 999999;
+    const cWs = (roomCmid as any).connection?.transport?.ws;
+    assert(cWs && typeof cWs.close === 'function', 'Cara transport exposes a WebSocket');
+    cWs.close();
+    const updatesBeforeForfeit = bagA.duelUpdate.length;
+    await waitFor(
+      () => bagA.duelUpdate.length > updatesBeforeForfeit && (latest(bagA.duelUpdate) as DelveDuelUpdateMessage).outcome === 'forfeit',
+      'forfeit after the disconnect wait',
+      6000,
+    );
+    const forfeit = latest(bagA.duelUpdate) as DelveDuelUpdateMessage;
+    assert(forfeit.phase === 'over' && forfeit.winnerKey === keyA && forfeit.loserKey === keyC, 'present player wins after the short wait');
+    assert((forfeit.events || []).some((e) => /lost connection/i.test(e.text)), 'forfeit event mentions the disconnect');
+    await waitFor(() => (roomA.state.bags as any).size === 2, 'loot bag from the disconnected player');
+    let cBag: any = null;
+    (roomA.state.bags as any).forEach((b: any, k: string) => {
+      if (k !== bagId) cBag = b;
+    });
+    assert(cBag && cBag.x === cTile.x && cBag.y === cTile.y && cBag.ownerName === 'Cara' && cBag.opened === false, 'drop rule applies: bag on the disconnected player tile');
+    await waitFor(() => playerOf(roomA, keyA).inFight === false, 'winner unlocked after the forfeit');
+    await waitFor(() => !playerOf(roomA, keyC), 'disconnected player removed after the reconnect window', 9000);
+    log(`disconnect mid-fight: Ava won by forfeit after the short wait; Cara's loot bag dropped at (${cBag.x},${cBag.y})`);
+
+    // --- 7. Extract through the exit portal --------------------------------
+    // Dax joins as an unresolved delver before A extracts, so the room stays active (A escaped, B fell).
+    const clientD = new Client(WS_URL);
+    const roomDmid = await clientD.joinOrCreate<DelveStateView>(DELVE_ROOM_NAME, {
+      guestId: 'guest_dax',
+      name: 'Dax',
+      sprite: 'sable',
+      leader: { id: 'sable', level: 1 },
+    });
+    collect(roomDmid);
+    await waitFor(() => (roomB.state.players as any).size === 3 && roomDmid.roomId === roomB.roomId, 'Dax joins the active delve');
+    const aNow2 = { x: playerOf(roomA, keyA).x, y: playerOf(roomA, keyA).y };
+    const bagSolid = new Set<string>();
+    (roomA.state.bags as any).forEach((b: any) => bagSolid.add(key(b.x, b.y)));
+    let exitPath = findPath(gen, aNow2, gen.exit, true, bagSolid);
+    if (!exitPath) exitPath = findPath(gen, aNow2, gen.exit, false, bagSolid);
+    assert(exitPath, 'the exit must be reachable from the bag side');
     await walkPath(roomA, keyA, exitPath);
     await waitFor(() => bagA.result.length >= 1, 'result message to the extractor');
     const result = bagA.result[0] as DelveResultMessage;
@@ -482,19 +825,24 @@ async function main(): Promise<void> {
     assert(Array.isArray(result.kept) && result.kept.length >= 1, 'extracted player keeps the run loot');
     assert(result.lost.length === 0, 'extracted player loses nothing');
     const keptCount = result.kept.reduce((s, e) => s + e.count, 0);
-    assert(keptCount === openedInB.lootCount, 'kept loot equals the items collected this run');
+    const aRunLootTotal = totalCount((latest(bagA.loot) as DelveLootMessage).loot);
+    assert(keptCount === aRunLootTotal, `kept loot equals chest loot + bag loot (kept ${keptCount}, run ${aRunLootTotal})`);
+    const keptIds = new Map(result.kept.map((e) => [e.id, e.count]));
+    for (const item of bagLootMsg.items) {
+      assert((keptIds.get(item.id) || 0) >= item.count, `extracted loot keeps the bag item ${item.id} x${item.count}`);
+    }
     for (const entry of result.kept) {
       assert(result.profileItems[entry.id] >= entry.count, `profile bank must include ${entry.id}`);
     }
     await waitFor(() => findPlayerByGuest(roomB, 'guest_ava')?.p.extracted === true, 'B sees A as extracted');
     assert(findPlayerByGuest(roomA, 'guest_ava')!.p.extracted === true, 'A sees itself as extracted');
     assert(findPlayerByGuest(roomB, 'guest_ava')!.p.resolved === true, 'B sees A as resolved');
-    log(`A extracted through the exit portal and kept ${keptCount} item(s); B saw the extraction`);
+    log(`A extracted through the exit portal and kept ${keptCount} item(s) (chest loot + bag loot); B saw the extraction`);
 
-    // --- 7. Leave, rejoin with the same guest id, empty room disposal ------
+    // --- 8. Leave, rejoin with the same guest id, empty room disposal ------
     const aKey = keyA;
     await roomA.leave();
-    await waitFor(() => (roomB.state.players as any).size === 1 && !playerOf(roomB, aKey), 'B sees A leave');
+    await waitFor(() => (roomB.state.players as any).size === 2 && !playerOf(roomB, aKey), 'B sees A leave');
     log('consented leave removes the player from the room for the other client');
 
     const clientA2 = new Client(WS_URL);
@@ -506,12 +854,13 @@ async function main(): Promise<void> {
     for (const entry of result.kept) {
       assert((rejoinedBank[entry.id] || 0) >= entry.count, `rejoin welcome returns profile bank for ${entry.id}`);
     }
-    await waitFor(() => (roomB.state.players as any).size === 2, 'B sees the rejoined player');
+    await waitFor(() => (roomB.state.players as any).size === 3, 'B sees the rejoined player');
     await roomA2.leave();
-    await waitFor(() => (roomB.state.players as any).size === 1, 'rejoined player left again');
+    await waitFor(() => (roomB.state.players as any).size === 2, 'rejoined player left again');
 
-    // Last player leaves: the room must dispose, so a new join creates a fresh run.
+    // Every player leaves: the room must dispose, so a new join creates a fresh run.
     const oldRoomId = roomB.roomId;
+    await roomDmid.leave();
     await roomB.leave();
     await sleep(900);
     const roomC = await clientC.joinOrCreate<DelveStateView>(DELVE_ROOM_NAME, {
