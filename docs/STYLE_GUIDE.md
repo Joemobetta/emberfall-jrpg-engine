@@ -10,13 +10,15 @@ Related pages:
 - [DATA_FORMATS.md](DATA_FORMATS.md) — `data/palette.json`, `data/art-manifest.json`, validation.
 - [screenshots/navi/](screenshots/navi/) — current game screens with the unified pack.
 
-> **Status (25 Dec 2026):** Navi's **final unified art pack** is installed in `public/assets/`
-> plus three Sprite Animator sheets (43 PNG files, 142 manifest assets). `npm run style:check` reports **0 errors and 0 warnings**:
-> every PNG uses only the 32 colours in `data/palette.json`, with hard alpha edges and **0**
-> off-palette pixels. `npm run art:check` reports **0 errors and 0 warnings**. The four new slots
-> (`bg/battle.png`, `icons/items.png`, `icons/commands.png`, `ui/battle-frame.png`) now hold her
-> finished art, and the three buildings and three animated demo enemy sheets are wired in.
-> Section 10 lists what still looks off in her files and what the engine cannot play yet.
+> **Status (25 Dec 2026):** Navi's **final unified art pack** (40 original PNGs, untouched) is installed
+> in `public/assets/` plus **107 Sprite Animator sheets** (147 PNG files, 163 manifest assets). All four
+> heroes walk with 8 frames, all three NPCs have walk/idle/talk columns, and all 100 enemies have
+> idle/move/attack/hurt/death clips. `npm run style:check` reports **0 errors and 0 warnings**: every
+> PNG uses only the 32 colours in `data/palette.json`, with hard alpha edges and **0** off-palette
+> pixels, and all 107 Sprite Animator sheets outline with `#0f1031`. `npm run art:check` reports
+> **0 errors and 0 warnings**. The four new slots (`bg/battle.png`, `icons/items.png`,
+> `icons/commands.png`, `ui/battle-frame.png`) hold her finished art. Section 10 lists what still
+> looks off in Navi's originals and what is left for a later pass.
 
 ---
 
@@ -123,16 +125,21 @@ The same file is served to the game (`manifest.palette`): every colour the engin
   that colour is **not in `data/palette.json`**. The default outline `#0f1031` still passes and is
   preferred for new art.
 
-Files whose dominant dark edge is a palette shade (19: 16 in Navi's pack + 3 Sprite Animator sheets):
+Files whose dominant dark edge is a palette shade (16 of Navi's 40 untouched originals; the other 24
+Navi originals and **all 107 Sprite Animator sheets** use `#0f1031`):
 
 | Shade | Files |
 | --- | --- |
-| `#1b1e4b` Deep Indigo | `sprites/rin.png`, `sprites/rin8.png`, `sprites/mira.png`, `sprites/sable.png`, `sprites/tobin.png`, `sprites/props.png` |
+| `#1b1e4b` Deep Indigo | `sprites/rin.png`, `sprites/mira.png`, `sprites/sable.png`, `sprites/tobin.png`, `sprites/props.png` |
 | `#2a2f6b` Midnight Indigo | `portraits/elder.png`, `sprites/enemies.png`, `sprites/enemies-anim/gloom_bat.png`, `sprites/enemies-anim/hollow_bellringer.png` |
 | `#7a3b2e` Brick Shadow | `buildings/shop_tilda.png`, `portraits/shopkeep.png`, `sprites/innkeep.png`, `sprites/shopkeep.png` |
 | `#3f2a1a` Deep Umber | `portraits/innkeep.png` |
-| `#1e4638` Deep Teal | `sprites/enemies-anim/moss_slime.png`, `sprites/enemies-anim/moss_slime6-actions.png`, `sprites/enemies-anim/moss_slime6-battle.png` |
+| `#1e4638` Deep Teal | `sprites/enemies-anim/moss_slime.png` |
 | `#5d3a7a` Royal Purple | `buildings/elder_hall.png` |
+
+The Sprite Animator sheets were passed through `scripts/normalize-outline.mjs`, which rewrites dark
+silhouette-edge pixels (luminance < 84 next to transparency) to `#0f1031`, so every new animation
+sheet keeps the Abyss Ink outline.
 
 ---
 
@@ -156,7 +163,7 @@ Files whose dominant dark edge is a palette shade (19: 16 in Navi's pack + 3 Spr
   Aether Teal.
 - **No smooth gradients**, no soft airbrush, no photo blur, no soft drop shadow, no dithering
   ramps. Colours change in steps, not in a continuous ramp. The unified pack meets this rule:
-  `style:check` reports 0% gradient share and 0 soft-edge pixels on all 43 images.
+  `style:check` reports 0% gradient share and 0 soft-edge pixels on all 147 images.
 
 ---
 
@@ -277,15 +284,17 @@ its id to `slots` in the next free cell.
 | Manifest ids | File(s) | Size / grid | Notes |
 | --- | --- | --- | --- |
 | `tileset.verdant` | `tilesets/verdant.png` | 256×192, 8×6 of 32×32 | 48 tiles, same names and solid flags; 3/4 top-down art |
-| `sprite.rin` | `sprites/rin8.png` | 256×192, 8×4 of 32×48 | 4 directions, 8 frames each (Sprite Animator sheet; `image.rin-original` keeps `sprites/rin.png`) |
-| `sprite.mira`, `sprite.tobin`, `sprite.sable`, `sprite.elder`, `sprite.shopkeep`, `sprite.innkeep` | `sprites/<key>.png` | 128×192, 4×4 of 32×48 | 4 directions, 4 frames each |
+| `sprite.rin`, `sprite.mira`, `sprite.tobin`, `sprite.sable` | `sprites/rin8.png`, `mira8.png`, `tobin8.png`, `sable8.png` | 256×192, 8×4 of 32×48 | 4 directions, 8-frame walk (Sprite Animator; originals kept as `image.<key>-original`) |
+| `sprite.elder`, `sprite.shopkeep`, `sprite.innkeep` | `sprites/elder_npc.png`, `shopkeep_npc.png`, `innkeep_npc.png` | 320×192, 10×4 of 32×48 | 4 directions: walk cols 0–3, `idleColumns` 4–5, `talkColumns` 6–9 (originals kept as `image.<key>-original`) |
+| `image.rin-original`, `image.mira-original`, `image.tobin-original`, `image.sable-original`, `image.elder-original`, `image.shopkeep-original`, `image.innkeep-original` | `sprites/rin.png`, `mira.png`, `tobin.png`, `sable.png`, `elder.png`, `shopkeep.png`, `innkeep.png` | 128×192, 4×4 of 32×48 | Navi's untouched 4-frame originals (reference only) |
+| `image.moss-slime-original`, `image.gloom-bat-original`, `image.hollow-bellringer-original` | `sprites/enemies-anim/moss_slime.png`, `gloom_bat.png`, `hollow_bellringer.png` | 256×256, 4×4 of 64×64 | Navi's untouched 4×4 originals (reference only) |
 | `portrait.rin` … `portrait.innkeep` | `portraits/<key>.png` | 96×96 | Bust, same colours as the walk sheet |
 | `prop.*` (16 props) | `sprites/props.png` | 256×64, 8×2 of 32×32 | Same cell order as before |
-| `enemy.moss_slime` | `sprites/enemies-anim/moss_slime6-actions.png` | 384×256, 6×4 of 64×64 | 6-frame idle/move/attack; 3-frame hurt + 3-frame death (row 3); `image.moss-slime-original` keeps `moss_slime.png` |
-| `enemy.moss_slime6_battle` | `sprites/enemies-anim/moss_slime6-battle.png` | 384×128, 6×2 of 64×64 | Alternate battle sheet: 6-frame idle (row 0) + 6-frame attack (row 1) |
-| `enemy.gloom_bat`, `enemy.hollow_bellringer` | `sprites/enemies-anim/<key>.png` | 256×256, 4×4 of 64×64 | 8 frames each: idle row 0 (frames 0–3), attack row 2 (frames 4–7); boss keeps scale 2.1 |
+| `enemy.moss_slime`, `enemy.moss_slime6_battle` | `sprites/enemies-anim/moss_slime6-actions.png` | 384×256, 6×4 of 64×64 | 24 frames: idle 6, move 6, attack 6, hurt 3, death 3; `image.moss-slime-original` keeps `moss_slime.png` |
+| `image.moss-slime6-battle` | `sprites/enemies-anim/moss_slime6-battle.png` | 384×128, 6×2 of 64×64 | Alternate Moss Slime battle sheet: 6-frame idle (row 0) + 6-frame attack (row 1); reference image |
+| `enemy.gloom_bat`, `enemy.hollow_bellringer` | `sprites/enemies-anim/gloom_bat6-actions.png`, `hollow_bellringer6-actions.png` | 384×256, 6×4 of 64×64 | 24 frames, 5 clips; originals `image.gloom-bat-original`, `image.hollow-bellringer-original`; boss keeps scale 2.1 |
 | `image.enemies-demo` | `sprites/enemies.png` | 256×128, 4×2 of 64×64 | Static reference sheet of the three demo enemies; no longer used as an enemy sprite |
-| `enemy.mon-b*` (96 monsters) | `sprites/enemies-bogey/enemies-bogey-01..12.png` | 256×128 each, 4×2 of 64×64 | Bogey's monsters in the unified palette |
+| `enemy.mon-b*` (96 monsters) | `sprites/enemies-bogey-anim/<key>.png` | 384×256, 6×4 of 64×64 | 24 frames, 5 clips per monster; originals `sprites/enemies-bogey/enemies-bogey-01..12.png` kept as `image.enemies-bogey-01..12` |
 | `building.shop_tilda`, `building.inn_bram`, `building.elder_hall` | `buildings/<key>.png` | 320×256 / 320×256 / 384×288, single image | Y-sorted map buildings with `scale: 1`, door `anchor` and `art` crop rect |
 | `ui.title` | `ui/title.png` | 480×320 | Title backdrop, darker on the left for the menu text |
 
@@ -336,21 +345,23 @@ summary card.
 
 **Result today (unified pack):**
 
-1. `npm run art:check` → **0 errors, 0 warnings, 43 images, 142 assets**.
-2. `npm run style:check` → **0 errors and 0 warnings** on 43 images (every image 0% off-palette,
-   no gradients, no soft edges; 16 images outline with a dark palette shade, the rest `#0f1031`).
+1. `npm run art:check` → **0 errors, 0 warnings, 147 images, 163 assets**.
+2. `npm run style:check` → **0 errors and 0 warnings** on 147 images (every image 0% off-palette,
+   no gradients, no soft edges; 16 Navi originals outline with a dark palette shade, the remaining
+   131 images — including all 107 Sprite Animator sheets — use `#0f1031`).
 3. Screens checked by eye: title, map, dialogue, pause menu, item list, battle, boss, Old Aqueduct
    entrance hall and Hall of Echoes, editor Assets and Project checks.
 
 ---
 
-## 10. What still looks off and what is not wired yet
+## 10. What still looks off and what is left for later
 
 **In Navi's files (not edited, as agreed):**
 
-- **Outline shades:** 23 of the 43 images (16 of Navi's 40, plus the three Sprite Animator sheets)
-  use a dark palette shade instead of `#0f1031` (table in section 3). They are on-palette, so `style:check` accepts them; if Joseph wants strict Abyss Ink
-  only, Navi can repaint those outlines.
+- **Outline shades:** 16 of the 147 images (16 of Navi's 40 originals) use a dark palette shade
+  instead of `#0f1031` (table in section 3). They are on-palette, so `style:check` accepts them;
+  all 107 Sprite Animator sheets are normalized to `#0f1031`. If Joseph wants strict Abyss Ink
+  only, Navi can repaint those 16 outlines.
 - **Baked captions on buildings:** `shop_tilda.png`, `inn_bram.png` and `elder_hall.png` each have
   a pink caption line under the art. The game crops it through the manifest `art` rect. The raw
   files still show the caption (for example in the editor thumbnail); ask Navi for trimmed PNGs if
@@ -360,31 +371,30 @@ summary card.
   closest icon, so two stand-ins remain: `sunsteel_blade` uses the shield and `cloth_tunic` uses the
   tent. There is no icon for the stone maul, the gale fan or the longbow; the sword, staff, scroll,
   crossed swords and arrow stand in. Dedicated item icons would remove the stand-ins.
-- **Bogey sheets** (`enemies-bogey-01..12.png`) were already palette-matched and stay on-palette.
+- **Bogey originals** (`enemies-bogey-01..12.png`) were already palette-matched and stay on-palette;
+  their 96 animated sheets in `sprites/enemies-bogey-anim/` use `#0f1031` outlines.
 
-**Animations in `animations/` that the engine cannot play yet (not forced):**
+**Animation status:**
 
-- **Enemy move row and hurt/death row:** the 256×256 sheets (`moss_slime`, `gloom_bat`,
-  `hollow_bellringer`) have four rows: row 0 idle, row 1 move, row 2 attack, row 3 hurt/death. The
-  manifest uses row 0 (idle frames 0–3) and row 2 (attack frames 4–7). Row 1 and row 3 are unused;
-  the engine has no enemy movement animation and no hurt/death animation state.
-- **NPC walk and idle GIFs:** `animations/npc/<name>/walk-*.gif`, `idle.gif` and
-  `preview-strip.png` (Rin, Mira, Tobin, Sable, Maren, Tilda, Bram). The engine plays walk frames
-  from the 4×4 PNG walk sheets and draws NPCs standing still between steps; it does not play GIFs
-  and has no separate NPC idle animation.
-- **Bogey animation sheets:** 96 individual 4×4 sheets for the Bogey monsters exist in the pack but
-  are not copied or registered; the Bogey monsters stay single-cell sheets from
-  `enemies-bogey-01..12.png`.
-- **Building captions / door animations:** none; the buildings are one static image each.
+- **Playable in the game:** all four heroes' 8-frame walks; all three NPCs' walk, idle and talk
+  columns (idle loops between steps, talk plays while that NPC's dialogue is open); all 100
+  enemies' idle, move, attack, hurt and death clips (every enemy uses a 6×4 action sheet with
+  24 frames). Sheets without clip fields keep the old walk/idle/attack playback.
+- **Not played directly:** Navi's source GIFs in `animations/npc/<name>/walk-*.gif`, `idle.gif`
+  and `preview-strip.png` are reference/source art; the engine plays the PNG sheets' idle/talk
+  columns instead and does not play GIF files.
+- **Building art** is one static image; no door-open or smoke animation frames exist.
+- **Map tiles:** water and lamp fire tile animation is planned for a separate pass; tiles are
+  static today.
 
 **Needed from Joseph (decisions, no keys):**
 
-1. Confirm that dark palette shades are allowed as outlines (current rule) or ask Navi to repaint
-   the 16 outlined files with `#0f1031`.
+1. Confirm that dark palette shades are allowed as outlines on Navi's originals (current rule), or
+   ask Navi to repaint the 16 originals with `#0f1031` (all Sprite Animator sheets already use
+   `#0f1031`).
 2. Confirm the item icon mapping, or ask Navi for 16 item-specific icons (or a final
    `items_order` list) so the two stand-ins can go.
-3. Enemy move/hurt/death playback is now wired for Moss Slime, and NPC idle/talk columns are
-   wired. Decide if Navi should make 6/8-frame action sheets for Gloom Bat, the Hollow Bellringer
-   and the Bogey monsters, or if idle + attack is enough for them.
-4. Ask Navi for trimmed building PNGs (no baked caption) if the raw files should be clean outside
+3. Ask Navi for trimmed building PNGs (no baked caption) if the raw files should be clean outside
    the game.
+4. Optional: if you want hand-drawn in-betweens or per-enemy death art from Navi later, say so;
+   the Sprite Animator sheets cover every hero, NPC and enemy today.

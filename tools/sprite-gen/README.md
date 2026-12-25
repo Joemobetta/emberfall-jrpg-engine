@@ -219,9 +219,19 @@ result.
 The engine helpers in `src/engine/animation.ts` read these fields: `enemyFrameAt` /
 `enemyFrameRect` take a fourth `options` argument (`moving`, `hurtStartMs`, `deathStartMs`) for
 the move, hurt and death phases, and `characterAnimColumn(def, timeMs, 'idle' | 'move' | 'talk')`
-picks the NPC idle and talk columns. The game now calls them: Rin plays the 8-frame walk sheet,
-Moss Slime plays idle, move, attack, hurt and death in battle, and NPC sheets with idle/talk columns
-play those columns. Sheets without the new fields keep the old walk, idle and attack behaviour.
+picks the NPC idle and talk columns. The game now uses them everywhere: all four heroes walk with
+8-frame sheets, all three NPCs play walk/idle/talk columns, and all 100 enemies (Moss Slime, Gloom
+Bat, Hollow Bellringer and 96 Bogey monsters) play idle, move, attack, hurt and death in battle.
+Navi's original sheets stay untouched as `image.*` references. Sheets without the new fields keep
+the old walk, idle and attack behaviour.
+
+The animator keeps whatever outline colour the source uses, so run
+`node scripts/normalize-outline.mjs <sheet-or-dir>` on exported sheets before copying them into
+`public/assets/`: it rewrites only dark silhouette-edge pixels to `#0f1031` Abyss Ink. The game
+uses 6-frame hero sheets (256×192), 10-column NPC sheets (320×192: walk 4 + idle 2 + talk 4) and
+6-column enemy action sheets (384×256, 24 frames, five clips). For a single 64×64 enemy cell, pass
+`--sheet 1x1` (with `--kind enemy --frames 6`) so the source is re-animated at 1:1 without box
+downscaling.
 
 ### Command line
 

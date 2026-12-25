@@ -545,6 +545,52 @@ export function validateProject({ dataDir, assetsDir }) {
     });
   }
 
+  // ---- NPC placement on maps ---------------------------------------------
+  const tileSolidRaw = (map, x, y) => {
+    if (!inBounds(map, x, y)) return true;
+    if (map.collision && map.collision[y] && map.collision[y][x] === 1) return true;
+    const ts = Object.values(raw.artManifest?.assets || {}).find((a) => a && a.kind === 'tileset' && a.key === map.tileset);
+    const i = y * map.width + x;
+    for (const layerName of ['overlay', 'detail', 'ground']) {
+      const tileId = map.layers?.[layerName]?.[i];
+      if (!tileId) continue;
+      return Boolean(ts?.tiles?.[tileId]?.solid);
+    }
+    return false;
+  };
+  const FACING_DELTA = { down: [0, 1], up: [0, -1], left: [-1, 0], right: [1, 0] };
+  arr(raw.npcs).forEach((n, i) => {
+    const f = `npcs[${i}]`;
+    const homeMap = mapOf(n.home?.mapId);
+    if (!homeMap || !inBounds(homeMap, n.home.x, n.home.y)) return;
+    const ent = arr(homeMap.entities).find((e) => e && e.kind === 'npc' && (e.npcId === n.id || e.id === `npc_${n.id}`));
+    if (!ent) {
+      err('npcs.json', `${f}.home`, `NPC "${n.id}" is not placed on map "${n.home.mapId}". Use the map placement picker to place it.`);
+      return;
+    }
+    if (ent.x !== n.home.x || ent.y !== n.home.y) {
+      warn('npcs.json', `${f}.home`, `NPC "${n.id}" map entity is at (${ent.x}, ${ent.y}), not at home (${n.home.x}, ${n.home.y}). Save the NPC in the editor to sync the entity.`);
+    }
+    const checkSpot = (map, x, y, facing, field, label) => {
+      if (tileSolidRaw(map, x, y)) {
+        err('npcs.json', field.replace(/\.facing$/, ''), `${label} tile (${x}, ${y}) on "${map.id}" is solid; pick a free tile.`);
+        return;
+      }
+      const d = FACING_DELTA[facing || 'down'];
+      if (!d) { err('npcs.json', field, `Facing "${facing}" must be down, left, right or up.`); return; }
+      const fx = x + d[0], fy = y + d[1];
+      if (!inBounds(map, fx, fy) || tileSolidRaw(map, fx, fy)) {
+        warn('npcs.json', field, `${label} tile in front (${fx}, ${fy}) is blocked; the player cannot stand there to talk.`);
+      }
+    };
+    checkSpot(homeMap, n.home.x, n.home.y, n.home.facing || 'down', `${f}.home.facing`, 'Home');
+    arr(n.schedule).forEach((row, j) => {
+      const sm = mapOf(row.mapId);
+      if (!sm || !inBounds(sm, row.x, row.y)) return;
+      checkSpot(sm, row.x, row.y, row.facing || 'down', `${f}.schedule[${j}].facing`, 'Schedule');
+    });
+  });
+
   // ---- art manifest -------------------------------------------------------
   if (raw.artManifest) {
     const art = checkArtManifest(raw.artManifest, { assetsDir, file: 'art-manifest.json' });

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -378,13 +378,18 @@ describe('style check rules', () => {
 });
 
 describe('style check on the live project', () => {
-  it('passes with 0 errors, 0 warnings, 43 tracked images and the 32-colour palette', () => {
-    const res = checkStyle({ assetsDir: LIVE_ASSETS, dataDir: LIVE_DATA });
+  let live: any;
+  beforeAll(() => {
+    live = checkStyle({ assetsDir: LIVE_ASSETS, dataDir: LIVE_DATA });
+  });
+
+  it('passes with 0 errors, 0 warnings, 147 tracked images and the 32-colour palette', () => {
+    const res = live;
     expect(res.errors).toEqual([]);
     expect(res.warnings).toEqual([]);
     expect(res.ok).toBe(true);
     expect(res.palette).toMatchObject({ colours: 32, outline: '#0f1031', valid: true });
-    expect(res.summary).toMatchObject({ images: 43, pngs: 43, tracked: 43, errors: 0, warnings: 0, paletteColours: 32 });
+    expect(res.summary).toMatchObject({ images: 147, pngs: 147, tracked: 147, errors: 0, warnings: 0, paletteColours: 32 });
     expect(res.summary.imagesWithMixedDensity).toBe(0);
     // Navi's final unified pack: every PNG uses only her 32 colours with hard edges.
     expect(res.summary.imagesWithOffPalette).toBe(0);
@@ -392,8 +397,28 @@ describe('style check on the live project', () => {
     expect(res.summary.imagesWithSoftEdges).toBe(0);
   });
 
+  it('every Sprite Animator sheet uses only palette colours and an Abyss Ink (#0f1031) outline', () => {
+    const res = live;
+    const rels = [
+      'sprites/rin8.png', 'sprites/mira8.png', 'sprites/tobin8.png', 'sprites/sable8.png',
+      'sprites/elder_npc.png', 'sprites/shopkeep_npc.png', 'sprites/innkeep_npc.png',
+      'sprites/enemies-anim/moss_slime6-actions.png', 'sprites/enemies-anim/moss_slime6-battle.png',
+      'sprites/enemies-anim/gloom_bat6-actions.png', 'sprites/enemies-anim/hollow_bellringer6-actions.png',
+    ];
+    const bogeyDir = path.join(LIVE_ASSETS, 'sprites', 'enemies-bogey-anim');
+    for (const f of fs.readdirSync(bogeyDir)) if (f.endsWith('.png')) rels.push(`sprites/enemies-bogey-anim/${f}`);
+    expect(rels.length).toBe(107);
+    for (const rel of rels) {
+      const img = findImage(res, rel);
+      expect(img, rel).toBeTruthy();
+      expect(img.offPalettePixels, rel).toBe(0);
+      expect(img.outlineHex, rel).toBe('#0f1031');
+      expect(img.findings, rel).toEqual([]);
+    }
+  });
+
   it('the four new slot images use only palette colours and match their grid', () => {
-    const res = checkStyle({ assetsDir: LIVE_ASSETS, dataDir: LIVE_DATA });
+    const res = live;
     for (const rel of ['bg/battle.png', 'icons/items.png', 'icons/commands.png', 'ui/battle-frame.png']) {
       const img = findImage(res, rel);
       expect(img, rel).toBeTruthy();
@@ -416,7 +441,7 @@ describe('style check on the live project', () => {
     expect(res.ok).toBe(false);
     expect(res.errors.some((e: any) => e.file === 'assets/icons/items.png' && e.code === 'size')).toBe(true);
     expect(res.errors.some((e: any) => e.file === 'assets/icons/items.png' && /Wrong size/.test(e.message))).toBe(true);
-  });
+  }, 20000);
 
   it('fails when a live manifest image is removed (unregistered file)', () => {
     const broken = JSON.parse(JSON.stringify(LIVE_MANIFEST));
@@ -424,5 +449,5 @@ describe('style check on the live project', () => {
     const res = checkStyle({ assetsDir: LIVE_ASSETS, dataDir: LIVE_DATA, artManifest: broken });
     expect(res.ok).toBe(false);
     expect(res.errors.some((e: any) => e.code === 'untracked' && e.field === 'assets.bg/battle.png')).toBe(true);
-  });
+  }, 20000);
 });

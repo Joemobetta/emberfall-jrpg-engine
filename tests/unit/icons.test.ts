@@ -56,12 +56,12 @@ describe('art slot definitions in data/art-manifest.json', () => {
     });
   });
 
-  it('has 142 assets, 43 images and no manifest problems on disk', () => {
+  it('has 163 assets, 147 images and no manifest problems on disk', () => {
     const check = checkArtManifest(art, { assetsDir: ASSETS_DIR });
     expect(check.ok).toBe(true);
     expect(check.errors).toEqual([]);
-    expect(check.assetsChecked).toBe(142);
-    expect(check.imagesOnDisk).toBe(43);
+    expect(check.assetsChecked).toBe(163);
+    expect(check.imagesOnDisk).toBe(147);
     expect(check.untracked).toEqual([]);
     const dims = (rel: string) => {
       const b = fs.readFileSync(path.join(ASSETS_DIR, ...rel.split('/')));

@@ -6,9 +6,15 @@ import {
   getEffectiveObjects,
   isBlocked,
   objectRuntime,
+  objectIsSolid,
+  objectsAt,
+  entitiesAt,
+  entityIsSolid,
+  opposite,
   tileSolidAt,
   warpPlayer,
 } from '../../src/engine/maps';
+import { interact } from '../../src/engine/field';
 import { freshState, loadDb, putPlayer } from './helpers';
 
 describe('map data and layers', () => {
@@ -188,5 +194,78 @@ describe('grid movement and pushing', () => {
     putPlayer(tight, 'dungeon', 2, 14, 'left');
     expect(attemptMove(db, tight, dungeon, 'left').moved).toBe(false);
     expect(tight).toMatchObject({ x: 2, y: 14, direction: 'left' });
+  });
+});
+
+
+describe('NPC placement on the maps', () => {
+  const delta: Record<string, { dx: number; dy: number }> = {
+    down: { dx: 0, dy: 1 }, up: { dx: 0, dy: -1 }, left: { dx: -1, dy: 0 }, right: { dx: 1, dy: 0 },
+  };
+
+  it('places every NPC record on its home map, on a free tile with a walkable front tile, and talking works', () => {
+    const db = loadDb();
+    const state = freshState(db);
+    const placed = new Set<string>();
+    for (const map of Object.values(db.maps)) {
+      for (const ent of map.entities.filter((e) => e.kind === 'npc')) {
+        expect(ent.npcId, `${map.id}/${ent.id}`).toBeTruthy();
+        placed.add(ent.npcId!);
+      }
+    }
+    for (const npc of db.npcs) {
+      expect(placed.has(npc.id), `${npc.id} is on a map`).toBe(true);
+      const map = db.maps[npc.home.mapId];
+      expect(map, `${npc.id} home map`).toBeTruthy();
+      const ent = map.entities.find((e) => e.kind === 'npc' && e.npcId === npc.id)!;
+      expect(ent, `${npc.id} map entity`).toBeTruthy();
+      expect([ent.x, ent.y], `${npc.id} position`).toEqual([npc.home.x, npc.home.y]);
+      expect(ent.facing, `${npc.id} facing`).toBe(npc.home.facing);
+      expect(ent.sprite, `${npc.id} sprite`).toBe(npc.sprite);
+      // The NPC tile is free ground with no solid prop; the NPC itself blocks walking through.
+      expect(tileSolidAt(db.manifest, map, ent.x, ent.y), `${npc.id} tile solid`).toBe(false);
+      expect(entitiesAt(state, map, ent.x, ent.y).some(entityIsSolid), `${npc.id} entity solid`).toBe(true);
+      expect(objectsAt(state, map, ent.x, ent.y).some(objectIsSolid), `${npc.id} solid object`).toBe(false);
+      // The facing tile in front is free for the player, and walking up + interacting opens the NPC's dialogue.
+      const d = delta[ent.facing as keyof typeof delta];
+      expect(d, `${npc.id} facing direction`).toBeTruthy();
+      const fx = ent.x + d.dx;
+      const fy = ent.y + d.dy;
+      expect(fx, `${npc.id} front x`).toBeGreaterThanOrEqual(0);
+      expect(fy, `${npc.id} front y`).toBeGreaterThanOrEqual(0);
+      expect(fx, `${npc.id} front x`).toBeLessThan(map.width);
+      expect(fy, `${npc.id} front y`).toBeLessThan(map.height);
+      expect(isBlocked(db, state, map, fx, fy), `${npc.id} front tile blocked`).toBe(false);
+      putPlayer(state, map.id, fx, fy, opposite(ent.facing as any));
+      const res = interact(db, state, map);
+      expect(res.type, `${npc.id} interact`).toBe('dialogue');
+      expect(res.entityId, `${npc.id} dialogue entity`).toBe(ent.id);
+      expect(res.dialogueId, `${npc.id} dialogue id`).toBeTruthy();
+      // Every NPC sprite has walk, idle and talk frames.
+      const def = db.manifest.sprites[npc.sprite];
+      expect(def, `${npc.id} sprite def`).toBeTruthy();
+      expect(def.columns, `${npc.id} columns`).toBeGreaterThan(4);
+      expect(def.idleColumns?.length, `${npc.id} idle columns`).toBeGreaterThan(0);
+      expect(def.talkColumns?.length, `${npc.id} talk columns`).toBeGreaterThan(0);
+    }
+  });
+
+  it('keeps every schedule tile in bounds, free of solid tiles and with a free tile in front', () => {
+    const db = loadDb();
+    const state = freshState(db);
+    for (const npc of db.npcs) {
+      for (const row of npc.schedule || []) {
+        const map = db.maps[row.mapId];
+        expect(map, `${npc.id} schedule map ${row.mapId}`).toBeTruthy();
+        expect(row.x).toBeGreaterThanOrEqual(0); expect(row.x).toBeLessThan(map.width);
+        expect(row.y).toBeGreaterThanOrEqual(0); expect(row.y).toBeLessThan(map.height);
+        expect(tileSolidAt(db.manifest, map, row.x, row.y), `${npc.id} schedule tile`).toBe(false);
+        const d = delta[row.facing || 'down'];
+        const fx = row.x + d.dx, fy = row.y + d.dy;
+        expect(fx).toBeGreaterThanOrEqual(0); expect(fy).toBeGreaterThanOrEqual(0);
+        expect(fx).toBeLessThan(map.width); expect(fy).toBeLessThan(map.height);
+        expect(tileSolidAt(db.manifest, map, fx, fy), `${npc.id} schedule front tile`).toBe(false);
+      }
+    }
   });
 });

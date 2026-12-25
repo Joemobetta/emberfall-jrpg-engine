@@ -76,6 +76,30 @@ describe('project validation on the real data', () => {
     }
   });
 
+  it('flags NPCs that are not on their home map or stand on a solid tile', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aurelith-npc-place-'));
+    try {
+      fs.cpSync(DATA_DIR, tmp, { recursive: true });
+      const townFile = path.join(tmp, 'maps', 'town.json');
+      const town = JSON.parse(fs.readFileSync(townFile, 'utf8'));
+      town.entities = town.entities.filter((e: any) => e.id !== 'npc_tilda');
+      fs.writeFileSync(townFile, JSON.stringify(town, null, 2));
+      const npcFile = path.join(tmp, 'npcs.json');
+      const npcs = JSON.parse(fs.readFileSync(npcFile, 'utf8'));
+      const bram = npcs.npcs.find((n: any) => n.id === 'bram');
+      bram.home.x = 0; bram.home.y = 0; // solid tree border tile
+      bram.schedule[0].x = 0; bram.schedule[0].y = 0;
+      fs.writeFileSync(npcFile, JSON.stringify(npcs, null, 2));
+      const report = validateProject({ dataDir: tmp, assetsDir: ASSETS_DIR });
+      const npcErrors = report.errorsByFile['npcs.json'] || [];
+      expect(npcErrors.some((e: any) => e.message.includes('is not placed on map "town"') && e.message.includes('tilda'))).toBe(true);
+      expect(npcErrors.some((e: any) => e.field === 'npcs[2].home' && e.message.includes('is solid'))).toBe(true);
+      expect(npcErrors.some((e: any) => e.field === 'npcs[2].schedule[0]' && e.message.includes('is solid'))).toBe(true);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
   it('flags a missing image and a wrong frame size', () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aurelith-assets-'));
     try {
@@ -135,7 +159,10 @@ describe('art manifest sync and runtime manifest', () => {
     expect(runtime.sprites.rin).toMatchObject({ src: '/assets/sprites/rin.png', frameWidth: 32, frameHeight: 48, columns: 4, rows: 4 });
     expect(runtime.sprites.rin.anchor).toEqual({ x: 0.5, y: 1 });
     expect(live.sprites.rin).toMatchObject({ src: '/assets/sprites/rin8.png', frameWidth: 32, frameHeight: 48, columns: 8, rows: 4, animFrames: [0, 1, 2, 3, 4, 5, 6, 7] });
+    expect(live.sprites.mira).toMatchObject({ src: '/assets/sprites/mira8.png', columns: 8, rows: 4, animFrames: [0, 1, 2, 3, 4, 5, 6, 7] });
+    expect(live.sprites.elder).toMatchObject({ src: '/assets/sprites/elder_npc.png', columns: 10, rows: 4, idleColumns: [4, 5], talkColumns: [6, 7, 8, 9] });
     expect(live.enemies.moss_slime).toMatchObject({ src: '/assets/sprites/enemies-anim/moss_slime6-actions.png', columns: 6, rows: 4, frameCount: 24 });
+    expect(live.enemies.gloom_bat).toMatchObject({ src: '/assets/sprites/enemies-anim/gloom_bat6-actions.png', columns: 6, rows: 4, frameCount: 24, moveFrames: [6, 7, 8, 9, 10, 11], hurtFrames: [18, 19, 20], deathFrames: [21, 22, 23] });
     expect(runtime.portraits.elder).toBe('/assets/portraits/elder.png');
     expect(runtime.props.tiles.chest_closed.index).toBe(0);
     expect(runtime.props.tiles.chest_open.index).toBe(1);

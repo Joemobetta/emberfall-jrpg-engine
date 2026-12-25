@@ -327,9 +327,9 @@ async function main() {
     assert.equal(await page.locator('[data-testid="enemy-picker"] [data-enemy-pick]').count(), 100, 'picker should list the Moss Slime sheets (actions + battle), the other demo enemies and 96 Bogey monsters');
     assert.match(await page.textContent('[data-testid="enemy-picker-count"]'), /100 of 100 registered enemies/);
     const pickerThumb = await page.getAttribute('[data-testid="enemy-picker-option-mon-b001-01"] .sprite-frame', 'style');
-    assert.ok(pickerThumb && pickerThumb.includes('enemies-bogey-01.png'), `Bogey preview should use the Navi sheet, got ${pickerThumb}`);
+    assert.ok(pickerThumb && pickerThumb.includes('/assets/sprites/enemies-bogey-anim/mon-b001-01.png'), `Bogey preview should use the animated Bogey sheet, got ${pickerThumb}`);
     const pickerDemoThumb = await page.getAttribute('[data-testid="enemy-picker-option-gloom_bat"] .sprite-frame', 'style');
-    assert.ok(pickerDemoThumb && pickerDemoThumb.includes('/assets/sprites/enemies-anim/gloom_bat.png'), 'demo enemy preview should use the animated Gloom Bat sheet');
+    assert.ok(pickerDemoThumb && pickerDemoThumb.includes('/assets/sprites/enemies-anim/gloom_bat6-actions.png'), 'demo enemy preview should use the animated Gloom Bat actions sheet');
     const pickerSlimeThumb = await page.getAttribute('[data-testid="enemy-picker-option-moss_slime"] .sprite-frame', 'style');
     assert.ok(pickerSlimeThumb && pickerSlimeThumb.includes('/assets/sprites/enemies-anim/moss_slime6-actions.png'), `Moss Slime preview should use the 6-frame actions sheet, got ${pickerSlimeThumb}`);
     await page.fill('[data-testid="enemy-picker-search"]', 'Cloudmite');
@@ -360,9 +360,9 @@ async function main() {
     // -----------------------------------------------------------------------
     await page.click('[data-testid="nav-assets"]');
     await page.waitForSelector('[data-testid="asset-grid"] .asset-card');
-    assert.equal(await page.locator('[data-testid="asset-grid"] .asset-card').count(), 43, 'all 43 images (40 Navi pack + 3 new anim sheets) should be listed');
+    assert.equal(await page.locator('[data-testid="asset-grid"] .asset-card').count(), 147, 'all 147 images (40 Navi originals + 107 animator sheets) should be listed');
     assert.match(await page.textContent('[data-testid="asset-usage-portraits_rin_png"]'), /Hero portrait: Rin/);
-    await page.waitForFunction(() => /Manifest OK · 142 assets/.test(document.querySelector('[data-testid="asset-art-status"]')?.textContent || ''));
+    await page.waitForFunction(() => /Manifest OK · 163 assets/.test(document.querySelector('[data-testid="asset-art-status"]')?.textContent || ''));
     // Master palette strip, palette summary and per-image style badges.
     await page.waitForSelector('[data-testid="palette-strip"]');
     assert.equal(await page.locator('[data-testid="palette-strip"] [data-testid^="palette-swatch-"]').count(), 32, 'palette strip shows all 32 colours');
@@ -376,11 +376,15 @@ async function main() {
     assert.match(await page.textContent('[data-testid="asset-usage-icons_commands_png"]'), /Battle command icons: 8 slots/);
     assert.match(await page.textContent('[data-testid="asset-usage-bg_battle_png"]'), /Battle scene background/);
     assert.match(await page.textContent('[data-testid="asset-usage-ui_battle_frame_png"]'), /Battle UI frame/);
-    await page.fill('[data-testid="asset-search"]', 'enemies-bogey');
-    assert.equal(await page.locator('[data-testid="asset-grid"] .asset-card').count(), 12, 'all 12 Bogey sheets should be listed');
+    await page.fill('[data-testid="asset-search"]', 'enemies-bogey/');
+    assert.equal(await page.locator('[data-testid="asset-grid"] .asset-card').count(), 12, 'all 12 original Bogey sheets should stay listed');
     const bogeyUsage = await page.textContent('[data-testid="asset-usage-sprites_enemies_bogey_enemies_bogey_01_png"]');
-    assert.match(bogeyUsage, /enemy\.mon-b001-01/);
-    assert.match(bogeyUsage, /Tier: Common/);
+    assert.match(bogeyUsage, /image\.enemies-bogey-01/);
+    await page.fill('[data-testid="asset-search"]', 'enemies-bogey-anim');
+    assert.equal(await page.locator('[data-testid="asset-grid"] .asset-card').count(), 96, 'all 96 animated Bogey sheets should be listed');
+    const bogeyAnimUsage = await page.textContent('[data-testid="asset-usage-sprites_enemies_bogey_anim_mon_b001_01_png"]');
+    assert.match(bogeyAnimUsage, /enemy\.mon-b001-01/);
+    assert.match(bogeyAnimUsage, /Tier: Common/);
     await page.fill('[data-testid="asset-search"]', '');
     await page.fill('[data-testid="asset-search"]', 'portraits/rin.png');
     assert.equal(await page.locator('[data-testid="asset-grid"] .asset-card').count(), 1);
@@ -410,11 +414,11 @@ async function main() {
       const checks = await (await fetch('/api/checks')).json();
       return { assetCount: Object.keys(art.assets).length, asset: art.assets['portrait.e2e_upload'], artOk: checks.artCheck?.ok, styleOk: checks.styleCheck?.ok };
     });
-    assert.equal(afterReplace.assetCount, 143);
+    assert.equal(afterReplace.assetCount, 164);
     assert.equal(afterReplace.asset.key, 'e2e_upload');
     assert.equal(afterReplace.artOk, true);
     assert.equal(afterReplace.styleOk, true);
-    console.log('  ok  asset browser: 43 images with usage, palette strip (32 colours) and off-palette badges, upload registers portrait.e2e_upload, replace keeps asset id, manifest stays valid');
+    console.log('  ok  asset browser: 147 images with usage, palette strip (32 colours) and off-palette badges, upload registers portrait.e2e_upload, replace keeps asset id, manifest stays valid');
 
     // -----------------------------------------------------------------------
     // 8b. Combat page: installed modules, active switch, zip import
