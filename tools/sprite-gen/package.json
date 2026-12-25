@@ -1,0 +1,13 @@
+{
+  "name": "emberfall-sprite-gen",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Generate Emberfall sprite PNGs with Cloudflare Workers AI, then clean them up for the game.",
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "jpeg-js": "^0.4.4"
+  }
+}

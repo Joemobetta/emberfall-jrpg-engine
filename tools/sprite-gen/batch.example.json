@@ -1,0 +1,22 @@
+[
+  {
+    "name": "moss-slime",
+    "kind": "monster",
+    "prompt": "a round moss slime with two sleepy eyes, green and olive body, soft highlight"
+  },
+  {
+    "name": "herb-pouch",
+    "kind": "item",
+    "prompt": "a small brown leather pouch tied with twine and a green leaf sticking out"
+  },
+  {
+    "name": "rin-portrait",
+    "kind": "portrait",
+    "prompt": "a young swordswoman with short red hair and a blue scarf, friendly expression"
+  },
+  {
+    "name": "forest-floor",
+    "kind": "tile",
+    "prompt": "grass and dirt forest ground with small mossy stones"
+  }
+]
