@@ -56,7 +56,7 @@ describe('battle scene: party is drawn on the left, all four, facing right', () 
     }
   });
 
-  it('render list includes Rin, Mira, Tobin and Sable every time, with names, HP and valid 8-frame sprites', () => {
+  it('render list includes Rin, Mira, Tobin and Sable every time, with names, HP and valid 4-frame 32-bit sprites', () => {
     const db = loadDb();
     const state = freshState(db, 10);
     const list = partyBattleRenderList(db, state, 1000);
@@ -70,12 +70,15 @@ describe('battle scene: party is drawn on the left, all four, facing right', () 
       expect(p.x).toBeLessThan(BATTLE_WIDTH / 2);
       expect(p.footY).toBe(BATTLE_GROUND_Y);
       expect(p.alpha).toBe(1);
-      // The sprite key resolved to a real sheet with 8 walk columns and a right-facing row.
+      // The sprite key resolved to a real 32-bit sheet with 4 walk columns (~64x96 cells at 0.5 scale) and a right-facing row.
       const sprite = db.manifest.sprites[p.spriteKey];
       expect(sprite, `sprite ${p.spriteKey}`).toBeTruthy();
-      expect(walkColumns(sprite).length).toBeGreaterThanOrEqual(6);
-      expect(sprite.columns).toBe(8);
+      expect(walkColumns(sprite).length).toBe(4);
+      expect(sprite.columns).toBe(4);
       expect(sprite.rows).toBe(4);
+      expect(sprite.frameWidth).toBe(64);
+      expect(sprite.frameHeight).toBe(96);
+      expect(sprite.scale).toBe(0.5);
       expect(sprite.rowOrder).toContain('right');
       expect(p.frame).toBeGreaterThanOrEqual(0);
       expect(p.frame).toBeLessThan(walkColumns(sprite).length);

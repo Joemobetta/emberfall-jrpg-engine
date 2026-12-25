@@ -241,12 +241,16 @@ describe('NPC placement on the maps', () => {
       expect(res.type, `${npc.id} interact`).toBe('dialogue');
       expect(res.entityId, `${npc.id} dialogue entity`).toBe(ent.id);
       expect(res.dialogueId, `${npc.id} dialogue id`).toBeTruthy();
-      // Every NPC sprite has walk, idle and talk frames.
+      // Every NPC sprite has a 4+ frame walk row; Reedmere's kept 32x48 sheets also have idle/talk columns.
       const def = db.manifest.sprites[npc.sprite];
       expect(def, `${npc.id} sprite def`).toBeTruthy();
-      expect(def.columns, `${npc.id} columns`).toBeGreaterThan(4);
-      expect(def.idleColumns?.length, `${npc.id} idle columns`).toBeGreaterThan(0);
-      expect(def.talkColumns?.length, `${npc.id} talk columns`).toBeGreaterThan(0);
+      expect(def.columns, `${npc.id} columns`).toBeGreaterThanOrEqual(4);
+      expect(def.rows, `${npc.id} rows`).toBe(4);
+      if (['hesper', 'orrin', 'maud', 'fen'].includes(npc.id)) {
+        expect(def.columns, `${npc.id} columns`).toBe(10);
+        expect(def.idleColumns?.length, `${npc.id} idle columns`).toBeGreaterThan(0);
+        expect(def.talkColumns?.length, `${npc.id} talk columns`).toBeGreaterThan(0);
+      }
     }
   });
 

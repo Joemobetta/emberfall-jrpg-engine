@@ -91,7 +91,9 @@ export function battleEnemySpots(enemies: BattleEnemyInput[]): BattleEnemySpot[]
   const labelCap = n === 1 ? 110 : 76;
   const labelWidth = Math.max(28, Math.min(labelCap, Math.floor(slot) - 4));
   return enemies.map((enemy, index) => {
-    const cell = Math.max(1, Number(enemy.cell) || 64);
+    // The 480x320 layout always uses the 64px logical cell, whatever the source cell size
+    // (32-bit sheets use 128px source cells and draw into the same on-screen slot).
+    const cell = 64;
     // Also cap by slot width so neighbouring sprite boxes never overlap in a full row.
     const maxBySlot = Math.max(0.4, (slot - 6) / cell);
     const scale = Math.min(battleEnemyScale(enemy.scale, n), maxBySlot);

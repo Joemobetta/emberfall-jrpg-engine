@@ -251,6 +251,120 @@
         }
       ],
       "description": "A lesser bellringer that haunts the old shrine path. It strikes hardest after a slow toll."
+    },
+    {
+      "id": "mossback_calf",
+      "name": "Mossback Tortoise Calf",
+      "sprite": "mon-b002-03",
+      "level": 2,
+      "exp": 24,
+      "gold": 12,
+      "element": "moss",
+      "affinities": {
+        "ember": 1.3,
+        "tide": 0.7
+      },
+      "stats": {
+        "maxHp": 46,
+        "atk": 12,
+        "def": 7,
+        "spd": 5
+      },
+      "ai": {
+        "pattern": [
+          "attack",
+          "shell_bump",
+          "attack"
+        ],
+        "targeting": "random"
+      },
+      "moves": [
+        {
+          "id": "shell_bump",
+          "name": "Shell Bump",
+          "kind": "damage",
+          "element": "moss",
+          "power": 100,
+          "target": "single"
+        }
+      ],
+      "description": "A young moss-backed tortoise from the forest edge. Slow, steady and hard to push over."
+    },
+    {
+      "id": "canopy_squirrel",
+      "name": "Amber Canopy Squirrel",
+      "sprite": "mon-b003-06",
+      "level": 2,
+      "exp": 22,
+      "gold": 11,
+      "element": "gale",
+      "affinities": {
+        "gale": 1.2,
+        "moss": 0.8
+      },
+      "stats": {
+        "maxHp": 30,
+        "atk": 12,
+        "def": 4,
+        "spd": 14
+      },
+      "ai": {
+        "pattern": [
+          "attack",
+          "acorn_toss",
+          "attack"
+        ],
+        "targeting": "random"
+      },
+      "moves": [
+        {
+          "id": "acorn_toss",
+          "name": "Acorn Toss",
+          "kind": "damage",
+          "element": "gale",
+          "power": 98,
+          "target": "single"
+        }
+      ],
+      "description": "An amber-furred squirrel that guards the canopy paths. Quick, but light on its feet."
+    },
+    {
+      "id": "meadow_golem",
+      "name": "Marigold Meadow Golem",
+      "sprite": "mon-b005-11",
+      "level": 3,
+      "exp": 42,
+      "gold": 21,
+      "element": "moss",
+      "affinities": {
+        "ember": 1.4,
+        "tide": 0.7
+      },
+      "stats": {
+        "maxHp": 70,
+        "atk": 14,
+        "def": 9,
+        "spd": 5
+      },
+      "ai": {
+        "pattern": [
+          "attack",
+          "flower_slam",
+          "attack"
+        ],
+        "targeting": "random"
+      },
+      "moves": [
+        {
+          "id": "flower_slam",
+          "name": "Flower Slam",
+          "kind": "damage",
+          "element": "moss",
+          "power": 105,
+          "target": "single"
+        }
+      ],
+      "description": "A clump of marigolds and river stone that walks the wilds. Ember cracks its mossy shell."
     }
   ]
 }

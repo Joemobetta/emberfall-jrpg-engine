@@ -103,6 +103,32 @@
       "background": "cavern",
       "music": "battle",
       "canFlee": true
+    },
+    {
+      "id": "foragers",
+      "name": "Mossback & Canopy Squirrel",
+      "enemies": [
+        "mossback_calf",
+        "canopy_squirrel"
+      ],
+      "expBonus": 3,
+      "goldBonus": 3,
+      "background": "cavern",
+      "music": "battle",
+      "canFlee": true
+    },
+    {
+      "id": "meadow_golem_patrol",
+      "name": "Marigold Golem & Mossback Calf",
+      "enemies": [
+        "meadow_golem",
+        "mossback_calf"
+      ],
+      "expBonus": 4,
+      "goldBonus": 4,
+      "background": "cavern",
+      "music": "battle",
+      "canFlee": true
     }
   ]
 }

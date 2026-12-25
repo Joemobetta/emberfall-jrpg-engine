@@ -449,54 +449,54 @@ describe('style check on the live project', () => {
     live = checkStyle({ assetsDir: LIVE_ASSETS, dataDir: LIVE_DATA });
   });
 
-  it('passes with 0 errors, 0 warnings, 155 tracked images and the 32-colour palette', () => {
+  it('passes in 32bit mode with 0 errors, 0 warnings, 69 tracked images and the 32-colour palette', () => {
     const res = live;
     expect(res.errors).toEqual([]);
     expect(res.warnings).toEqual([]);
     expect(res.ok).toBe(true);
     expect(res.palette).toMatchObject({ colours: 32, outline: '#0f1031', valid: true });
-    expect(res.mode).toBe('pixel');
-    expect(res.summary).toMatchObject({ images: 155, pngs: 155, tracked: 155, errors: 0, warnings: 0, paletteColours: 32 });
+    expect(res.mode).toBe('32bit');
+    expect(res.summary).toMatchObject({ images: 69, pngs: 69, tracked: 69, errors: 0, warnings: 0, paletteColours: 32 });
     expect(res.summary.imagesWithMixedDensity).toBe(0);
-    // Navi's final unified pack: every PNG uses only her 32 colours with hard edges.
+    // Navi's draft 32-bit pack: the check stays structural (palette/counts are informational).
     expect(res.summary.imagesWithOffPalette).toBe(0);
     expect(res.summary.imagesWithSmoothGradient).toBe(0);
-    expect(res.summary.imagesWithSoftEdges).toBe(0);
   });
 
-  it('every Sprite Animator sheet uses only palette colours and has no style findings', () => {
+  it('every 32-bit runtime sheet is tracked and decodable with no style findings', () => {
     const res = live;
     const rels = [
-      'sprites/rin8.png', 'sprites/mira8.png', 'sprites/tobin8.png', 'sprites/sable8.png',
-      'sprites/elder_npc.png', 'sprites/shopkeep_npc.png', 'sprites/innkeep_npc.png',
+      'sprites/rin-32.png', 'sprites/mira-32.png', 'sprites/tobin-32.png', 'sprites/sable-32.png',
+      'sprites/elder-32.png', 'sprites/shopkeep-32.png', 'sprites/innkeep-32.png',
       'sprites/hesper_npc.png', 'sprites/orrin_npc.png', 'sprites/maud_npc.png', 'sprites/fen_npc.png',
-      'sprites/enemies-anim/moss_slime6-actions.png', 'sprites/enemies-anim/moss_slime6-battle.png',
-      'sprites/enemies-anim/gloom_bat6-actions.png', 'sprites/enemies-anim/hollow_bellringer6-actions.png',
+      'sprites/enemies-32.png', 'sprites/props.png',
     ];
-    const bogeyDir = path.join(LIVE_ASSETS, 'sprites', 'enemies-bogey-anim');
-    for (const f of fs.readdirSync(bogeyDir)) if (f.endsWith('.png')) rels.push(`sprites/enemies-bogey-anim/${f}`);
-    expect(rels.length).toBe(111);
+    const bogeyDir = path.join(LIVE_ASSETS, 'sprites', 'enemies-bogey-32');
+    for (const f of fs.readdirSync(bogeyDir)) if (f.endsWith('.png')) rels.push(`sprites/enemies-bogey-32/${f}`);
+    expect(rels.length).toBe(25);
     for (const rel of rels) {
       const img = findImage(res, rel);
       expect(img, rel).toBeTruthy();
+      expect(img.decodable, rel).toBe(true);
       expect(img.offPalettePixels, rel).toBe(0);
       expect(img.findings, rel).toEqual([]);
     }
   });
 
-  it('the four new slot images use only palette colours and match their grid', () => {
+  it('the new 32-bit slot images are decodable and match their 960x640 / 64px cell grid', () => {
     const res = live;
-    for (const rel of ['bg/battle.png', 'icons/items.png', 'icons/commands.png', 'ui/battle-frame.png']) {
+    for (const rel of ['bg/battle.png', 'icons/items.png', 'icons/commands.png', 'ui/battle-frame.png', 'ui/title.png']) {
       const img = findImage(res, rel);
       expect(img, rel).toBeTruthy();
       expect(img.offPalettePixels, rel).toBe(0);
       expect(img.decodable).toBe(true);
       expect(img.findings).toEqual([]);
     }
-    expect(findImage(res, 'bg/battle.png')).toMatchObject({ width: 480, height: 320, kind: 'bg' });
-    expect(findImage(res, 'icons/items.png')).toMatchObject({ width: 256, height: 128, kind: 'icons' });
-    expect(findImage(res, 'icons/commands.png')).toMatchObject({ width: 256, height: 32, kind: 'icons' });
-    expect(findImage(res, 'ui/battle-frame.png')).toMatchObject({ width: 480, height: 320, kind: 'ui', outlineHex: INK });
+    expect(findImage(res, 'bg/battle.png')).toMatchObject({ width: 960, height: 640, kind: 'bg' });
+    expect(findImage(res, 'icons/items.png')).toMatchObject({ width: 512, height: 256, kind: 'icons' });
+    expect(findImage(res, 'icons/commands.png')).toMatchObject({ width: 512, height: 64, kind: 'icons' });
+    expect(findImage(res, 'ui/battle-frame.png')).toMatchObject({ width: 960, height: 640, kind: 'ui' });
+    expect(findImage(res, 'ui/title.png')).toMatchObject({ width: 960, height: 640, kind: 'ui' });
   });
 
   it('fails when the live manifest grid does not match the files on disk', () => {

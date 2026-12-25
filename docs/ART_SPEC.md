@@ -5,26 +5,30 @@ All art is plain image files under `public/assets/` and is registered in one fil
 Game code never contains an image path or a frame size. Change the manifest and the files, and the game,
 the editor and the project checks all use the new art.
 
-The checked-in PNGs under `public/assets/` are **Navi's final unified art pack** (40 untouched
-originals kept as `image.*` references) plus **107 Sprite Animator sheets**: 147 PNG files and
-163 manifest assets, all on the 32-colour palette, with 32×32 tile scale and `#0f1031` outlines on
-every animator sheet. It holds the 3/4 tileset, seven portraits, the prop sheet, three Y-sorted
-Larkspur buildings (`buildings/`), the title painting, the battle background, the item and command
-icon sheets, the battle UI frame, the static `sprites/enemies.png` sheet (`image.enemies-demo`), the
-4 hero 8-frame walk sheets (`rin8`, `mira8`, `tobin8`, `sable8`), the 3 NPC 10-column walk/idle/talk
-sheets (`elder_npc`, `shopkeep_npc`, `innkeep_npc`), 100 enemy 6×4 action sheets (Moss Slime actions
-+ alternate battle sheet, Gloom Bat, Hollow Bellringer, and 96 Bogey sheets under
-`sprites/enemies-bogey-anim/`), and Navi's original walk and monster sheets (in `sprites/`,
-`sprites/enemies-anim/` and the 12 originals in `sprites/enemies-bogey/`). The old code-generated
-placeholder set is kept outside the served path in `art-fallback/` (see
-[section 13](#13-fallbacks-and-safety)); it is not a runtime fallback.
-The style rules, the 32-colour master palette and the slot table are in
-**[STYLE_GUIDE.md](STYLE_GUIDE.md)**. Section 14 lists the buildings, the 3/4 map drawing rules and
-the animation status (every hero, NPC and enemy is animated; map tile water/fire is a later pass).
+The checked-in PNGs under `public/assets/` are **Navi's draft 32-bit art pack** (runtime-ready):
+**69 PNG files** and **171 manifest assets**, `styleMode: "32bit"`, `tileSize: 64`, on the same
+32-colour master palette. It holds the 64px tileset `tilesets/verdant-64.png` (512×384, 8×6 of
+64×64, tile ids remapped to the draft cell order), 7 32-bit hero/main-NPC walk sheets
+`sprites/<key>-32.png` (256×384, 4×4 of 64×96, `scale: 0.5`), the 4 kept Reedmere NPC sheets
+`sprites/hesper_npc.png`, `orrin_npc.png`, `maud_npc.png`, `fen_npc.png` (320×192, 10×4 of 32×48,
+`scale: 1`, walk/idle/talk), `sprites/enemies-32.png` (512×256, 4×2 of 128px, static) for Moss
+Slime, Moss Slime battle alias, Gloom Bat and Hollow Bellringer, 12 `sprites/enemies-bogey-32/`
+sheets (512×256, 4×2 of 128px, static) for the 96 `enemy.mon-b*` entries, portraits 192×192,
+props 512×128 (8×2 of 64×64, `scale: 0.5`), buildings 640×512/768×576 at `scale: 0.5`,
+`icons/items.png` 512×256 and `icons/commands.png` 512×64 (64px cells), `bg/battle.png`,
+`ui/title.png` and `ui/battle-frame.png` at 960×640. Twenty-four `image.*` entries keep the old
+pixel-look sheets as references. The old code-generated placeholder set stays outside the served
+path in `art-fallback/`; the previous pixel look is backed up in `art-legacy-32bit/`
+(`npm run art:restore-legacy-32bit`).
 
-Screenshots of the game with Navi's unified pack are in `docs/screenshots/navi/` (title, town map,
-dialogue, pause menu, item list, waystone save, battle, boss, Old Aqueduct entrance hall and Hall
-of Echoes).
+The draft tileset and building PNGs are cleaned for runtime by `npm run art:clean-32bit`
+(`scripts/clean-32bit-pack.mjs`) from the untouched exports in `art-pack-32bit/`. The style rules,
+the 32-colour master palette and the slot table are in **[STYLE_GUIDE.md](STYLE_GUIDE.md)**.
+
+Live 32-bit screenshots are in `docs/screenshots/32bit-*.png` (Larkspur, battle, Wilds, Mosswood,
+Reedmere, menu, title, style sheet); `docs/screenshots/navi/` keeps the previous pixel-look shots.
+The tables below remain the reference for the earlier pixel layout and manifest fields where they
+do not conflict with the live 32-bit values above.
 
 ![Asset browser](screenshots/editor-assets.jpg)
 
@@ -43,8 +47,9 @@ of Echoes).
 | `data/art-manifest.json` | Canonical list of every asset: id, kind, key, path, frame grid, anchor, icon slots |
 | `data/palette.json` | Master palette: 32 hex colours with name, family and role notes, plus the outline colour |
 | `data/manifest.json` | Legacy Stage 1 runtime manifest. Kept only as a fallback if `art-manifest.json` is missing |
-| `public/assets/sprites/enemies-bogey/` | Bogey monster originals: `enemies-bogey-01.png` … `enemies-bogey-12.png` (8 monsters each, 96 total), reference only |
-| `public/assets/sprites/enemies-bogey-anim/` | 96 animated Bogey action sheets, one per monster (`<key>.png`, 384×256, 6×4, 24 frames, 5 clips) |
+| `public/assets/sprites/enemies-bogey-32/` | 12 32-bit Bogey sheets (`enemies-bogey-01..12.png`, 512×256, 4×2 of 128px, static); the 96 `enemy.mon-b*` entries map onto these cells |
+| `public/assets/sprites/enemies-bogey/` | Old Bogey monster originals (`enemies-bogey-01..12.png`, 64px cells), kept as `image.enemies-bogey-01..12` references |
+| `public/assets/sprites/enemies-bogey-anim/` | Old animator Bogey sheets from the previous pixel look (backup/reference; no live enemy points here) |
 | `animations/` (art pack source, outside `public/assets/`) | Navi's animation builder and source GIFs/sheets: NPC walk and idle GIFs, 4×4 monster sheets, `build_animations.py` and `README.md`. Source/reference art: the engine plays the PNG sheets (hero 8-frame walks, NPC idle/talk columns, enemy action clips) and does not play GIFs |
 | `art-fallback/` | The old generated placeholder PNGs (18 files), outside `public/assets/` so the server never serves them. Restore with `npm run art:restore-fallback` |
 | `src/engine/animation.ts` | Pure frame selection for walk cycles, NPC idle/talk columns and enemy idle/move/attack/hurt/death playback |
@@ -61,9 +66,15 @@ for all sprites, portraits, props, tiles and enemies.
 
 ## 2. File summary
 
-There are **147 image files** in the demo, and they provide **163 manifest assets**
-(1 tileset asset with 48 tiles, 1 battle background, 7 walk sheets, 7 portraits, 16 props,
-3 buildings, 2 icon sheets, 100 enemies, 2 UI images and 24 `image.*` reference entries):
+**Live 32-bit summary (current):** 69 PNG files, 171 manifest assets: 1 tileset (`verdant-64.png`,
+64px cells), 1 battle background (`bg/battle.png`, 960×640), 11 character/NPC sheets (7 at 64×96
+`scale: 0.5` + 4 Reedmere at 32×48 `scale: 1`), 11 portraits (192×192), 16 props (64px cells,
+`scale: 0.5`), 3 buildings (2× art, `scale: 0.5`), 2 icon sheets (64px cells), 100 enemies
+(`enemies-32.png` + 12 `enemies-bogey-32` sheets, 128px static cells), 2 UI images (`ui/title.png`,
+`ui/battle-frame.png`, 960×640) and 24 `image.*` references. `data/art-manifest.json` is the source
+of truth for exact paths, sizes, grids and cells.
+
+The earlier pixel-look file table (kept for reference) listed 147 files and 163 assets:
 
 | File | Pixel size | Layout | Manifest assets | Used for |
 | --- | --- | --- | --- | --- |

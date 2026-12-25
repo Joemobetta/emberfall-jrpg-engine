@@ -21,7 +21,9 @@
       "gloom_bat_group",
       "bogey_patrol",
       "elder_bellringer",
-      "mosswood_mix"
+      "mosswood_mix",
+      "foragers",
+      "meadow_golem_patrol"
     ]
   },
   "tileset": "verdant",

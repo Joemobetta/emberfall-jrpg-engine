@@ -121,7 +121,7 @@ describe('project validation on the real data', () => {
       };
       const check = checkArtManifest(art, { assetsDir: tmp, file: 'art-manifest.json' });
       expect(check.ok).toBe(false);
-      expect(check.errors.some((e: any) => e.field === 'assets.portrait.rin.frameWidth' && e.message.includes('96x96'))).toBe(true);
+      expect(check.errors.some((e: any) => e.field === 'assets.portrait.rin.frameWidth' && e.message.includes('192x192'))).toBe(true);
       expect(check.errors.some((e: any) => e.field === 'assets.sprite.ghost.path' && e.message.includes('not found'))).toBe(true);
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
@@ -140,7 +140,7 @@ describe('art manifest sync and runtime manifest', () => {
       expect(synced.added).toEqual(['portrait.navi_rin']);
       expect(synced.manifest.assets['portrait.navi_rin']).toMatchObject({
         kind: 'portrait', key: 'navi_rin', path: '/assets/portraits/navi_rin.png',
-        frameWidth: 96, frameHeight: 96, columns: 1, rows: 1, frameCount: 1, anchor: { x: 0.5, y: 0.5 },
+        frameWidth: 192, frameHeight: 192, columns: 1, rows: 1, frameCount: 1, anchor: { x: 0.5, y: 0.5 },
       });
       expect(checkArtManifest(synced.manifest, { assetsDir: tmp }).ok).toBe(true);
     } finally {
@@ -158,15 +158,16 @@ describe('art manifest sync and runtime manifest', () => {
     expect(runtime.tilesets.verdant.tiles.grass.index).toBe(legacy.tilesets.verdant.tiles.grass.index);
     expect(runtime.sprites.rin).toMatchObject({ src: '/assets/sprites/rin.png', frameWidth: 32, frameHeight: 48, columns: 4, rows: 4 });
     expect(runtime.sprites.rin.anchor).toEqual({ x: 0.5, y: 1 });
-    expect(live.sprites.rin).toMatchObject({ src: '/assets/sprites/rin8.png', frameWidth: 32, frameHeight: 48, columns: 8, rows: 4, animFrames: [0, 1, 2, 3, 4, 5, 6, 7] });
-    expect(live.sprites.mira).toMatchObject({ src: '/assets/sprites/mira8.png', columns: 8, rows: 4, animFrames: [0, 1, 2, 3, 4, 5, 6, 7] });
-    expect(live.sprites.elder).toMatchObject({ src: '/assets/sprites/elder_npc.png', columns: 10, rows: 4, idleColumns: [4, 5], talkColumns: [6, 7, 8, 9] });
-    expect(live.enemies.moss_slime).toMatchObject({ src: '/assets/sprites/enemies-anim/moss_slime6-actions.png', columns: 6, rows: 4, frameCount: 24 });
-    expect(live.enemies.gloom_bat).toMatchObject({ src: '/assets/sprites/enemies-anim/gloom_bat6-actions.png', columns: 6, rows: 4, frameCount: 24, moveFrames: [6, 7, 8, 9, 10, 11], hurtFrames: [18, 19, 20], deathFrames: [21, 22, 23] });
+    expect(live.sprites.rin).toMatchObject({ src: '/assets/sprites/rin-32.png', frameWidth: 64, frameHeight: 96, columns: 4, rows: 4, animFrames: [0, 1, 2, 3], scale: 0.5 });
+    expect(live.sprites.mira).toMatchObject({ src: '/assets/sprites/mira-32.png', columns: 4, rows: 4, animFrames: [0, 1, 2, 3], scale: 0.5 });
+    expect(live.sprites.elder).toMatchObject({ src: '/assets/sprites/elder-32.png', frameWidth: 64, frameHeight: 96, columns: 4, rows: 4 });
+    expect(live.enemies.moss_slime).toMatchObject({ src: '/assets/sprites/enemies-32.png', columns: 4, rows: 2, frameWidth: 128, frameHeight: 128, frameCount: 1 });
+    expect(live.enemies.gloom_bat).toMatchObject({ src: '/assets/sprites/enemies-32.png', columns: 4, rows: 2, frameCount: 1, col: 1, row: 0 });
     expect(runtime.portraits.elder).toBe('/assets/portraits/elder.png');
     expect(runtime.props.tiles.chest_closed.index).toBe(0);
     expect(runtime.props.tiles.chest_open.index).toBe(1);
-    expect(runtime.enemies.moss_slime).toMatchObject({ col: 0, row: 0, cell: 64 });
+    expect(runtime.enemies.moss_slime).toMatchObject({ col: 0, row: 0, cell: 64 }); // legacy manifest keeps its 64px cell
+    expect(live.enemies.moss_slime).toMatchObject({ col: 0, row: 0, cell: 128 });
     expect(runtime.enemies.gloom_bat).toMatchObject({ col: 1, row: 0 });
     expect(runtime.enemies.hollow_bellringer).toMatchObject({ col: 0, row: 1, scale: 2.1 });
     expect(runtime.ui.title).toBe('/assets/ui/title.png');
@@ -177,12 +178,12 @@ describe('art manifest sync and runtime manifest', () => {
       expect(runtime.sprites[key].src).toBe(sp.src);
       expect(runtime.sprites[key].rowOrder).toEqual(sp.rowOrder);
     }
-    expect(live.tileSize).toBe(32);
+    expect(live.tileSize).toBe(64);
   });
 
   it('uses the art manifest in the game database (not hard-coded paths)', () => {
     const db = loadDb();
-    expect(db.manifest.sprites.rin.src).toBe('/assets/sprites/rin8.png');
+    expect(db.manifest.sprites.rin.src).toBe('/assets/sprites/rin-32.png');
     expect(db.manifest.portraits.mira).toBe('/assets/portraits/mira.png');
     expect(db.manifest.tilesets.verdant.columns).toBe(8);
   });

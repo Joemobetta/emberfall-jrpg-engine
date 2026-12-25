@@ -8,17 +8,20 @@ Related pages:
 
 - [ART_SPEC.md](ART_SPEC.md) — every art slot, file size, grid and manifest field.
 - [DATA_FORMATS.md](DATA_FORMATS.md) — `data/palette.json`, `data/art-manifest.json`, validation.
-- [screenshots/navi/](screenshots/navi/) — current game screens with the unified pack.
+- [screenshots/](screenshots/) — `32bit-*.png` are the live 32-bit screens; `screenshots/navi/` keeps the previous pixel-look screens.
 
-> **Status (25 Dec 2026):** Navi's **final unified art pack** (40 original PNGs, untouched) is installed
-> in `public/assets/` plus **111 Sprite Animator sheets** (155 PNG files, 171 manifest assets). All four
-> heroes walk with 8 frames, all three NPCs have walk/idle/talk columns, and all 100 enemies have
-> idle/move/attack/hurt/death clips. `npm run style:check` reports **0 errors and 0 warnings**: every
-> PNG uses only the 32 colours in `data/palette.json`, with hard alpha edges and **0** off-palette
-> pixels, and all 107 Sprite Animator sheets outline with `#0f1031`. `npm run art:check` reports
-> **0 errors and 0 warnings**. The four new slots (`bg/battle.png`, `icons/items.png`,
-> `icons/commands.png`, `ui/battle-frame.png`) hold her finished art. Section 10 lists what still
-> looks off in Navi's originals and what is left for a later pass.
+> **Status (25 Dec 2026):** Navi's **draft 32-bit art pack** is live in `public/assets/`:
+> **69 PNG files, 171 manifest assets**, `styleMode: "32bit"`, `tileSize: 64`. The canvas keeps the
+> 480×320 logical layout with a 960×640 backing store and nearest-neighbour scaling. The 64px tileset
+> (`tilesets/verdant-64.png`, 512×384, 8×6), 7 64×96 4-frame hero/main-NPC sheets at `scale: 0.5`,
+> 4 kept Reedmere 10-column 32×48 sheets at `scale: 1`, `sprites/enemies-32.png`, 12 `enemies-bogey-32`
+> sheets (128px static cells for 96 `mon-b*` entries), 192×192 portraits, 64px icon cells, 960×640
+> battle bg/title/battle frame and the 3 new 2× building PNGs at `scale: 0.5` are wired. The draft
+> tileset matte/ground patches and baked building captions are cleaned by `npm run art:clean-32bit`
+> (untouched draft exports stay in `art-pack-32bit/`). `npm run art:check` and `npm run style:check`
+> (32bit mode) both report **0 errors and 0 warnings** on 69 images. The previous pixel look is backed
+> up in `art-legacy-32bit/` (`npm run art:restore-legacy-32bit`). Section 10 lists what is left for
+> Navi and later passes.
 
 ---
 
@@ -163,20 +166,23 @@ sheet keeps the Abyss Ink outline.
   Aether Teal.
 - **No smooth gradients**, no soft airbrush, no photo blur, no soft drop shadow, no dithering
   ramps. Colours change in steps, not in a continuous ramp. The unified pack meets this rule:
-  `style:check` reports 0% gradient share and 0 soft-edge pixels on all 155 images.
+  the old pixel pack (in `art-legacy-32bit/`) met this rule with 0% gradient share and 0 soft-edge
+  pixels on all 155 images; the live 32-bit draft is allowed textured shading under 32bit mode.
 
 ---
 
 ## 5. Pixel scale
 
-| Thing | Canvas / file scale |
+| Thing | Canvas / file scale (live 32-bit art) |
 | --- | --- |
-| Game canvas | 480×320 (3:2). Everything is drawn 1:1 and the stage scales it with nearest-neighbour |
-| Tile | 32×32 px |
-| Walk sheet cell | 32×48 px (sheet 128×192 = 4 columns × 4 rows) |
-| Portrait | 96×96 px |
-| Prop cell | 32×32 px (sheet 256×64 = 8 × 2) |
-| Enemy cell | 64×64 px; drawn at `scale: 1.5` (96×96) or boss `scale: 2.1` (≈134×134) |
+| Game canvas | Logical 480×320 layout drawn into a 960×640 canvas (`PIXEL_SCALE = 2`), nearest-neighbour; the stage scales the canvas to the window |
+| Tile | 64×64 px source drawn to a 32px logical cell (= 64 device px) |
+| Walk sheet cell | 64×96 px (sheet 256×384 = 4 columns × 4 rows) at `scale: 0.5` → 32×48 logical; Reedmere NPC sheets stay 32×48 at `scale: 1` |
+| Portrait | 192×192 px |
+| Prop cell | 64×64 px (sheet 512×128 = 8 × 2) at `scale: 0.5` |
+| Enemy cell | 128×128 px; drawn at `scale: 1.5` or boss `scale: 2.1`, normalized to the logical 32px tile grid |
+| Icon cell | 64×64 px (`icons.items` 512×256, `icons.commands` 512×64) |
+| Battle / title / frame | 960×640 px (`bg/battle.png`, `ui/title.png`, `ui/battle-frame.png`) |
 | Building | single image drawn 1:1: `shop_tilda.png` 320×256, `inn_bram.png` 320×256, `elder_hall.png` 384×288; the drawn part is the manifest `art` crop rect |
 | Item / command icon cell | **32×32 px**; drawn in the HUD/menus by slicing the sheet (no scaling of the artwork) |
 | Battle background | **480×320 px** full stage, drawn 1:1 behind the battle |
@@ -315,7 +321,10 @@ the palette only** — never the old placeholder art and never a different style
 
 `art-fallback/` is **not** part of the build or the served path; it is only the old generated set
 kept outside `public/assets/` for reference and can be restored with
-`npm run art:restore-fallback`. The server never serves it.
+`npm run art:restore-fallback`. The server never serves it. `art-legacy-32bit/` holds the previous
+pixel look (155 PNGs + `art-manifest.json` + `palette.json`) and is restored with
+`npm run art:restore-legacy-32bit`; `art-pack-32bit/` holds the untouched draft exports used by
+`npm run art:clean-32bit`.
 
 ---
 
@@ -339,27 +348,27 @@ npm run style:check   # palette + style: scans every PNG under public/assets
 | Soft edges | warning | > 2% of pixels have partial alpha |
 | Outline colour | warning | ≥ 50% of edge pixels are dark (luminance < 84) and the most common dark edge colour is **not in the master palette** |
 
-### 32-bit mode (ready for Navi's 32-bit set)
+### 32-bit mode (active for the live art)
 
-The strict pixel check above stays the default for the current art. For the upcoming 32-bit, less blocky set run:
+`data/art-manifest.json` sets `"styleMode": "32bit"`, so `npm run style:check` selects 32bit mode automatically. The strict pixel rules above remain available for the old pixel set (`--mode pixel`). In 32bit mode run:
 
 ```bash
 npm run style:check -- --mode 32bit
 ```
 
-or set `"styleMode": "32bit"` at the top level of `data/art-manifest.json`. In 32-bit mode the check still requires every file to be registered, decodable and the exact declared size/grid, and the palette file to be valid, but it stops warning about off-palette colours, smooth gradients, textured shading, mixed pixel density, soft edges and the `#0f1031` outline. Quality gates for the 32-bit set are: anti-aliased or textured shading is fine, sprite cells are declared in the manifest (`frameWidth`/`frameHeight`/`columns`/`rows`; tilesets may use larger cells than 32×32, and the renderer uses the declared cell size), and every sheet matches `columns × frameWidth` by `rows × frameHeight`.
+In 32-bit mode the check still requires every file to be registered, decodable and the exact declared size/grid, and the palette file to be valid, but it stops warning about off-palette colours, smooth gradients, textured shading, mixed pixel density, soft edges and the `#0f1031` outline. Quality gates for the 32-bit set are: textured shading is fine, every cell is declared in the manifest (`frameWidth`/`frameHeight`/`columns`/`rows`, plus `scale` where the source is larger than the logical draw size), the tileset uses 64×64 cells (`tileSize: 64`), and every sheet matches `columns × frameWidth` by `rows × frameHeight`.
 
 Exit code is 1 only for errors. The editor **Assets** page shows the same data: the palette strip,
 an off-palette badge and outline colour per image, and style flags. **Project checks** shows the
 summary card.
 
-**Result today (unified pack):**
+**Result today (32-bit draft pack):**
 
-1. `npm run art:check` → **0 errors, 0 warnings, 155 images, 171 assets**.
-2. `npm run style:check` → **0 errors and 0 warnings** on 155 images (every image 0% off-palette,
-   no gradients, no soft edges; 16 Navi originals outline with a dark palette shade).
-3. Screens checked by eye: title, map, dialogue, pause menu, item list, battle, boss, Old Aqueduct
-   entrance hall and Hall of Echoes, editor Assets and Project checks.
+1. `npm run art:check` → **0 errors, 0 warnings, 69 images, 171 assets**.
+2. `npm run style:check` / `npm run style:check -- --mode 32bit` → **0 errors and 0 warnings** on 69
+   images (32bit mode; 32-colour palette valid).
+3. Screens checked by eye: 32-bit Larkspur (buildings, cobble, lawns, lamps), battle, Whispering Wilds
+   (dirt roads, river, bridge), Mosswood, Reedmere, pause menu, title, editor Assets and Project checks.
 
 ---
 
@@ -367,21 +376,32 @@ summary card.
 
 **In Navi's files (not edited, as agreed):**
 
-- **Outline shades:** 16 of the 155 images (16 of Navi's 40 originals) use a dark palette shade
-  instead of `#0f1031` (table in section 3). They are on-palette, so `style:check` accepts them;
-  all 107 Sprite Animator sheets are normalized to `#0f1031`. If Joseph wants strict Abyss Ink
-  only, Navi can repaint those 16 outlines.
-- **Baked captions on buildings:** `shop_tilda.png`, `inn_bram.png` and `elder_hall.png` each have
-  a pink caption line under the art. The game crops it through the manifest `art` rect. The raw
-  files still show the caption (for example in the editor thumbnail); ask Navi for trimmed PNGs if
-  the raw files should be clean.
+- **Outline shades:** the old pixel pack's outline notes are historical (kept in `art-legacy-32bit/`).
+  The 32-bit draft is accepted in 32bit mode; if Joseph wants one outline colour for menus and
+  characters, Navi can normalize it in a later pass.
+- **Draft 32-bit tileset and buildings:** `verdant-64.png` was exported on an opaque navy matte with
+  the row-0 ground patches only 60×46 and in a different order from the old tile ids; the runtime
+  copy is cleaned and resampled to fill 64×64 by `npm run art:clean-32bit`, and all tile ids were
+  remapped in the manifest. `shop_tilda.png`, `inn_bram.png` and `elder_hall.png` had baked white
+  caption text on transparent rows below the art; `npm run art:clean-32bit` clears those rows in the
+  runtime copies. Navi's clean trimmed exports (transparent alpha, seamless 64×64 ground tiles,
+  no captions) are still wanted for the final pack.
+- **Missing 32-bit character frames:** hero and Larkspur NPC sheets have 4-frame walk only (no
+  idle/talk columns), and Hesper, Orrin, Maud and Fen still use the old 32×48 sheets at `scale: 1`.
+  32-bit sheets for those four and idle/talk columns for all seven NPCs would finish the cast.
+- **Enemies:** the 32-bit sheets are static 128px cells (`frameCount: 1`); the old Sprite Animator
+  clips are kept as `image.*` references. If animated 32-bit clips are wanted, Navi can deliver
+  action sheets in the same 4×2 / 128px grid and the manifest clip fields will play them.
 - **Item icon sheet is a draft:** `icons/items.png` uses 16 generic icons in Navi's
   `items_order_draft` order (sword, shield, staff, potion, ...). Game items are mapped to the
   closest icon, so two stand-ins remain: `sunsteel_blade` uses the shield and `cloth_tunic` uses the
   tent. There is no icon for the stone maul, the gale fan or the longbow; the sword, staff, scroll,
   crossed swords and arrow stand in. Dedicated item icons would remove the stand-ins.
-- **Bogey originals** (`enemies-bogey-01..12.png`) were already palette-matched and stay on-palette;
-  their 96 animated sheets in `sprites/enemies-bogey-anim/` use `#0f1031` outlines.
+- **Bogey pack:** the 96 `enemy.mon-b*` entries now point at the 12 new 32-bit sheets in
+  `sprites/enemies-bogey-32/`; the old 12 sheets and 96 animator sheets stay in the repo only as
+  `image.*` references / backup. Three new Bogey enemies (`mossback_calf`, `canopy_squirrel`,
+  `meadow_golem`) joined the road/Wilds/Mosswood encounter tables in groups `foragers` and
+  `meadow_golem_patrol`.
 
 **Animation status:**
 

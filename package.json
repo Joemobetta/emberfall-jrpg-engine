@@ -22,7 +22,9 @@
     "seed": "node scripts/seed-demo.mjs",
     "server": "npm --prefix server run start",
     "server:dev": "npm --prefix server run dev",
-    "test:online": "tsx tests/integration/delve.integration.ts"
+    "test:online": "tsx tests/integration/delve.integration.ts",
+    "art:restore-legacy-32bit": "node scripts/restore-art-legacy-32bit.mjs",
+    "art:clean-32bit": "node scripts/clean-32bit-pack.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

@@ -19,7 +19,9 @@
     "groups": [
       "moss_slime_pair",
       "gloom_bat_group",
-      "bogey_patrol"
+      "bogey_patrol",
+      "foragers",
+      "meadow_golem_patrol"
     ]
   },
   "tileset": "verdant",

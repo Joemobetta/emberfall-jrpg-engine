@@ -37,22 +37,22 @@ describe('art slot definitions in data/art-manifest.json', () => {
   it('defines bg.battle, icons.items, icons.commands and ui.battle-frame', () => {
     expect(art.assets['bg.battle']).toMatchObject({
       kind: 'bg', key: 'battle', path: '/assets/bg/battle.png',
-      frameWidth: 480, frameHeight: 320, columns: 1, rows: 1, frameCount: 1,
+      frameWidth: 960, frameHeight: 640, columns: 1, rows: 1, frameCount: 1,
     });
     expect(art.assets['icons.items']).toMatchObject({
       kind: 'icons', key: 'items', path: '/assets/icons/items.png',
-      frameWidth: 32, frameHeight: 32, columns: 8, rows: 4, frameCount: 32,
+      frameWidth: 64, frameHeight: 64, columns: 8, rows: 4, frameCount: 32,
     });
     expect(art.assets['icons.items'].slots).toEqual(ITEM_SLOT_GRID);
     expect(new Set(art.assets['icons.items'].slots)).toEqual(new Set(ITEM_IDS));
     expect(art.assets['icons.commands']).toMatchObject({
       kind: 'icons', key: 'commands', path: '/assets/icons/commands.png',
-      frameWidth: 32, frameHeight: 32, columns: 8, rows: 1, frameCount: 8,
+      frameWidth: 64, frameHeight: 64, columns: 8, rows: 1, frameCount: 8,
     });
     expect(art.assets['icons.commands'].slots).toEqual([...BATTLE_COMMANDS]);
     expect(art.assets['ui.battle-frame']).toMatchObject({
       kind: 'ui', key: 'battle-frame', path: '/assets/ui/battle-frame.png',
-      frameWidth: 480, frameHeight: 320, columns: 1, rows: 1, frameCount: 1,
+      frameWidth: 960, frameHeight: 640, columns: 1, rows: 1, frameCount: 1,
     });
   });
 
@@ -61,16 +61,16 @@ describe('art slot definitions in data/art-manifest.json', () => {
     expect(check.ok).toBe(true);
     expect(check.errors).toEqual([]);
     expect(check.assetsChecked).toBe(171);
-    expect(check.imagesOnDisk).toBe(155);
+    expect(check.imagesOnDisk).toBe(69);
     expect(check.untracked).toEqual([]);
     const dims = (rel: string) => {
       const b = fs.readFileSync(path.join(ASSETS_DIR, ...rel.split('/')));
       return { width: b.readUInt32BE(16), height: b.readUInt32BE(20) };
     };
-    expect(dims('bg/battle.png')).toEqual({ width: 480, height: 320 });
-    expect(dims('icons/items.png')).toEqual({ width: 256, height: 128 });
-    expect(dims('icons/commands.png')).toEqual({ width: 256, height: 32 });
-    expect(dims('ui/battle-frame.png')).toEqual({ width: 480, height: 320 });
+    expect(dims('bg/battle.png')).toEqual({ width: 960, height: 640 });
+    expect(dims('icons/items.png')).toEqual({ width: 512, height: 256 });
+    expect(dims('icons/commands.png')).toEqual({ width: 512, height: 64 });
+    expect(dims('ui/battle-frame.png')).toEqual({ width: 960, height: 640 });
   });
 
   it('rejects a bad icon grid, non-square cells, duplicate slots and multi-cell bg', () => {
@@ -100,9 +100,9 @@ describe('art slot definitions in data/art-manifest.json', () => {
   });
 
   it('builds the runtime slots and palette the game consumes', () => {
-    expect(runtime.backgrounds?.battle).toMatchObject({ src: '/assets/bg/battle.png', frameWidth: 480, frameHeight: 320 });
+    expect(runtime.backgrounds?.battle).toMatchObject({ src: '/assets/bg/battle.png', frameWidth: 960, frameHeight: 640 });
     expect(runtime.icons?.items).toMatchObject({
-      src: '/assets/icons/items.png', frameWidth: 32, frameHeight: 32, columns: 8, rows: 4, frameCount: 32,
+      src: '/assets/icons/items.png', frameWidth: 64, frameHeight: 64, columns: 8, rows: 4, frameCount: 32,
     });
     expect(runtime.icons?.items.slotNames).toEqual(ITEM_SLOT_GRID);
     expect(runtime.icons?.items.slots.herb).toEqual({ index: 3, col: 3, row: 0 });

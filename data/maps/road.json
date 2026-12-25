@@ -19,7 +19,8 @@
     "groups": [
       "slime_pair",
       "moss_slime_pair",
-      "gloom_bat_group"
+      "gloom_bat_group",
+      "foragers"
     ]
   },
   "tileset": "verdant",

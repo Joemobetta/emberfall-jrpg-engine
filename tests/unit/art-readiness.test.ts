@@ -20,15 +20,18 @@ function flatPng(width: number, height: number): Buffer {
 }
 
 describe('art readiness: tileset manifest data', () => {
-  it('keeps the current verdant tileset at 32x32 with its 8x6 grid', () => {
+  it('keeps the current verdant 32-bit tileset at 64x64 with its 8x6 grid', () => {
     const db = loadDb();
     const ts = db.manifest.tilesets.verdant;
-    expect(ts.frameWidth).toBe(32);
-    expect(ts.frameHeight).toBe(32);
-    expect(ts.tileSize).toBe(32);
+    expect(ts.frameWidth).toBe(64);
+    expect(ts.frameHeight).toBe(64);
+    expect(ts.tileSize).toBe(64);
     expect(ts.columns).toBe(8);
     expect(ts.rows).toBe(6);
-    expect(ts.tiles.water).toMatchObject({ index: 8, solid: true });
+    expect(ts.tiles.water).toMatchObject({ index: 6, solid: true });
+    expect(ts.tiles.water_deep).toMatchObject({ index: 7, solid: true });
+    expect(ts.tiles.brazier).toMatchObject({ index: 38, solid: true });
+    expect(db.manifest.styleMode).toBe('32bit');
   });
 
   it('accepts a larger tileset cell size and grid declared in the manifest', () => {
@@ -79,7 +82,7 @@ describe('art readiness: tileset manifest data', () => {
   });
 
   it('keeps 32x32 as the default when the manifest has no richer tileset', () => {
-    expect(LIVE_MANIFEST.tileSize).toBe(32);
+    expect(LIVE_MANIFEST.tileSize).toBe(64);
     const runtime = buildRuntimeManifest({ version: 2, assets: {} }, null) as Manifest;
     expect(runtime.tileSize).toBe(32);
   });
@@ -121,12 +124,15 @@ describe('art readiness: sprite frame sizes from the manifest', () => {
     expect(characterFrame(def, 'right', 7)).toMatchObject({ sx: 7 * 64, sy: 2 * 72, sw: 64, sh: 72 });
   });
 
-  it('keeps the current NPC and hero sprites at their 32x48 manifest frame size', () => {
+  it('uses 64x96 4-frame 32-bit sheets at 0.5 scale for the heroes and main NPCs; Reedmere keeps its 32x48 sheets at 1x', () => {
     const db = loadDb();
-    expect(db.manifest.sprites.elder.frameWidth).toBe(32);
-    expect(db.manifest.sprites.elder.frameHeight).toBe(48);
+    expect(db.manifest.sprites.elder).toMatchObject({ frameWidth: 64, frameHeight: 96, columns: 4, rows: 4, scale: 0.5 });
+    expect(db.manifest.sprites.elder.frameWidth * (db.manifest.sprites.elder.scale ?? 1)).toBe(32);
+    expect(db.manifest.sprites.elder.frameHeight * (db.manifest.sprites.elder.scale ?? 1)).toBe(48);
+    expect(db.manifest.sprites.elder.idleColumns).toBeUndefined();
     expect(db.manifest.sprites.hesper.frameWidth).toBe(32);
     expect(db.manifest.sprites.hesper.frameHeight).toBe(48);
+    expect(db.manifest.sprites.hesper.scale).toBe(1);
     expect(db.manifest.sprites.hesper.talkColumns?.length).toBeGreaterThan(0);
   });
 });

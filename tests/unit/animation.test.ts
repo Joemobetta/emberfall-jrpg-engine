@@ -4,6 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 // @ts-ignore - shared plain-JS helper used by the server and the CLI.
 import { buildRuntimeManifest, checkArtManifest } from '../../scripts/lib/art-manifest.mjs';
+// @ts-ignore - shared plain-JS helper used by the server and the CLI.
+import { encodePng } from '../../scripts/lib/png.mjs';
 import {
   characterAnimColumn,
   characterFrame,
@@ -40,8 +42,10 @@ describe('walk animation — frame counts come from the manifest', () => {
   beforeAll(() => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aurelith-walk8-'));
     fs.mkdirSync(path.join(tmp, 'sprites'), { recursive: true });
-    // 256x192 is the 8-frames-per-direction sheet size; the tileset has the same pixel size.
-    fs.copyFileSync(path.join(ASSETS_DIR, 'tilesets', 'verdant.png'), path.join(tmp, 'sprites', 'hero8.png'));
+    // 256x192 is the 8-frames-per-direction sheet size; make a flat sheet for the manifest check.
+    const flat = new Uint8Array(256 * 192 * 4);
+    for (let i = 0; i < flat.length; i += 4) { flat[i] = 90; flat[i + 1] = 140; flat[i + 2] = 200; flat[i + 3] = 255; }
+    fs.writeFileSync(path.join(tmp, 'sprites', 'hero8.png'), encodePng(256, 192, flat));
   });
   afterAll(() => {
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -151,8 +155,10 @@ describe('enemy animation — frame counts come from the manifest', () => {
   beforeAll(() => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aurelith-enemy4-'));
     fs.mkdirSync(path.join(tmp, 'sprites'), { recursive: true });
-    // 256x64 is the 4-frames-in-a-row enemy sheet size; the prop sheet has the same pixel size.
-    fs.copyFileSync(path.join(ASSETS_DIR, 'sprites', 'props.png'), path.join(tmp, 'sprites', 'slime4.png'));
+    // 256x64 is the 4-frames-in-a-row enemy sheet size; make a flat sheet for the manifest check.
+    const flat = new Uint8Array(256 * 64 * 4);
+    for (let i = 0; i < flat.length; i += 4) { flat[i] = 90; flat[i + 1] = 140; flat[i + 2] = 200; flat[i + 3] = 255; }
+    fs.writeFileSync(path.join(tmp, 'sprites', 'slime4.png'), encodePng(256, 64, flat));
   });
   afterAll(() => {
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -270,88 +276,72 @@ describe('enemy animation — frame counts come from the manifest', () => {
   const HURT6 = [18, 19, 20];
   const DEATH6 = [21, 22, 23];
 
-  it('live manifest: all 100 enemies use Sprite Animator action sheets with idle, move, attack, hurt and death clips', () => {
+  it('live manifest: all 100 enemies use the 12-sheet 32-bit Bogey pack (128px static cells) and the base enemies-32 sheet', () => {
     const art = readJson('data/art-manifest.json');
     const runtime = buildRuntimeManifest(art) as Manifest;
     const keys = Object.keys(runtime.enemies);
     expect(keys.length).toBe(100);
     for (const key of keys) {
       const def = runtime.enemies[key];
-      expect(def, key).toMatchObject({
-        columns: 6, rows: 4, frameWidth: 64, frameHeight: 64, frameCount: 24,
-        idleFrames: IDLE6, moveFrames: MOVE6, attackFrames: ATTACK6, hurtFrames: HURT6, deathFrames: DEATH6,
-      });
-      expect(def.frames, key).toHaveLength(24);
-      expect(def.frames![0], key).toEqual({ col: 0, row: 0 });
-      expect(def.frames![6], key).toEqual({ col: 0, row: 1 });
-      expect(def.frames![12], key).toEqual({ col: 0, row: 2 });
-      expect(def.frames![18], key).toEqual({ col: 0, row: 3 });
-      expect(def.frames![23], key).toEqual({ col: 5, row: 3 });
-      expect(enemyHasPhaseClips(def), key).toBe(true);
+      expect(def, key).toMatchObject({ columns: 4, rows: 2, frameWidth: 128, frameHeight: 128, frameCount: 1 });
+      expect(def.frames, key).toBeUndefined();
+      expect(enemyHasPhaseClips(def), key).toBe(false);
+      const rect = enemyFrameRect(def, 1234);
+      expect(rect, key).toMatchObject({ sw: 128, sh: 128, frame: 0, phase: 'idle' });
+      expect(rect.sx, key).toBe((def.col ?? 0) * 128);
+      expect(rect.sy, key).toBe((def.row ?? 0) * 128);
       expect(fs.existsSync(path.join(ASSETS_DIR, def.src.replace(/^\/assets\//, ''))), `${key} sheet`).toBe(true);
-      // Every enemy plays all five phases from its own 6x4 action sheet.
-      expect(enemyFrameAt(def, 0), key).toMatchObject({ phase: 'idle', cell: { col: 0, row: 0 } });
-      expect(enemyFrameAt(def, ENEMY_MOVE_FRAME_MS, null, { moving: true }), key).toMatchObject({ phase: 'move', cell: { col: 1, row: 1 } });
-      expect(enemyFrameAt(def, 1000 + ENEMY_ATTACK_FRAME_MS, 1000), key).toMatchObject({ phase: 'attack', cell: { col: 1, row: 2 } });
-      expect(enemyFrameAt(def, 5000, null, { hurtStartMs: 5000 }), key).toMatchObject({ phase: 'hurt', cell: { col: 0, row: 3 } });
-      expect(enemyFrameAt(def, 9000, null, { deathStartMs: 9000 }), key).toMatchObject({ phase: 'death', cell: { col: 3, row: 3 } });
     }
-    // Demo enemy sheets (new animator builds) and their Navi originals.
-    expect(runtime.enemies.gloom_bat).toMatchObject({ src: '/assets/sprites/enemies-anim/gloom_bat6-actions.png', scale: 1.5 });
-    expect(runtime.enemies.hollow_bellringer).toMatchObject({ src: '/assets/sprites/enemies-anim/hollow_bellringer6-actions.png', scale: 2.1 });
-    expect(runtime.enemies.moss_slime).toMatchObject({ src: '/assets/sprites/enemies-anim/moss_slime6-actions.png', scale: 1.5 });
-    expect(runtime.enemies.moss_slime6_battle).toMatchObject({ src: '/assets/sprites/enemies-anim/moss_slime6-actions.png', scale: 1.5 });
-    expect(art.assets['image.gloom-bat-original']).toMatchObject({ kind: 'image', path: '/assets/sprites/enemies-anim/gloom_bat.png', columns: 4, rows: 4, frameCount: 8 });
-    expect(art.assets['image.hollow-bellringer-original']).toMatchObject({ kind: 'image', path: '/assets/sprites/enemies-anim/hollow_bellringer.png', columns: 4, rows: 4, frameCount: 8 });
-    for (const rel of ['enemies-anim/gloom_bat.png', 'enemies-anim/hollow_bellringer.png']) {
-      expect(fs.existsSync(path.join(ASSETS_DIR, 'sprites', rel)), rel).toBe(true);
-    }
-    // Every Bogey monster has its own animated action sheet; the 12 Navi sheets stay as references.
+    expect(runtime.enemies.gloom_bat).toMatchObject({ src: '/assets/sprites/enemies-32.png', col: 1, row: 0, scale: 1.5 });
+    expect(runtime.enemies.hollow_bellringer).toMatchObject({ src: '/assets/sprites/enemies-32.png', col: 0, row: 1, scale: 2.1 });
+    expect(runtime.enemies.moss_slime).toMatchObject({ src: '/assets/sprites/enemies-32.png', col: 0, row: 0, scale: 1.5 });
+    expect(runtime.enemies.moss_slime6_battle).toMatchObject({ src: '/assets/sprites/enemies-32.png', col: 0, row: 0, scale: 1.5 });
+    // 96 Bogey keys map onto the 12 new 4x2 sheets; the keys and draft labels/tiers are kept.
     const bogey = keys.filter((k) => k.startsWith('mon-b'));
     expect(bogey.length).toBe(96);
     const bogeySheets = new Set(bogey.map((k) => runtime.enemies[k].src));
-    expect(bogeySheets.size).toBe(96);
-    for (const src of bogeySheets) expect(src).toMatch(/^\/assets\/sprites\/enemies-bogey-anim\/mon-b\d{3}-\d{2}\.png$/);
+    expect(bogeySheets.size).toBe(12);
+    for (const src of bogeySheets) expect(src).toMatch(/^\/assets\/sprites\/enemies-bogey-32\/enemies-bogey-(0[1-9]|1[0-2])\.png$/);
     expect(runtime.enemies['mon-b001-01']).toMatchObject({
-      src: '/assets/sprites/enemies-bogey-anim/mon-b001-01.png', scale: 1.5, label: 'Cloudmite Pup', tier: 'Common',
+      src: '/assets/sprites/enemies-bogey-32/enemies-bogey-01.png', scale: 1.5, label: 'Cloudmite Pup', tier: 'Common',
     });
-    expect(runtime.enemies['mon-b108-18']).toMatchObject({
-      src: '/assets/sprites/enemies-bogey-anim/mon-b108-18.png', tier: 'Epic',
-    });
+    expect(runtime.enemies['mon-b108-18']).toMatchObject({ tier: 'Epic' });
+    // The old pack images stay as image references (the fallback/legacy set).
     for (let i = 1; i <= 12; i++) {
       const n = String(i).padStart(2, '0');
-      expect(art.assets[`image.enemies-bogey-${n}`]).toMatchObject({
+      expect(art.assets[`image.enemies-bogey-${n}`], n).toMatchObject({
         kind: 'image', path: `/assets/sprites/enemies-bogey/enemies-bogey-${n}.png`, columns: 4, rows: 2, frameCount: 8,
       });
+      expect(fs.existsSync(path.join(ASSETS_DIR, 'sprites', 'enemies-bogey', `enemies-bogey-${n}.png`)), `legacy bogey ${n}`).toBe(true);
     }
     const check = checkArtManifest(art, { assetsDir: ASSETS_DIR });
     expect(check.ok).toBe(true);
     expect(check.untracked).toEqual([]);
-    expect(check.imagesOnDisk).toBe(155);
+    expect(check.imagesOnDisk).toBe(69);
     expect(check.assetsChecked).toBe(171);
   });
 
-  it('live manifest: every playable hero walks with an 8-frame Sprite Animator sheet; originals stay as image references', () => {
+  it('live manifest: every playable hero walks with a 4-frame 32-bit sheet at 0.5 scale; originals stay as image references', () => {
     const art = readJson('data/art-manifest.json');
     const runtime = buildRuntimeManifest(art) as Manifest;
     for (const key of ['rin', 'mira', 'tobin', 'sable']) {
       const def = runtime.sprites[key];
       expect(def, key).toMatchObject({
-        src: `/assets/sprites/${key}8.png`, frameWidth: 32, frameHeight: 48, columns: 8, rows: 4, frameCount: 32,
-        rowOrder: ['down', 'left', 'right', 'up'], animFrames: [0, 1, 2, 3, 4, 5, 6, 7],
+        src: `/assets/sprites/${key}-32.png`, frameWidth: 64, frameHeight: 96, columns: 4, rows: 4, frameCount: 16,
+        rowOrder: ['down', 'left', 'right', 'up'], animFrames: [0, 1, 2, 3], scale: 0.5,
       });
-      expect(walkColumns(def), key).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+      expect(walkColumns(def), key).toEqual([0, 1, 2, 3]);
       expect(walkFrameColumn(def, 0, true)).toBe(0);
-      expect(walkFrameColumn(def, 40, true)).toBe(1);
-      expect(walkFrameColumn(def, WALK_CYCLE_MS - 1, true)).toBe(7);
+      expect(walkFrameColumn(def, WALK_CYCLE_MS / 4, true)).toBe(1);
+      expect(walkFrameColumn(def, WALK_CYCLE_MS - 1, true)).toBe(3);
       expect(walkFrameColumn(def, WALK_CYCLE_MS, true)).toBe(0);
-      expect(characterFrame(def, 'down', 7)).toMatchObject({ col: 7, row: 0, sx: 224, sy: 0, sw: 32, sh: 48 });
-      expect(characterFrame(def, 'left', 3)).toMatchObject({ col: 3, row: 1, sx: 96, sy: 48 });
-      expect(characterFrame(def, 'right', 5)).toMatchObject({ col: 5, row: 2, sx: 160, sy: 96 });
-      expect(characterFrame(def, 'up', 0)).toMatchObject({ col: 0, row: 3, sx: 0, sy: 144 });
+      expect(characterFrame(def, 'down', 3)).toMatchObject({ col: 3, row: 0, sx: 192, sy: 0, sw: 64, sh: 96 });
+      expect(characterFrame(def, 'left', 3)).toMatchObject({ col: 3, row: 1, sx: 192, sy: 96 });
+      expect(characterFrame(def, 'right', 2)).toMatchObject({ col: 2, row: 2, sx: 128, sy: 192 });
+      expect(characterFrame(def, 'up', 0)).toMatchObject({ col: 0, row: 3, sx: 0, sy: 288 });
       expect(def.idleColumns, key).toBeUndefined();
       expect(def.talkColumns, key).toBeUndefined();
-      expect(fs.existsSync(path.join(ASSETS_DIR, 'sprites', `${key}8.png`)), `${key}8.png`).toBe(true);
+      expect(fs.existsSync(path.join(ASSETS_DIR, 'sprites', `${key}-32.png`)), `${key}-32.png`).toBe(true);
       // Navi's original 4-frame sheets are not overwritten.
       expect(art.assets[`image.${key}-original`]).toMatchObject({
         kind: 'image', path: `/assets/sprites/${key}.png`, frameWidth: 32, frameHeight: 48, columns: 4, rows: 4, frameCount: 16,
@@ -360,84 +350,62 @@ describe('enemy animation — frame counts come from the manifest', () => {
     }
   });
 
-  it('live manifest: every NPC has walk, idle and talk columns; originals stay as image references', () => {
+  it('live manifest: Elder/Tilda/Bram use 4-frame 32-bit sheets; Reedmere NPCs keep 32x48 sheets with idle/talk', () => {
     const art = readJson('data/art-manifest.json');
     const runtime = buildRuntimeManifest(art) as Manifest;
     for (const key of ['elder', 'shopkeep', 'innkeep']) {
       const def = runtime.sprites[key];
       expect(def, key).toMatchObject({
-        src: `/assets/sprites/${key}_npc.png`, frameWidth: 32, frameHeight: 48, columns: 10, rows: 4, frameCount: 40,
-        rowOrder: ['down', 'left', 'right', 'up'], animFrames: [0, 1, 2, 3],
-        idleColumns: [4, 5], talkColumns: [6, 7, 8, 9],
+        src: `/assets/sprites/${key}-32.png`, frameWidth: 64, frameHeight: 96, columns: 4, rows: 4, frameCount: 16,
+        rowOrder: ['down', 'left', 'right', 'up'], animFrames: [0, 1, 2, 3], scale: 0.5,
       });
       expect(walkColumns(def), key).toEqual([0, 1, 2, 3]);
       expect(walkFrameColumn(def, 0, true)).toBe(0);
       expect(walkFrameColumn(def, WALK_CYCLE_MS - 1, true)).toBe(3);
-      expect(characterAnimColumn(def, 0, 'idle')).toBe(4);
-      expect(characterAnimColumn(def, NPC_IDLE_FRAME_MS, 'idle')).toBe(5);
-      expect(characterAnimColumn(def, NPC_IDLE_FRAME_MS * 2, 'idle')).toBe(4);
-      expect(characterAnimColumn(def, 0, 'talk')).toBe(6);
-      expect(characterAnimColumn(def, NPC_TALK_FRAME_MS, 'talk')).toBe(7);
-      expect(characterAnimColumn(def, NPC_TALK_FRAME_MS * 2, 'talk')).toBe(8);
-      expect(characterAnimColumn(def, NPC_TALK_FRAME_MS * 3, 'talk')).toBe(9);
-      expect(characterAnimColumn(def, NPC_TALK_FRAME_MS * 4, 'talk')).toBe(6);
-      expect(characterAnimColumn(def, 500, 'move')).toBe(walkFrameColumn(def, 500, true));
-      expect(characterFrame(def, 'down', 9)).toMatchObject({ col: 9, row: 0, sx: 288, sy: 0, sw: 32, sh: 48 });
-      expect(fs.existsSync(path.join(ASSETS_DIR, 'sprites', `${key}_npc.png`)), `${key}_npc.png`).toBe(true);
+      // No idle/talk columns yet in Navi's draft sheets: the renderer holds the first walk column.
+      expect(characterAnimColumn(def, 0, 'idle')).toBe(0);
+      expect(characterAnimColumn(def, NPC_IDLE_FRAME_MS, 'idle')).toBe(0);
+      expect(characterAnimColumn(def, 0, 'talk')).toBe(0);
+      expect(characterFrame(def, 'down', 3)).toMatchObject({ col: 3, row: 0, sx: 192, sy: 0, sw: 64, sh: 96 });
+      expect(fs.existsSync(path.join(ASSETS_DIR, 'sprites', `${key}-32.png`)), `${key}-32.png`).toBe(true);
       expect(art.assets[`image.${key}-original`]).toMatchObject({
         kind: 'image', path: `/assets/sprites/${key}.png`, columns: 4, rows: 4, frameCount: 16,
       });
       expect(fs.existsSync(path.join(ASSETS_DIR, 'sprites', `${key}.png`)), `${key}.png`).toBe(true);
     }
+    // Reedmere NPCs have no 32-bit sheets yet; they keep the current 32x48 sheets at 1x scale.
+    for (const key of ['hesper', 'orrin', 'maud', 'fen']) {
+      const def = runtime.sprites[key];
+      expect(def, key).toMatchObject({
+        src: `/assets/sprites/${key}_npc.png`, frameWidth: 32, frameHeight: 48, columns: 10, rows: 4, frameCount: 40,
+        rowOrder: ['down', 'left', 'right', 'up'], animFrames: [0, 1, 2, 3],
+        idleColumns: [4, 5], talkColumns: [6, 7, 8, 9], scale: 1,
+      });
+      expect(walkColumns(def), key).toEqual([0, 1, 2, 3]);
+      expect(characterAnimColumn(def, 0, 'idle')).toBe(4);
+      expect(characterAnimColumn(def, NPC_IDLE_FRAME_MS, 'idle')).toBe(5);
+      expect(characterAnimColumn(def, 0, 'talk')).toBe(6);
+      expect(characterAnimColumn(def, NPC_TALK_FRAME_MS, 'talk')).toBe(7);
+      expect(characterAnimColumn(def, NPC_TALK_FRAME_MS * 3, 'talk')).toBe(9);
+      expect(characterFrame(def, 'down', 9)).toMatchObject({ col: 9, row: 0, sx: 288, sy: 0, sw: 32, sh: 48 });
+      expect(fs.existsSync(path.join(ASSETS_DIR, 'sprites', `${key}_npc.png`)), `${key}_npc.png`).toBe(true);
+    }
   });
 
-  it('live manifest: Moss Slime has 6-frame idle, move, attack, hurt and death clips', () => {
+  it('live manifest: Moss Slime uses the 128px cell from enemies-32 as a static sprite', () => {
     const art = readJson('data/art-manifest.json');
     const runtime = buildRuntimeManifest(art) as Manifest;
     const def = runtime.enemies.moss_slime;
     expect(def).toMatchObject({
-      src: '/assets/sprites/enemies-anim/moss_slime6-actions.png',
-      frameWidth: 64, frameHeight: 64, columns: 6, rows: 4, frameCount: 24, scale: 1.5,
-      idleFrames: IDLE6, moveFrames: MOVE6, attackFrames: ATTACK6, hurtFrames: HURT6, deathFrames: DEATH6,
+      src: '/assets/sprites/enemies-32.png',
+      frameWidth: 128, frameHeight: 128, columns: 4, rows: 2, frameCount: 1, col: 0, row: 0, scale: 1.5,
     });
-    expect(enemyHasPhaseClips(def)).toBe(true);
-    expect(def.frames).toHaveLength(24);
-    expect(def.frames![5]).toEqual({ col: 5, row: 0 });
-    expect(def.frames![6]).toEqual({ col: 0, row: 1 });
-    expect(def.frames![12]).toEqual({ col: 0, row: 2 });
-    expect(def.frames![18]).toEqual({ col: 0, row: 3 });
-    expect(def.frames![23]).toEqual({ col: 5, row: 3 });
-    // Idle loops all 6 row-0 frames.
-    expect(enemyFrameAt(def, 0)).toMatchObject({ frame: 0, phase: 'idle', cell: { col: 0, row: 0 } });
-    expect(enemyFrameAt(def, ENEMY_IDLE_FRAME_MS * 5)).toMatchObject({ frame: 5, phase: 'idle', cell: { col: 5, row: 0 } });
-    expect(enemyFrameAt(def, ENEMY_IDLE_FRAME_MS * 6)).toMatchObject({ frame: 0, phase: 'idle' });
-    // Move loops all 6 row-1 frames while the enemy approaches.
-    expect(enemyFrameAt(def, 0, null, { moving: true })).toMatchObject({ frame: 6, phase: 'move', cell: { col: 0, row: 1 } });
-    expect(enemyFrameAt(def, ENEMY_MOVE_FRAME_MS, null, { moving: true })).toMatchObject({ frame: 7, phase: 'move', cell: { col: 1, row: 1 } });
-    expect(enemyFrameAt(def, ENEMY_MOVE_FRAME_MS * 5, null, { moving: true })).toMatchObject({ frame: 11, phase: 'move', cell: { col: 5, row: 1 } });
-    expect(enemyFrameAt(def, 0, null, {})).toMatchObject({ phase: 'idle' });
-    // Attack plays all 6 row-2 frames once, then returns to idle.
-    expect(enemyFrameAt(def, 1000, 1000)).toMatchObject({ frame: 12, phase: 'attack', cell: { col: 0, row: 2 } });
-    expect(enemyFrameAt(def, 1000 + ENEMY_ATTACK_FRAME_MS * 5, 1000)).toMatchObject({ frame: 17, phase: 'attack', cell: { col: 5, row: 2 } });
-    expect(enemyFrameAt(def, 1000 + ENEMY_ATTACK_FRAME_MS * 6, 1000)).toMatchObject({ phase: 'idle' });
-    // Hurt plays 3 frames of row 3 (cols 0-2), then settles.
-    expect(enemyFrameAt(def, 5000, null, { hurtStartMs: 5000 })).toMatchObject({ frame: 18, phase: 'hurt', cell: { col: 0, row: 3 } });
-    expect(enemyFrameAt(def, 5000 + ENEMY_HURT_FRAME_MS * 2, null, { hurtStartMs: 5000 })).toMatchObject({ frame: 20, phase: 'hurt', cell: { col: 2, row: 3 } });
-    expect(enemyFrameAt(def, 5000 + ENEMY_HURT_FRAME_MS * 3, null, { hurtStartMs: 5000 })).toMatchObject({ phase: 'idle' });
-    // Death plays 3 frames of row 3 (cols 3-5) and holds the last one.
-    expect(enemyFrameAt(def, 9000, null, { deathStartMs: 9000 })).toMatchObject({ frame: 21, phase: 'death', cell: { col: 3, row: 3 } });
-    expect(enemyFrameAt(def, 9000 + ENEMY_DEATH_FRAME_MS * 2, null, { deathStartMs: 9000 })).toMatchObject({ frame: 23, phase: 'death', cell: { col: 5, row: 3 } });
-    expect(enemyFrameAt(def, 9000 + ENEMY_DEATH_FRAME_MS * 100, null, { deathStartMs: 9000 })).toMatchObject({ frame: 23, phase: 'death' });
-    expect(enemyFrameRect(def, 9000 + ENEMY_DEATH_FRAME_MS, null, { deathStartMs: 9000 })).toMatchObject({ sx: 4 * 64, sy: 3 * 64, sw: 64, sh: 64 });
-    // The alternate battle entry shares the full 6x4 action sheet and all five clips; the 2-row sheet stays as a reference image.
+    expect(enemyHasPhaseClips(def)).toBe(false);
+    expect(enemyFrameRect(def, 0)).toMatchObject({ col: 0, row: 0, sx: 0, sy: 0, sw: 128, sh: 128, frame: 0, phase: 'idle' });
+    expect(enemyFrameRect(def, 9999, 9999)).toMatchObject({ col: 0, row: 0, frame: 0, phase: 'idle' });
     const battleSheet = runtime.enemies.moss_slime6_battle;
-    expect(battleSheet).toMatchObject({
-      src: '/assets/sprites/enemies-anim/moss_slime6-actions.png',
-      columns: 6, rows: 4, frameWidth: 64, frameHeight: 64, frameCount: 24,
-      idleFrames: IDLE6, moveFrames: MOVE6, attackFrames: ATTACK6, hurtFrames: HURT6, deathFrames: DEATH6,
-    });
-    expect(enemyFrameAt(battleSheet, 0)).toMatchObject({ phase: 'idle', cell: { col: 0, row: 0 } });
-    expect(enemyFrameAt(battleSheet, 1000, 1000)).toMatchObject({ phase: 'attack', cell: { col: 0, row: 2 } });
+    expect(battleSheet).toMatchObject({ src: '/assets/sprites/enemies-32.png', col: 0, row: 0, scale: 1.5 });
+    // The old Sprite Animator sheet stays only as an image reference.
     expect(art.assets['image.moss-slime6-battle']).toMatchObject({
       kind: 'image', path: '/assets/sprites/enemies-anim/moss_slime6-battle.png', columns: 6, rows: 2, frameCount: 12,
     });

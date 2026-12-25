@@ -65,6 +65,8 @@ export interface SpriteDef {
   anchor?: AnchorPoint;
   frameCount?: number;
   label?: string;
+  /** Logical draw multiplier (0.5 for 2x-resolution 32-bit sheets; default 1). */
+  scale?: number;
 }
 
 export interface PropTilesDef {
@@ -72,7 +74,8 @@ export interface PropTilesDef {
   columns: number;
   rows?: number;
   size: number;
-  tiles: Record<string, { index: number; col?: number; row?: number; frameWidth?: number; frameHeight?: number; anchor?: AnchorPoint; src?: string }>;
+  scale?: number;
+  tiles: Record<string, { index: number; col?: number; row?: number; frameWidth?: number; frameHeight?: number; anchor?: AnchorPoint; src?: string; scale?: number }>;
 }
 
 export interface EnemyFrameCell {
@@ -169,6 +172,7 @@ export interface PaletteDef {
 export interface Manifest {
   version: number;
   tileSize: number;
+  styleMode?: string;
   tilesets: Record<string, TilesetRuntimeDef>;
   backgrounds?: Record<string, BackgroundRuntimeDef>;
   sprites: Record<string, SpriteDef>;

@@ -54,6 +54,8 @@ export interface DuelRenderScene {
 export const VIEW_W = 480;
 export const VIEW_H = 320;
 export const TILE = 32;
+/** Internal canvas scale: the logical 480x320 layout is drawn to a 960x640 backing store. */
+export const PIXEL_SCALE = 2;
 
 /**
  * 3/4 top-down object tiles. They are drawn in the Y-sorted pass, not flat with the ground,
@@ -127,8 +129,8 @@ export class Renderer {
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
-    this.canvas.width = VIEW_W;
-    this.canvas.height = VIEW_H;
+    this.canvas.width = VIEW_W * PIXEL_SCALE;
+    this.canvas.height = VIEW_H * PIXEL_SCALE;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Canvas 2D is not available');
     this.ctx = ctx;
@@ -177,12 +179,15 @@ export class Renderer {
     const cols = m.props.columns || 8;
     const fw = def.frameWidth || size;
     const fh = def.frameHeight || size;
+    const sc = def.scale ?? m.props.scale ?? 1;
+    const dw = fw * sc;
+    const dh = fh * sc;
     const sx = (def.col ?? def.index % cols) * fw;
     const sy = (def.row ?? Math.floor(def.index / cols)) * fh;
     const anchor = def.anchor || { x: 0.5, y: 1 };
-    const destX = dx + 16 - anchor.x * fw;
-    const destY = dy + TILE - anchor.y * fh;
-    this.ctx.drawImage(img, sx, sy, fw, fh, Math.round(destX), Math.round(destY), fw, fh);
+    const destX = dx + 16 - anchor.x * dw;
+    const destY = dy + TILE - anchor.y * dh;
+    this.ctx.drawImage(img, sx, sy, fw, fh, Math.round(destX), Math.round(destY), dw, dh);
   }
 
   private drawCharacter(spriteId: string, dir: Dir, frame: number, px: number, py: number, alpha = 1): void {
@@ -192,8 +197,10 @@ export class Renderer {
     const img = this.image(def.src);
     if (!img) return;
     const frameRect = characterFrame(def, dir, frame);
-    const fw = frameRect.sw;
-    const fh = frameRect.sh;
+    // Source cell * scale = logical draw size (32x48 for both old 32x48 sheets and new 64x96 sheets).
+    const sc = def.scale ?? 1;
+    const fw = frameRect.sw * sc;
+    const fh = frameRect.sh * sc;
     const ctx = this.ctx;
     const anchor = def.anchor || { x: 0.5, y: 1 };
     const footX = px + 16;
@@ -228,7 +235,8 @@ export class Renderer {
     if (!img) return { w: 80, h: 80 };
     const cell = def.cell || 64;
     const rect = enemyFrameRect(def, time, attackStart, animOptions);
-    const size = cell * (def.scale ?? 1.5) * scaleMul;
+    const cellNorm = cell > 64 ? 64 / cell : 1;
+    const size = cell * (def.scale ?? 1.5) * scaleMul * cellNorm;
     // Old sheets (idle + attack only) keep the exact old bob and pose.
     const bob = rect.phase === 'attack' ? 0 : rect.phase === 'idle' ? Math.sin(time / 520 + cx * 0.05) * 2.2 : 0;
     let ox = 0;
@@ -268,6 +276,7 @@ export class Renderer {
     const { db, map, state, actors, camera, time } = input;
     const ctx = this.ctx;
     const m = db.manifest;
+    ctx.setTransform(PIXEL_SCALE, 0, 0, PIXEL_SCALE, 0, 0);
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, VIEW_W, VIEW_H);
     ctx.fillStyle = paletteOutline(m.palette);
@@ -1019,6 +1028,7 @@ export class Renderer {
     effects?: BattleFxSpec[] | null,
   ): Array<{ uid: string; x: number; y: number; w: number; h: number }> {
     const ctx = this.ctx;
+    ctx.setTransform(PIXEL_SCALE, 0, 0, PIXEL_SCALE, 0, 0);
     ctx.imageSmoothingEnabled = false;
     const W = VIEW_W, H = VIEW_H;
     const m = db.manifest;
@@ -1105,12 +1115,15 @@ export class Renderer {
       const img = sdef ? this.image(sdef.src) : null;
       if (sdef && img) {
         const fr = characterFrame(sdef, p.dir, p.frame);
-        const destX = footX - fr.sw / 2;
-        const destY = footY - fr.sh + 2 + p.bobY;
+        const sc = sdef.scale ?? 1;
+        const dw = fr.sw * sc;
+        const dh = fr.sh * sc;
+        const destX = footX - dw / 2;
+        const destY = footY - dh + 2 + p.bobY;
         ctx.save();
         ctx.globalAlpha = p.alpha;
         ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(img, fr.sx, fr.sy, fr.sw, fr.sh, Math.round(destX), Math.round(destY), fr.sw, fr.sh);
+        ctx.drawImage(img, fr.sx, fr.sy, fr.sw, fr.sh, Math.round(destX), Math.round(destY), dw, dh);
         ctx.restore();
       }
       anchors.set(p.id, { x: footX, y: footY - 24 + p.bobY, w: 32, h: 48, side: 'party' });
@@ -1536,6 +1549,7 @@ export class Renderer {
    */
   renderDuel(db: GameDb, scene: DuelRenderScene, time: number): void {
     const ctx = this.ctx;
+    ctx.setTransform(PIXEL_SCALE, 0, 0, PIXEL_SCALE, 0, 0);
     ctx.imageSmoothingEnabled = false;
     const W = VIEW_W;
     const H = VIEW_H;

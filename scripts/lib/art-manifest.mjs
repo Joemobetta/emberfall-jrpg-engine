@@ -278,6 +278,9 @@ export function buildRuntimeManifest(art, palette = null) {
         };
         if (Array.isArray(def.idleColumns) && def.idleColumns.length) sprites[key].idleColumns = [...def.idleColumns];
         if (Array.isArray(def.talkColumns) && def.talkColumns.length) sprites[key].talkColumns = [...def.talkColumns];
+        // Optional logical draw multiplier: 0.5 for 2x-resolution 32-bit sheets whose
+        // larger source cells should cover the same logical map footprint.
+        if (typeof def.scale === 'number' && def.scale > 0) sprites[key].scale = def.scale;
         break;
       }
       case 'portrait':
@@ -290,6 +293,7 @@ export function buildRuntimeManifest(art, palette = null) {
         propTiles[key] = {
           index: row * columns + col, col, row,
           frameWidth: def.frameWidth, frameHeight: def.frameHeight, anchor, src: def.path,
+          scale: typeof def.scale === 'number' && def.scale > 0 ? def.scale : 1,
         };
         if (!propPrimary) propPrimary = def;
         break;
@@ -333,6 +337,7 @@ export function buildRuntimeManifest(art, palette = null) {
   const out = {
     version: 2,
     tileSize: art?.tileSize || 32,
+    styleMode: art?.styleMode || 'pixel',
     tilesets,
     backgrounds,
     sprites,
@@ -344,6 +349,7 @@ export function buildRuntimeManifest(art, palette = null) {
           columns: propPrimary.columns || 8,
           rows: propPrimary.rows || 2,
           size: propPrimary.frameWidth || 32,
+          scale: typeof propPrimary.scale === 'number' && propPrimary.scale > 0 ? propPrimary.scale : 1,
           tiles: propTiles,
         }
       : { src: '', columns: 8, rows: 2, size: 32, tiles: {} },
