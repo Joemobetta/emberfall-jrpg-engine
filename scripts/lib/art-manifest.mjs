@@ -263,6 +263,8 @@ export function buildRuntimeManifest(art, palette = null) {
           animFrames: Array.isArray(def.animFrames) && def.animFrames.length ? def.animFrames : Array.from({ length: columns }, (_, i) => i),
           anchor, label: def.label || key,
         };
+        if (Array.isArray(def.idleColumns) && def.idleColumns.length) sprites[key].idleColumns = [...def.idleColumns];
+        if (Array.isArray(def.talkColumns) && def.talkColumns.length) sprites[key].talkColumns = [...def.talkColumns];
         break;
       }
       case 'portrait':
@@ -301,6 +303,9 @@ export function buildRuntimeManifest(art, palette = null) {
         if (Array.isArray(def.frames)) out.frames = def.frames.map((c) => ({ col: c.col, row: c.row }));
         if (Array.isArray(def.idleFrames)) out.idleFrames = [...def.idleFrames];
         if (Array.isArray(def.attackFrames)) out.attackFrames = [...def.attackFrames];
+        if (Array.isArray(def.moveFrames)) out.moveFrames = [...def.moveFrames];
+        if (Array.isArray(def.hurtFrames)) out.hurtFrames = [...def.hurtFrames];
+        if (Array.isArray(def.deathFrames)) out.deathFrames = [...def.deathFrames];
         if (typeof def.tier === 'string') out.tier = def.tier;
         enemies[key] = out;
         break;
@@ -429,6 +434,13 @@ export function checkArtManifest(art, { assetsDir, file = 'art-manifest.json' } 
       if (a.animFrames && (!Array.isArray(a.animFrames) || a.animFrames.some((n) => !Number.isInteger(n) || n < 0 || n >= Number(a.columns || 4)))) {
         err(`${f}.animFrames`, 'animFrames must be column indices inside the sheet.');
       }
+      for (const fieldName of ['idleColumns', 'talkColumns']) {
+        const list = a[fieldName];
+        if (list === undefined) continue;
+        if (!Array.isArray(list) || !list.length || list.some((n) => !Number.isInteger(n) || n < 0 || n >= Number(a.columns || 4))) {
+          err(`${f}.${fieldName}`, `${fieldName} must be a non-empty list of column indices inside the sheet.`);
+        }
+      }
     }
     if (a.kind === 'enemy') {
       const colsN = Number(a.columns) || 0;
@@ -452,7 +464,7 @@ export function checkArtManifest(art, { assetsDir, file = 'art-manifest.json' } 
           }
           if (row < 0 || row >= rowsN) err(`${f}.row`, `Frame row ${row} is outside the ${colsN}x${rowsN} grid.`);
         }
-        for (const [fieldName, list] of [['idleFrames', a.idleFrames], ['attackFrames', a.attackFrames]]) {
+        for (const [fieldName, list] of [['idleFrames', a.idleFrames], ['attackFrames', a.attackFrames], ['moveFrames', a.moveFrames], ['hurtFrames', a.hurtFrames], ['deathFrames', a.deathFrames]]) {
           if (list === undefined) continue;
           if (!Array.isArray(list) || !list.length || list.some((n) => !Number.isInteger(n) || n < 0 || n >= count)) {
             err(`${f}.${fieldName}`, `${fieldName} must be a non-empty list of frame indices between 0 and ${count - 1}.`);

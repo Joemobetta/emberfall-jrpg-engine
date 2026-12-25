@@ -20,6 +20,7 @@ import {
   DEFAULT_OUT_DIR,
   DEFAULT_ENV_FILE,
   DEFAULT_PALETTE_FILE,
+  REPO_ROOT,
   findModel,
   buildPrompt,
   buildModelPayload,
@@ -31,13 +32,23 @@ import {
   renderEntry,
   writeContactSheet,
 } from './lib/core.mjs';
+import { decodePng } from './lib/png.mjs';
+import { decodeImage } from './lib/image.mjs';
+import {
+  buildAnimation,
+  writeAnimationFiles,
+  listEngineSprites,
+} from './lib/anim.mjs';
 
 const HOST = '127.0.0.1';
 const PORT = 8790;
 const STUDIO_HTML = path.join(SCRIPT_DIR, 'studio.html');
 const ICON_PNG = path.join(SCRIPT_DIR, 'icon.png');
 const MAX_BODY_BYTES = 1_000_000;
+const MAX_ANIM_BODY_BYTES = 8_000_000;
 const MAX_BATCH_LINES = 64;
+const DEFAULT_MANIFEST_FILE = path.join(REPO_ROOT, 'data', 'art-manifest.json');
+const DEFAULT_ASSETS_DIR = path.join(REPO_ROOT, 'public', 'assets');
 
 class HttpError extends Error {
   constructor(status, message, extra = {}) {
@@ -220,7 +231,7 @@ function sendText(res, status, text, contentType = 'text/plain; charset=utf-8') 
   res.end(text);
 }
 
-function readJsonBody(req) {
+function readJsonBody(req, maxBytes = MAX_BODY_BYTES) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let total = 0;
@@ -228,7 +239,7 @@ function readJsonBody(req) {
     req.on('data', (chunk) => {
       if (done) return;
       total += chunk.length;
-      if (total > MAX_BODY_BYTES) {
+      if (total > maxBytes) {
         done = true;
         reject(new HttpError(413, 'Request body is too large.'));
         req.resume();
@@ -285,6 +296,65 @@ function urlFor(outDir, filePath) {
   return `/out/${rel}${stamp}`;
 }
 
+function pngSize(file) {
+  try {
+    const fd = fs.openSync(file, 'r');
+    const buf = Buffer.alloc(24);
+    fs.readSync(fd, buf, 0, 24, 0);
+    fs.closeSync(fd);
+    if (buf.readUInt32BE(0) !== 0x89504e47) return null;
+    return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+  } catch {
+    return null;
+  }
+}
+
+/** Normalise the source part of an /api/anim/build body into { image, name, info, sheet, kindHint }. */
+export function resolveAnimSource(body, { outDir, engineList = [] }) {
+  const src = body.source;
+  if (!src || typeof src !== 'object' || Array.isArray(src)) {
+    throw new HttpError(400, 'Choose an animation source: a Studio output, an engine sprite, or an uploaded PNG.');
+  }
+  if (src.type === 'engine') {
+    const id = String(src.id ?? src.key ?? '');
+    const hit = engineList.find((s) => s.id === id || s.key === id);
+    if (!hit) throw new HttpError(400, `Unknown engine sprite ${JSON.stringify(id)}. Use GET /api/anim/sources for the list.`);
+    const autoSheet = hit.kind === 'enemy' || (hit.kind === 'sprite' && hit.rows === 4) ? { cols: hit.columns, rows: hit.rows } : null;
+    return {
+      image: decodePng(fs.readFileSync(hit.file)),
+      name: hit.key,
+      info: { type: 'engine', id: hit.id, path: hit.path },
+      sheet: autoSheet,
+      kindHint: hit.kind === 'enemy' ? 'enemy' : 'character',
+    };
+  }
+  if (src.type === 'out') {
+    if (typeof src.name !== 'string' || !src.name.trim()) throw new HttpError(400, 'The Studio output source needs a name.');
+    let name;
+    try { name = sanitizeName(src.name); } catch (err) { throw new HttpError(400, err.message); }
+    const file = path.join(outDir, `${name}.png`);
+    if (!path.resolve(file).startsWith(path.resolve(outDir) + path.sep) || !fs.existsSync(file)) {
+      throw new HttpError(400, `No Studio output named "${name}" was found in ${outDir}.`);
+    }
+    return { image: decodePng(fs.readFileSync(file)), name, info: { type: 'out', name, file: `${name}.png` }, sheet: null, kindHint: null };
+  }
+  if (src.type === 'upload') {
+    let b64 = typeof src.data === 'string' ? src.data : typeof src.base64 === 'string' ? src.base64 : '';
+    if (!b64) throw new HttpError(400, 'The uploaded image is empty.');
+    const m = /^data:[^;]+;base64,(.*)$/s.exec(b64);
+    if (m) b64 = m[1];
+    const bytes = Buffer.from(b64.replace(/\s+/g, ''), 'base64');
+    if (bytes.length === 0) throw new HttpError(400, 'The uploaded image is empty.');
+    let image;
+    try { image = decodeImage(bytes); } catch (err) { throw new HttpError(400, `Could not read the uploaded image: ${err.message}`); }
+    const rawName = src.filename ? path.basename(String(src.filename)).replace(/\.[^.]+$/, '') : 'sprite';
+    let name = 'sprite';
+    try { name = sanitizeName(rawName || 'sprite'); } catch { name = 'sprite'; }
+    return { image, name, info: { type: 'upload', filename: String(src.filename || '') }, sheet: null, kindHint: null };
+  }
+  throw new HttpError(400, 'Unknown animation source type. Use engine, out or upload.');
+}
+
 /**
  * Create the Sprite Studio HTTP server without starting it.
  * Options allow tests to use a temp output folder, env file and fetch stub.
@@ -293,6 +363,8 @@ export function createStudioServer(options = {}) {
   const outDir = path.resolve(options.outDir ?? DEFAULT_OUT_DIR);
   const envFile = path.resolve(options.envFile ?? DEFAULT_ENV_FILE);
   const palettePath = path.resolve(options.palettePath ?? DEFAULT_PALETTE_FILE);
+  const manifestPath = path.resolve(options.manifestPath ?? DEFAULT_MANIFEST_FILE);
+  const engineAssetsDir = path.resolve(options.engineAssetsDir ?? DEFAULT_ASSETS_DIR);
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
   const openFolder = options.openFolder ?? defaultOpenFolder;
   const quiet = options.quiet === true;
@@ -440,6 +512,107 @@ export function createStudioServer(options = {}) {
     });
   }
 
+  function animSourcesPayload() {
+    const outputs = [];
+    let names = [];
+    try { names = fs.readdirSync(outDir); } catch { names = []; }
+    for (const f of names) {
+      if (!f.toLowerCase().endsWith('.png') || f === 'contact-sheet.png') continue;
+      const abs = path.join(outDir, f);
+      const size = pngSize(abs);
+      if (!size) continue;
+      outputs.push({ name: f.slice(0, -4), url: urlFor(outDir, abs), width: size.width, height: size.height });
+    }
+    outputs.sort((a, b) => a.name.localeCompare(b.name));
+    const engine = listEngineSprites({ manifestPath, assetsDir: engineAssetsDir }).map((s) => ({
+      id: s.id, key: s.key, label: s.label, path: s.path, kind: s.kind,
+      columns: s.columns, rows: s.rows, frameWidth: s.frameWidth, frameHeight: s.frameHeight,
+      width: s.width, height: s.height,
+    }));
+    return { ok: true, outputs, engine, kinds: ['character', 'npc', 'enemy'], defaults: { frames: 4, fps: 8, facing: 'down', shadow: false } };
+  }
+
+  function parseSheet(value) {
+    if (value === undefined || value === null || value === false || value === '') return null;
+    if (typeof value === 'string') {
+      const m = /^(\d+)\s*[xX]\s*(\d+)$/.exec(value.trim());
+      if (!m) throw new HttpError(400, `Sheet grid must look like 4x4 (got ${JSON.stringify(value)}).`);
+      return { cols: toInteger(m[1], 'Sheet columns', 1, 16), rows: toInteger(m[2], 'Sheet rows', 1, 16) };
+    }
+    if (typeof value === 'object' && !Array.isArray(value)) {
+      return { cols: toInteger(value.cols, 'Sheet columns', 1, 16), rows: toInteger(value.rows, 'Sheet rows', 1, 16) };
+    }
+    throw new HttpError(400, 'Sheet grid must be {cols, rows} or a string like "4x4".');
+  }
+
+  async function handleAnimBuild(req, res) {
+    const body = await readJsonBody(req, MAX_ANIM_BODY_BYTES);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Request body must be a JSON object.');
+    const engineList = listEngineSprites({ manifestPath, assetsDir: engineAssetsDir });
+    const src = resolveAnimSource(body, { outDir, engineList });
+    const kind = body.kind === undefined || body.kind === null || body.kind === '' ? (src.kindHint || 'character') : body.kind;
+    if (!['character', 'npc', 'enemy'].includes(kind)) throw new HttpError(400, `Unknown animation kind ${JSON.stringify(kind)}. Use character, npc or enemy.`);
+    const defaultFrames = 4;
+    const rawFrames = body.frames === undefined || body.frames === null || body.frames === '' ? defaultFrames : body.frames;
+    const frames = Number(rawFrames);
+    const allowedFrames = kind === 'enemy' ? [4, 6, 8] : [4, 8];
+    if (!Number.isInteger(frames) || !allowedFrames.includes(frames)) {
+      throw new HttpError(400, `${kind === 'enemy' ? 'Enemy animations' : 'Character and NPC walks'} need ${allowedFrames.slice(0, -1).join(', ')} or ${allowedFrames[allowedFrames.length - 1]} frames per row (got ${JSON.stringify(rawFrames)}).`);
+    }
+    const facing = body.facing === undefined || body.facing === null || body.facing === '' ? 'down' : body.facing;
+    if (!['down', 'left', 'right', 'up'].includes(facing)) throw new HttpError(400, `Unknown facing ${JSON.stringify(facing)}. Use down, left, right or up.`);
+    const sheet = body.sheet === undefined ? parseSheet(src.sheet) : parseSheet(body.sheet);
+    const fps = body.fps === undefined || body.fps === null || body.fps === '' ? null : toInteger(body.fps, 'FPS', 1, 30);
+    const clip = body.clip === undefined || body.clip === null || body.clip === '' ? null : String(body.clip);
+    const rig = body.rig && typeof body.rig === 'object' && !Array.isArray(body.rig) ? body.rig : {};
+    let name;
+    try { name = sanitizeName(body.name || src.name || 'anim'); } catch (err) { throw new HttpError(400, err.message); }
+    let built;
+    try {
+      built = buildAnimation({ image: src.image, kind, frames, facing, sheet, shadow: body.shadow === true, name, palettePath, rig });
+    } catch (err) {
+      throw new HttpError(400, err.message);
+    }
+    let written;
+    try {
+      written = writeAnimationFiles(built, { outDir, palettePath, fps, previewClip: clip, sourceInfo: src.info });
+    } catch (err) {
+      throw new HttpError(400, err.message);
+    }
+    const u = (p) => urlFor(outDir, p);
+    sendJson(res, 200, {
+      ok: true,
+      name: built.name,
+      kind: built.kind,
+      framesPerRow: built.framesPerRow,
+      cellWidth: built.cellWidth,
+      cellHeight: built.cellHeight,
+      columns: built.columns,
+      rows: built.rows,
+      sheets: written.sheets.map((sh) => ({ key: sh.key, label: sh.label, file: path.basename(sh.file), width: sh.width, height: sh.height, url: u(sh.file) })),
+      manifest: built.manifest,
+      manifests: built.manifests || null,
+      manifestKey: built.manifestKey,
+      derived: built.derived || [],
+      palette: written.paletteColours,
+      clips: written.clips.map((c) => ({
+        id: c.id, label: c.label, row: c.row, fps: c.fps, loop: c.loop,
+        frames: c.frames.map(u), frameIndexes: c.frameIndexes,
+      })),
+      preview: {
+        clip: written.preview.clip,
+        label: written.preview.label,
+        fps: written.preview.fps,
+        frameCount: written.preview.frameCount,
+        gif: u(written.preview.gif),
+        apng: u(written.preview.apng),
+        contactSheet: u(written.contactSheet),
+      },
+      json: u(written.json),
+      dir: path.dirname(written.json),
+    });
+  }
+
   function handleOutFile(res, pathname) {
     let relRaw;
     try {
@@ -455,7 +628,12 @@ export function createStudioServer(options = {}) {
       return;
     }
     const ext = path.extname(resolved).toLowerCase();
-    const types = { '.png': 'image/png', '.json': 'application/json; charset=utf-8' };
+    const types = {
+      '.png': 'image/png',
+      '.gif': 'image/gif',
+      '.apng': 'image/apng',
+      '.json': 'application/json; charset=utf-8',
+    };
     if (!types[ext]) {
       sendJson(res, 404, { ok: false, error: 'Not found.' });
       return;
@@ -496,6 +674,16 @@ export function createStudioServer(options = {}) {
       if (pathname === '/api/generate') {
         if (method !== 'POST') return sendJson(res, 405, { ok: false, error: 'Use POST for /api/generate.' });
         await handleGenerate(req, res);
+        return;
+      }
+      if (pathname === '/api/anim/sources') {
+        if (method !== 'GET') return sendJson(res, 405, { ok: false, error: 'Use GET for /api/anim/sources.' });
+        sendJson(res, 200, animSourcesPayload());
+        return;
+      }
+      if (pathname === '/api/anim/build') {
+        if (method !== 'POST') return sendJson(res, 405, { ok: false, error: 'Use POST for /api/anim/build.' });
+        await handleAnimBuild(req, res);
         return;
       }
       if (pathname === '/api/open-folder') {

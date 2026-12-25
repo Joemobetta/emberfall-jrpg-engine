@@ -169,6 +169,53 @@
       .result-name { font-weight: 600; color: var(--gold-bright); overflow-wrap: anywhere; }
       .result-meta { color: var(--dim); font-size: 11.5px; margin: 2px 0 6px; }
       .result-links { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; }
+      /* Sprite Animator */
+      .animator-card { margin-top: 16px; }
+      .animator-grid { display: grid; grid-template-columns: minmax(280px, 370px) minmax(0, 1fr); gap: 18px; align-items: start; }
+      @media (max-width: 920px) { .animator-grid { grid-template-columns: 1fr; } }
+      .anim-controls { display: grid; gap: 0 10px; grid-template-columns: 1fr 1fr; }
+      .anim-controls .field.wide { grid-column: 1 / -1; }
+      .anim-controls .field > span { line-height: 1.25; }
+      .anim-stage-row { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+      .anim-stage-wrap {
+        background-color: #15122b;
+        background-image:
+          linear-gradient(45deg, rgba(255, 255, 255, 0.05) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.05) 75%),
+          linear-gradient(45deg, rgba(255, 255, 255, 0.05) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.05) 75%);
+        background-size: 16px 16px;
+        background-position: 0 0, 8px 8px;
+        border: 1px solid var(--line-soft);
+        border-radius: 10px;
+        padding: 10px;
+        line-height: 0;
+      }
+      #animStage { display: block; image-rendering: pixelated; }
+      .anim-side { display: grid; gap: 10px; min-width: 190px; flex: 1 1 220px; align-content: start; }
+      .transport { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+      .frame-label { color: var(--muted); font-size: 12px; font-family: var(--mono); }
+      .anim-strip { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; min-height: 8px; }
+      button.anim-thumb { padding: 2px; border-radius: 6px; border: 1px solid var(--line-soft); background: var(--bg-2); cursor: pointer; line-height: 0; font-weight: 400; }
+      button.anim-thumb.active { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+      .anim-thumb img { image-rendering: pixelated; display: block; }
+      .anim-links { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+      .anim-links:empty { display: none; }
+      .anim-sheet-preview {
+        margin-top: 14px;
+        background-color: #15122b;
+        background-image:
+          linear-gradient(45deg, rgba(255, 255, 255, 0.05) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.05) 75%),
+          linear-gradient(45deg, rgba(255, 255, 255, 0.05) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.05) 75%);
+        background-size: 16px 16px;
+        background-position: 0 0, 8px 8px;
+        border: 1px solid var(--line-soft);
+        border-radius: 10px;
+        padding: 10px;
+        overflow: auto;
+      }
+      .anim-sheet-preview img { image-rendering: pixelated; display: block; max-width: 100%; height: auto; }
+      .anim-manifest { margin-top: 10px; }
+      .anim-manifest pre { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--mono); font-size: 11.5px; color: #d9d2f2; max-height: 220px; overflow: auto; background: var(--bg-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+
       footer { margin-top: 18px; color: var(--dim); font-size: 12px; text-align: center; }
     </style>
   </head>
@@ -277,6 +324,80 @@
           </div>
         </section>
       </main>
+
+
+      <section class="card animator-card" id="animator">
+        <div class="results-head">
+          <h2>Sprite Animator</h2>
+          <span class="hint" style="margin:0">No token, no GPU. Works offline on one still or an existing sheet.</span>
+        </div>
+        <p class="hint">Pick a Studio result, an engine sprite, or upload a PNG. Build frames, check the loop with onion skin, then download the engine sheet, GIF/APNG preview and contact sheet. Files go to <code>out/anim/&lt;name&gt;/</code>.</p>
+        <div class="animator-grid">
+          <div>
+            <div class="anim-controls">
+              <label class="field wide" for="animSource"><span>Source</span><select id="animSource"></select></label>
+              <label class="field wide" for="animFile"><span>…or upload a still / sheet (PNG)</span><input id="animFile" type="file" accept="image/png" /></label>
+              <label class="field" for="animKind"><span>Kind</span>
+                <select id="animKind">
+                  <option value="character">Character — 4-direction walk</option>
+                  <option value="npc">NPC — walk, idle, talk</option>
+                  <option value="enemy">Enemy — idle, move, attack, hurt, death</option>
+                </select>
+              </label>
+              <label class="field" for="animFrames"><span>Frames per row</span>
+                <select id="animFrames"><option value="4" selected>4 frames</option><option value="6">6 frames</option><option value="8">8 frames</option></select>
+              </label>
+              <label class="field" for="animName"><span>Output name</span><input id="animName" type="text" placeholder="sprite" /></label>
+              <label class="field" for="animFacing"><span>Still faces (single still)</span>
+                <select id="animFacing"><option value="down">Down</option><option value="left">Left</option><option value="right">Right</option><option value="up">Up</option></select>
+              </label>
+              <label class="field" for="animFps"><span>Preview FPS (1–30)</span><input id="animFps" type="number" min="1" max="30" value="8" /></label>
+              <label class="field" for="animClip"><span>Clip</span><select id="animClip"></select></label>
+              <div class="field wide">
+                <span>Source grid (tick when the source is an existing sheet)</span>
+                <div class="check-row">
+                  <label class="check"><input id="animSheetOn" type="checkbox" /> Sheet grid</label>
+                  <label class="field inline" for="animCols"><span>Cols</span><input id="animCols" type="number" min="1" max="16" value="4" /></label>
+                  <label class="field inline" for="animRows"><span>Rows</span><input id="animRows" type="number" min="1" max="16" value="4" /></label>
+                </div>
+              </div>
+              <div class="field wide">
+                <div class="check-row">
+                  <label class="check"><input id="animShadow" type="checkbox" /> Ground shadow (dither)</label>
+                  <label class="check"><input id="animOnion" type="checkbox" checked /> Onion skin (prev red, next blue)</label>
+                </div>
+              </div>
+            </div>
+            <div class="actions" style="margin-top:4px">
+              <button id="animBuildBtn" class="primary" type="button"><span class="spinner"></span><span class="btn-label">Build &amp; preview</span></button>
+            </div>
+            <p class="hint" id="animSourceInfo" style="margin-top:8px"></p>
+          </div>
+          <div>
+            <div class="anim-stage-row">
+              <div class="anim-stage-wrap"><canvas id="animStage" width="32" height="48"></canvas></div>
+              <div class="anim-side">
+                <div class="transport">
+                  <button id="animPlayBtn" class="secondary small-btn" type="button">Pause</button>
+                  <button id="animPrevBtn" class="secondary small-btn" type="button">◀ Prev</button>
+                  <button id="animNextBtn" class="secondary small-btn" type="button">Next ▶</button>
+                  <span id="animFrameLabel" class="frame-label">no clip yet</span>
+                </div>
+                <div id="animMeta" class="hint" style="margin:0"></div>
+                <div class="anim-links" id="animLinks"></div>
+              </div>
+            </div>
+            <div id="animStrip" class="anim-strip"></div>
+            <details class="anim-manifest" id="animManifestBox" hidden>
+              <summary class="hint" style="cursor:pointer">Engine manifest fields (paste into data/art-manifest.json)</summary>
+              <pre id="animManifest"></pre>
+            </details>
+            <div class="anim-sheet-preview" id="animSheetWrap" hidden>
+              <img id="animSheetImg" alt="Exported sprite sheet" />
+            </div>
+          </div>
+        </div>
+      </section>
 
       <footer>Each image uses a small amount of Workers AI credit (Neurons). Workers AI includes 10,000 free Neurons a day. Dry-run costs nothing.</footer>
     </div>
@@ -431,6 +552,23 @@
             links.appendChild(jsonLink);
           }
           body.appendChild(links);
+
+          var animBtn = document.createElement('button');
+          animBtn.type = 'button';
+          animBtn.className = 'secondary small-btn';
+          animBtn.style.marginTop = '8px';
+          animBtn.textContent = 'Animate';
+          animBtn.title = 'Open this image in the Sprite Animator below';
+          animBtn.addEventListener('click', async function () {
+            anim.upload = null;
+            await loadAnimSources('out:' + image.name);
+            $('animSource').value = 'out:' + image.name;
+            anim.sourceValue = 'out:' + image.name;
+            setAnimDefaultsFromOption();
+            $('animator').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            buildAnimator();
+          });
+          body.appendChild(animBtn);
           card.appendChild(body);
           return card;
         }
@@ -495,6 +633,7 @@
               }
               setStatus('Saved ' + data.images.length + ' image' + (data.images.length === 1 ? '' : 's') + ' to ' + data.outDir + '.');
               loadStatus();
+              loadAnimSources();
             }
           } catch (err) {
             setError(err.message);
@@ -518,6 +657,402 @@
             setError(err.message);
           }
         });
+
+        // ------------------------------------------------------------------
+        // Sprite Animator (offline, works without credentials)
+        // ------------------------------------------------------------------
+        var anim = { sources: null, upload: null, built: null, clip: null, clipIndex: 0, images: [], frameIndex: 0, playing: false, lastTs: 0, acc: 0, busy: false, fpsTouched: false, cache: {}, tintCache: {}, thumbEls: [], sourceValue: '' };
+
+        function animMsg(text) { $('animSourceInfo').textContent = text || ''; }
+
+        function refreshFramesOptions() {
+          var kind = $('animKind').value;
+          var sel = $('animFrames');
+          var cur = sel.value;
+          var allowed = kind === 'enemy' ? ['4', '6', '8'] : ['4', '8'];
+          sel.textContent = '';
+          allowed.forEach(function (v) { var o = document.createElement('option'); o.value = v; o.textContent = v + ' frames'; sel.appendChild(o); });
+          sel.value = allowed.indexOf(cur) >= 0 ? cur : '4';
+          $('animFacing').disabled = $('animSheetOn').checked;
+        }
+
+        function setAnimDefaultsFromOption() {
+          var sel = $('animSource');
+          var opt = sel.options[sel.selectedIndex];
+          var v = sel.value || '';
+          $('animClip').textContent = '';
+          if (v.indexOf('engine:') === 0 && opt) {
+            var kind = opt.dataset.kind || 'sprite';
+            $('animKind').value = kind === 'enemy' ? 'enemy' : 'character';
+            $('animSheetOn').checked = true;
+            $('animCols').value = opt.dataset.cols || '4';
+            $('animRows').value = opt.dataset.rows || '4';
+            $('animName').value = v.slice(7).replace(/^[^.]+\./, '');
+            animMsg(opt.textContent + ' — grid ' + $('animCols').value + '×' + $('animRows').value + ' from the manifest. Untick "Sheet grid" to animate one cell as a still.');
+          } else if (v.indexOf('out:') === 0) {
+            $('animName').value = v.slice(4);
+            $('animSheetOn').checked = false;
+            animMsg('Studio result "' + v.slice(4) + '". A 64×64 result works well as Enemy; a 32×48 cut-out works as Character or NPC.');
+          } else if (v.indexOf('upload:') === 0 && anim.upload) {
+            $('animName').value = anim.upload.name;
+            $('animSheetOn').checked = false;
+            animMsg('Uploaded ' + anim.upload.filename + ' (' + anim.upload.width + '×' + anim.upload.height + '). Tick "Sheet grid" if it is an existing sheet.');
+          }
+          refreshFramesOptions();
+        }
+
+        async function loadAnimSources(preferred) {
+          try {
+            var sel = $('animSource');
+            var keep = preferred || anim.sourceValue || sel.value;
+            var data = await api('/api/anim/sources');
+            anim.sources = data;
+            sel.textContent = '';
+            var og1 = document.createElement('optgroup');
+            og1.label = 'Studio results (' + data.outputs.length + ')';
+            data.outputs.forEach(function (o) {
+              var opt = document.createElement('option');
+              opt.value = 'out:' + o.name;
+              opt.textContent = o.name + ' — ' + o.width + '×' + o.height;
+              og1.appendChild(opt);
+            });
+            sel.appendChild(og1);
+            var og2 = document.createElement('optgroup');
+            og2.label = 'Engine sprites';
+            data.engine.forEach(function (sp) {
+              var opt = document.createElement('option');
+              opt.value = 'engine:' + sp.id;
+              opt.dataset.kind = sp.kind;
+              opt.dataset.cols = String(sp.columns || 1);
+              opt.dataset.rows = String(sp.rows || 1);
+              opt.textContent = sp.label + ' — ' + sp.path.replace('/assets/sprites/', '') + ' (' + sp.width + '×' + sp.height + ')';
+              og2.appendChild(opt);
+            });
+            sel.appendChild(og2);
+            if (anim.upload) {
+              var og3 = document.createElement('optgroup');
+              og3.label = 'Uploaded';
+              var ou = document.createElement('option');
+              ou.value = 'upload:' + anim.upload.filename;
+              ou.textContent = anim.upload.filename + ' — ' + anim.upload.width + '×' + anim.upload.height;
+              og3.appendChild(ou);
+              sel.appendChild(og3);
+            }
+            var options = Array.prototype.slice.call(sel.options);
+            var pick = options.find(function (o) { return o.value === keep; })
+              || options.find(function (o) { return o.value.indexOf('out:') === 0; })
+              || options.find(function (o) { return o.value === 'engine:sprite.rin'; })
+              || options[0];
+            if (pick) {
+              sel.value = pick.value;
+              anim.sourceValue = pick.value;
+              setAnimDefaultsFromOption();
+            }
+          } catch (err) {
+            setError('Could not load animator sources: ' + err.message);
+          }
+        }
+
+        function setAnimBusy(state) {
+          anim.busy = state;
+          var b = $('animBuildBtn');
+          b.disabled = state;
+          if (state) b.classList.add('busy'); else b.classList.remove('busy');
+        }
+
+        function animSourcePayload() {
+          var v = $('animSource').value || '';
+          if (v.indexOf('upload:') === 0 && anim.upload) return { type: 'upload', data: anim.upload.data, filename: anim.upload.filename };
+          if (v.indexOf('out:') === 0) return { type: 'out', name: v.slice(4) };
+          if (v.indexOf('engine:') === 0) return { type: 'engine', id: v.slice(7) };
+          return null;
+        }
+
+        function loadAnimImage(url) {
+          if (anim.cache[url]) return anim.cache[url];
+          anim.cache[url] = new Promise(function (resolve, reject) {
+            var img = new Image();
+            img.onload = function () { resolve(img); };
+            img.onerror = function () { reject(new Error('Could not load frame ' + url)); };
+            img.src = url;
+          });
+          return anim.cache[url];
+        }
+
+        function sizeAnimStage() {
+          var c = $('animStage');
+          var cw = anim.built.cellWidth, ch = anim.built.cellHeight;
+          c.width = cw; c.height = ch;
+          var zoom = cw >= 64 ? 3 : 6;
+          c.style.width = (cw * zoom) + 'px';
+          c.style.height = (ch * zoom) + 'px';
+        }
+
+        function tintedFrame(img, color) {
+          var key = (img.src || '') + '|' + color;
+          if (anim.tintCache[key]) return anim.tintCache[key];
+          var cv = document.createElement('canvas');
+          cv.width = img.naturalWidth || img.width;
+          cv.height = img.naturalHeight || img.height;
+          var c = cv.getContext('2d');
+          c.imageSmoothingEnabled = false;
+          c.drawImage(img, 0, 0);
+          c.globalCompositeOperation = 'source-atop';
+          c.fillStyle = color;
+          c.fillRect(0, 0, cv.width, cv.height);
+          anim.tintCache[key] = cv;
+          return cv;
+        }
+
+        function drawAnimStage() {
+          if (!anim.built || !anim.images.length) return;
+          var c = $('animStage');
+          var ctx = c.getContext('2d');
+          ctx.imageSmoothingEnabled = false;
+          ctx.clearRect(0, 0, c.width, c.height);
+          var n = anim.images.length, i = anim.frameIndex;
+          if ($('animOnion').checked && n > 1) {
+            var pi = i > 0 ? i - 1 : (anim.clip.loop ? n - 1 : -1);
+            var ni = i < n - 1 ? i + 1 : (anim.clip.loop ? 0 : -1);
+            ctx.globalAlpha = 0.75;
+            if (pi >= 0) ctx.drawImage(tintedFrame(anim.images[pi], 'rgba(255, 70, 85, 0.62)'), 0, 0);
+            if (ni >= 0) ctx.drawImage(tintedFrame(anim.images[ni], 'rgba(70, 130, 255, 0.62)'), 0, 0);
+            ctx.globalAlpha = 1;
+          }
+          ctx.drawImage(anim.images[i], 0, 0);
+        }
+
+        function updateAnimFrameUI() {
+          if (!anim.built || !anim.clip) return;
+          var n = anim.images.length;
+          $('animFrameLabel').textContent = 'frame ' + (anim.frameIndex + 1) + ' / ' + n + (anim.clip.loop ? ' · loop' : ' · once');
+          anim.thumbEls.forEach(function (el, idx) { el.classList.toggle('active', idx === anim.frameIndex); });
+          $('animPlayBtn').textContent = anim.playing ? 'Pause' : 'Play';
+        }
+
+        function buildAnimStrip() {
+          var strip = $('animStrip');
+          strip.textContent = '';
+          anim.thumbEls = [];
+          var w = anim.built.cellWidth * 2;
+          anim.clip.frames.forEach(function (url, i) {
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'anim-thumb';
+            btn.title = 'Frame ' + (i + 1);
+            var img = document.createElement('img');
+            img.src = url;
+            img.alt = '';
+            img.style.width = w + 'px';
+            img.style.height = 'auto';
+            btn.appendChild(img);
+            btn.addEventListener('click', function () {
+              anim.playing = false;
+              anim.frameIndex = Math.min(i, anim.images.length - 1);
+              anim.acc = 0;
+              updateAnimFrameUI();
+            });
+            strip.appendChild(btn);
+            anim.thumbEls.push(btn);
+          });
+        }
+
+        async function selectAnimClip(id) {
+          if (!anim.built) return;
+          var clip = anim.built.clips.find(function (c) { return c.id === id; });
+          if (!clip) return;
+          anim.clip = clip;
+          anim.clipIndex = anim.built.clips.indexOf(clip);
+          var imgs = await Promise.all(clip.frames.map(loadAnimImage));
+          if (anim.clip !== clip) return;
+          anim.images = imgs;
+          anim.frameIndex = 0;
+          anim.acc = 0;
+          anim.lastTs = 0;
+          anim.playing = true;
+          buildAnimStrip();
+          sizeAnimStage();
+          updateAnimFrameUI();
+        }
+
+        function renderAnimLinks() {
+          var el = $('animLinks');
+          el.textContent = '';
+          var d = anim.built;
+          function add(label, url) {
+            var a = document.createElement('a');
+            a.className = 'chip link';
+            a.href = url;
+            a.target = '_blank';
+            a.rel = 'noopener';
+            a.textContent = label;
+            el.appendChild(a);
+          }
+          d.sheets.forEach(function (sh) {
+            var label = sh.key === 'battle' ? 'Battle sheet PNG' : sh.key === 'actions' ? 'Action sheet PNG' : 'Sheet PNG';
+            add(label + ' ' + sh.width + '×' + sh.height, sh.url);
+          });
+          add('GIF preview', d.preview.gif);
+          add('APNG preview', d.preview.apng);
+          add('Contact sheet', d.preview.contactSheet);
+          add('anim.json', d.json);
+          var note = document.createElement('span');
+          note.className = 'hint';
+          note.style.margin = '0';
+          note.textContent = 'Preview files: ' + d.preview.label + ' at ' + d.preview.fps + ' fps. Pick another clip and press Build again to export that clip as the GIF/APNG.';
+          el.appendChild(note);
+        }
+
+        function renderAnimManifest() {
+          var d = anim.built;
+          $('animManifest').textContent = JSON.stringify(d.manifests || { sheet: d.manifest }, null, 2);
+          $('animManifestBox').hidden = false;
+        }
+
+        function renderAnimSheet() {
+          $('animSheetImg').src = anim.built.sheets[0].url;
+        }
+
+        async function buildAnimator() {
+          if (anim.busy) return;
+          setError('');
+          var src = animSourcePayload();
+          if (!src) { setError('Choose an animation source (upload a PNG or pick a sprite).'); return; }
+          var body = {
+            source: src,
+            kind: $('animKind').value,
+            frames: Number($('animFrames').value),
+            facing: $('animFacing').value,
+            shadow: $('animShadow').checked,
+            name: $('animName').value.trim(),
+            sheet: $('animSheetOn').checked ? { cols: Number($('animCols').value), rows: Number($('animRows').value) } : null
+          };
+          var fps = Number($('animFps').value);
+          if (anim.fpsTouched && fps >= 1 && fps <= 30) body.fps = fps;
+          var wantClip = $('animClip').value;
+          if (wantClip && anim.built && anim.built.kind === body.kind && anim.built.clips.some(function (c) { return c.id === wantClip; })) body.clip = wantClip;
+          setAnimBusy(true);
+          animMsg('Building frames…');
+          try {
+            var data = await api('/api/anim/build', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body)
+            });
+            anim.built = data;
+            anim.cache = {};
+            anim.tintCache = {};
+            var clipSel = $('animClip');
+            clipSel.textContent = '';
+            data.clips.forEach(function (c) {
+              var o = document.createElement('option');
+              o.value = c.id;
+              o.textContent = c.label + ' (' + c.frames.length + ')';
+              clipSel.appendChild(o);
+            });
+            var wanted = wantClip && data.clips.some(function (c) { return c.id === wantClip; }) ? wantClip : data.preview.clip;
+            clipSel.value = wanted || data.clips[0].id;
+            if (!anim.fpsTouched) $('animFps').value = String(data.preview.fps);
+            await selectAnimClip(clipSel.value);
+            renderAnimLinks();
+            renderAnimManifest();
+            renderAnimSheet();
+            $('animSheetWrap').hidden = false;
+            var derived = data.derived && data.derived.length ? ' Derived rows: ' + data.derived.join('; ') + '.' : '';
+            var palette = data.palette ? ' · ' + data.palette.coloursUsed + ' palette colours, ' + data.palette.onlyPaletteColours.length + ' off-palette' : '';
+            $('animMeta').textContent = data.sheets[0].width + '×' + data.sheets[0].height + ' px sheet · ' + data.columns + ' cols × ' + data.rows + ' rows · ' + data.cellWidth + '×' + data.cellHeight + ' cells' + palette + '.' + derived;
+            animMsg('Saved to ' + data.dir + '. Pick a clip, scrub frames, or download below.');
+          } catch (err) {
+            setError(err.message);
+            animMsg('');
+          } finally {
+            setAnimBusy(false);
+          }
+        }
+
+        function animLoop(ts) {
+          requestAnimationFrame(animLoop);
+          if (anim.lastTs === 0) anim.lastTs = ts;
+          var dt = Math.min(200, ts - anim.lastTs);
+          anim.lastTs = ts;
+          if (anim.playing && anim.built && anim.clip && anim.images.length) {
+            var fps = Number($('animFps').value);
+            if (!(fps >= 1)) fps = anim.clip.fps || 8;
+            if (fps > 30) fps = 30;
+            anim.acc += dt;
+            var frameMs = 1000 / fps;
+            while (anim.acc >= frameMs) {
+              anim.acc -= frameMs;
+              if (anim.frameIndex + 1 < anim.images.length) anim.frameIndex++;
+              else if (anim.clip.loop) anim.frameIndex = 0;
+              else { anim.playing = false; break; }
+              updateAnimFrameUI();
+            }
+            if (!anim.playing) $('animPlayBtn').textContent = 'Play';
+          }
+          drawAnimStage();
+        }
+
+        $('animSource').addEventListener('change', function () {
+          anim.sourceValue = this.value;
+          setAnimDefaultsFromOption();
+        });
+        $('animKind').addEventListener('change', function () { refreshFramesOptions(); });
+        $('animSheetOn').addEventListener('change', function () { refreshFramesOptions(); });
+        $('animFps').addEventListener('input', function () { anim.fpsTouched = true; });
+        $('animOnion').addEventListener('change', function () { drawAnimStage(); });
+        $('animBuildBtn').addEventListener('click', function () { buildAnimator(); });
+        $('animClip').addEventListener('change', function () { selectAnimClip(this.value); });
+        $('animPlayBtn').addEventListener('click', function () {
+          if (!anim.built || !anim.clip) return;
+          if (anim.playing) { anim.playing = false; }
+          else {
+            if (!anim.clip.loop && anim.frameIndex >= anim.images.length - 1) anim.frameIndex = 0;
+            anim.acc = 0;
+            anim.playing = true;
+          }
+          updateAnimFrameUI();
+        });
+        $('animPrevBtn').addEventListener('click', function () {
+          if (!anim.built || !anim.images.length) return;
+          anim.playing = false;
+          anim.frameIndex = anim.frameIndex > 0 ? anim.frameIndex - 1 : (anim.clip.loop ? anim.images.length - 1 : 0);
+          anim.acc = 0;
+          updateAnimFrameUI();
+        });
+        $('animNextBtn').addEventListener('click', function () {
+          if (!anim.built || !anim.images.length) return;
+          anim.playing = false;
+          anim.frameIndex = anim.frameIndex + 1 < anim.images.length ? anim.frameIndex + 1 : (anim.clip.loop ? 0 : anim.images.length - 1);
+          anim.acc = 0;
+          updateAnimFrameUI();
+        });
+        $('animFile').addEventListener('change', function () {
+          var file = this.files && this.files[0];
+          if (!file) return;
+          setError('');
+          var reader = new FileReader();
+          reader.onload = function () {
+            var dataUrl = String(reader.result || '');
+            var probe = new Image();
+            probe.onload = async function () {
+              var base = file.name.replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'sprite';
+              anim.upload = { data: dataUrl, filename: file.name, name: base, width: probe.naturalWidth, height: probe.naturalHeight };
+              await loadAnimSources('upload:' + file.name);
+              $('animSource').value = 'upload:' + file.name;
+              anim.sourceValue = 'upload:' + file.name;
+              setAnimDefaultsFromOption();
+              buildAnimator();
+            };
+            probe.onerror = function () { setError('That file is not an image Sprite Studio can read. Use a PNG.'); };
+            probe.src = dataUrl;
+          };
+          reader.onerror = function () { setError('Could not read the uploaded file.'); };
+          reader.readAsDataURL(file);
+        });
+
+        loadAnimSources();
+        requestAnimationFrame(animLoop);
 
         loadStatus();
       })();

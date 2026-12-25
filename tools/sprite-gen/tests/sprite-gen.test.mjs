@@ -107,9 +107,9 @@ test('mapToPalette works with the real game palette data/palette.json', () => {
       .map((v) => v.toString(16).padStart(2, '0')).join('');
     assert.ok(allowed.has(hex), `colour ${hex} is not in data/palette.json`);
   }
-  // Near-white snaps to Moon White, the nearest palette entry.
+  // Near-white snaps to Moon White (#e8e8f0), the nearest entry in the current palette.
   const [wr, wg, wb] = pixelAt(mapped, 1, 0);
-  assert.deepEqual({ r: wr, g: wg, b: wb }, hexToRgb('#fdf6fa'));
+  assert.deepEqual({ r: wr, g: wg, b: wb }, hexToRgb('#e8e8f0'));
 });
 
 test('cutout floods the plain background from the corners and leaves the subject', () => {

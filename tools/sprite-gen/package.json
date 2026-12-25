@@ -8,7 +8,8 @@
     "test": "node --test",
     "studio": "node studio.mjs",
     "install-desktop": "bash install-desktop.sh",
-    "icon": "node make-icon.mjs"
+    "icon": "node make-icon.mjs",
+    "anim": "node anim.mjs"
   },
   "dependencies": {
     "jpeg-js": "^0.4.4"

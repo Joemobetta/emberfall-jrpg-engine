@@ -51,6 +51,10 @@ export interface SpriteDef {
   rows: number;
   rowOrder: Dir[];
   animFrames?: number[];
+  /** Optional idle breathing columns (NPCs). Column 0 is the neutral pose when absent. */
+  idleColumns?: number[];
+  /** Optional talk columns (NPCs), played while the NPC speaks. */
+  talkColumns?: number[];
   anchor?: AnchorPoint;
   frameCount?: number;
   label?: string;
@@ -84,6 +88,12 @@ export interface EnemySpriteDef {
   frames?: EnemyFrameCell[];
   idleFrames?: number[];
   attackFrames?: number[];
+  /** Optional enemy move row (hop loop while the engine moves the sprite). */
+  moveFrames?: number[];
+  /** Optional enemy hurt frames (hit flash and recoil, played once). */
+  hurtFrames?: number[];
+  /** Optional enemy death frames (collapse and dissolve, played once and held). */
+  deathFrames?: number[];
   tier?: string;
   label?: string;
 }
@@ -185,8 +195,13 @@ export interface ArtAssetDef {
   frames?: EnemyFrameCell[];
   idleFrames?: number[];
   attackFrames?: number[];
+  moveFrames?: number[];
+  hurtFrames?: number[];
+  deathFrames?: number[];
   rowOrder?: Dir[];
   animFrames?: number[];
+  idleColumns?: number[];
+  talkColumns?: number[];
   tiles?: Record<string, TileDef>;
   art?: { x: number; y: number; width: number; height: number };
   slots?: string[];

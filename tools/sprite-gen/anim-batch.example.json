@@ -1,0 +1,29 @@
+[
+  {
+    "source": "../../public/assets/sprites/rin.png",
+    "sheet": "4x4",
+    "kind": "character",
+    "frames": 8,
+    "name": "rin8",
+    "clip": "walk-down",
+    "fps": 8
+  },
+  {
+    "source": "../../public/assets/sprites/shopkeep.png",
+    "sheet": "4x4",
+    "kind": "npc",
+    "frames": 4,
+    "name": "tilda",
+    "clip": "talk-down",
+    "fps": 8
+  },
+  {
+    "source": "../../public/assets/sprites/enemies-anim/moss_slime.png",
+    "sheet": "4x4",
+    "kind": "enemy",
+    "frames": 4,
+    "name": "moss-slime-anim",
+    "clip": "attack",
+    "fps": 12
+  }
+]

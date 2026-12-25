@@ -162,6 +162,101 @@ printed.
 Clean-up runs in this order: `--pixel`, then `--palette`, then `--cutout`, then `--sheet`.
 A failed Workers AI call prints the full Cloudflare response and exits with a non-zero code.
 
+## Sprite Animator (in Sprite Studio and on the command line)
+
+The **Sprite Animator** card at the bottom of Sprite Studio turns a still sprite or an existing
+sheet into clean animation frames, previews the loop in the browser, and exports sheets in the
+engine's layout. It needs no token, no network and no GPU: the motion is procedural pixel motion
+(moving limbs, body bob, squash and stretch, hops, lunges, a hurt flash, a collapse and dissolve).
+
+How to use it:
+
+1. Start Sprite Studio (`npm --prefix tools/sprite-gen run studio`) and open
+   `http://127.0.0.1:8790`.
+2. In **Sprite Animator**, pick a **Source**: a Studio result, an engine sprite (for example
+   `Rin` or `Moss Slime`), or upload a PNG still / sheet. Uploading a still builds straight away.
+3. Choose the **Kind** (Character, NPC or Enemy), **Frames per row**, output **Name**, preview
+   **FPS** and, for a single still, the **Facing** direction.
+4. Tick **Sheet grid** when the source is an existing sheet (the engine sources fill the grid in
+   for you), and tick **Ground shadow** if you want the 50% dither shadow inside the frames
+   (off by default: the engine draws its own shadow).
+5. Press **Build & preview**. The canvas plays the chosen **Clip** with **onion skin** (previous
+   frame red, next frame blue; toggle on or off), **Pause / Prev / Next**, and an adjustable
+   FPS box. The frame strip shows every frame of the clip.
+6. Download the sheet PNG, the **GIF** or **APNG** preview, the **contact sheet**, or `anim.json`.
+   The **Engine manifest fields** box under the strip shows the JSON snippet to paste into
+   `data/art-manifest.json`.
+
+Files are written to `tools/sprite-gen/out/anim/<name>/`: the engine sheet(s), `frames/`,
+`preview.gif`, `preview.apng`, `contact-sheet.png` and `anim.json`.
+
+### What each kind makes
+
+| Kind | Sheet layout | Clips |
+| --- | --- | --- |
+| `character` | 4 rows (down, left, right, up) × 4 or 8 columns of 32×48 cells: 128×192 or 256×192 | `walk-down`, `walk-left`, `walk-right`, `walk-up` |
+| `npc` | 4 rows × (walk 4/8 + idle 2 + talk 4) columns of 32×48 cells: 320×192 or 448×192 | `walk-*`, `idle-*`, `talk-*` for each direction |
+| `enemy` | `-actions.png`: 4 rows × 4, 6 or 8 columns of 64×64 cells (row 0 idle, row 1 move, row 2 attack, row 3 hurt then death; 256×256 at 4 frames, 512×256 at 8). `-battle.png`: 2 rows (idle + attack) × the same columns: 256×128 at 4 frames | `idle`, `move`, `attack` (4/6/8 frames), `hurt` and `death` (half of the row each) |
+
+Column 0 of every row is the neutral pose: for a sheet source it is the source's column 0, so an
+existing engine sheet re-animates without changing its neutral frame. Every written pixel is
+snapped to `data/palette.json`, alpha stays hard (0 or 255), and nothing is upscaled smoothly.
+
+A single still has one view, so the other directions are derived and listed in `anim.json`:
+`left` / `right` mirror or reuse the front view, and `up` is a back view made from the head
+(hair colour, no face). Re-animating an existing 4-direction sheet gives the best four-direction
+result.
+
+### Engine manifest fields
+
+`anim.json` holds ready-to-paste fields:
+
+- character / NPC (`kind: "sprite"`): `columns`, `rows`, `rowOrder`, `animFrames`, and for NPCs
+  `idleColumns` and `talkColumns`.
+- enemy (`kind: "enemy"`): `frames` (the cell list), `idleFrames`, `attackFrames`, and for the
+  action sheet also `moveFrames`, `hurtFrames`, `deathFrames`.
+
+The engine helpers in `src/engine/animation.ts` read these fields: `enemyFrameAt` /
+`enemyFrameRect` take a fourth `options` argument (`moving`, `hurtStartMs`, `deathStartMs`) for
+the move, hurt and death phases, and `characterAnimColumn(def, timeMs, 'idle' | 'move' | 'talk')`
+picks the NPC idle and talk columns. The gameplay renderer itself does not call the new phases
+yet; the attack phase and the walk cycle work as before.
+
+### Command line
+
+```sh
+# One job: an existing sheet, 8-frame walk
+node tools/sprite-gen/anim.mjs --source public/assets/sprites/rin.png --sheet 4x4 --kind character --frames 8 --name rin8 --clip walk-down --fps 8
+
+# One still: NPC with walk, idle and talk columns
+node tools/sprite-gen/anim.mjs --source public/assets/sprites/shopkeep.png --kind npc --name tilda --facing down --clip talk-down
+
+# One still: enemy action sheet + battle sheet
+node tools/sprite-gen/anim.mjs --source my-slime.png --kind enemy --frames 4 --name slime --clip attack --fps 10 --shadow
+
+# Batch
+node tools/sprite-gen/anim.mjs --batch tools/sprite-gen/anim-batch.example.json
+```
+
+`--help` lists every flag. Output goes to `tools/sprite-gen/out/anim/<name>/` unless `--out DIR`
+is given. In a batch file, `source` paths are relative to the batch file. See
+`anim-batch.example.json`; an npm shortcut also exists: `npm --prefix tools/sprite-gen run anim`
+(extra arguments go after `--`, for example `-- --help`).
+
+The research behind the animator (how pixel artists animate today, which tools and techniques
+were used or skipped) is in [`tools/sprite-anim/RESEARCH.md`](../sprite-anim/RESEARCH.md), with
+screenshots in [`tools/sprite-anim/screenshots/`](../sprite-anim/screenshots/).
+
+### Limits
+
+- Procedural motion only: no drawn in-betweens, no bones or mesh rig, no AI frames. The looks
+  that work best are the cel-shaded slime/bat style and re-animated engine sheets.
+- The derived back view for a single front-facing humanoid still is rough (it reads as the back
+  of the head but keeps the body shape).
+- GIF previews keep the 20 ms frame delay floor of browsers; the APNG keeps exact millisecond
+  delays. Both loop; an attack/hurt/death preview plays its frames once and holds the last frame.
+- `anim.json` is a helper file; the tool does not edit `data/art-manifest.json` for you.
+
 ## Icon
 
 `tools/sprite-gen/icon.png` is a 256×256 pixel-art icon (a slate-green sprite slime on a dark
@@ -189,4 +284,8 @@ npm --prefix tools/sprite-gen test
 The tests use Node's built-in test runner and a generated test image. They cover palette mapping,
 grid slicing, background cutout, box-downscale, PNG round-trip, contact sheets, and the Sprite
 Studio endpoints (page load, status, dry-run, validation errors, missing credentials, 404s, and a
-mocked generate run with a stubbed `fetch`). They do not need the network or credentials.
+mocked generate run with a stubbed `fetch`). `tests/anim.test.mjs` covers the Sprite Animator:
+neutral poses, sheet layouts and sizes, NPC walk/idle/talk columns, enemy move/hurt/death frames,
+the ground shadow, APNG and GIF structure, the `/api/anim/sources` and `/api/anim/build`
+endpoints, uploads, error messages and the command line. They do not need the network or
+credentials.

@@ -19,6 +19,13 @@ export const WALK_MAX_COLUMNS = 16;
 /** Enemy idle animation speed (per frame) and attack playback speed (per frame). */
 export const ENEMY_IDLE_FRAME_MS = 320;
 export const ENEMY_ATTACK_FRAME_MS = 90;
+/** Enemy move (hop), hurt (flash + recoil) and death (collapse + dissolve) speeds per frame. */
+export const ENEMY_MOVE_FRAME_MS = 160;
+export const ENEMY_HURT_FRAME_MS = 130;
+export const ENEMY_DEATH_FRAME_MS = 140;
+/** NPC idle breathing and talk gesture speeds per frame (optional manifest columns). */
+export const NPC_IDLE_FRAME_MS = 500;
+export const NPC_TALK_FRAME_MS = 160;
 
 type WalkDef = Pick<SpriteDef, 'columns'> & { animFrames?: number[] };
 
@@ -52,6 +59,39 @@ export function walkFrameColumn(def: WalkDef | null | undefined, timeMs: number,
   return frames[index];
 }
 
+/** Valid column indices from an optional list (idleColumns / talkColumns). */
+function optionalColumns(list: number[] | undefined, columns: number): number[] {
+  if (!Array.isArray(list) || !list.length) return [];
+  const valid = list.map((n) => Math.trunc(Number(n))).filter((n) => Number.isInteger(n) && n >= 0 && n < columns);
+  return [...new Set(valid)];
+}
+
+export type CharacterAnimState = 'idle' | 'move' | 'talk';
+
+type CharacterAnimDef = Pick<SpriteDef, 'columns' | 'animFrames' | 'idleColumns' | 'talkColumns'>;
+
+/**
+ * The character/NPC sheet column for a state at `timeMs`.
+ * - move: the normal walk cycle (WALK_CYCLE_MS whatever the frame count).
+ * - talk: `talkColumns` looped at NPC_TALK_FRAME_MS; falls back to the idle column when absent.
+ * - idle: `idleColumns` (looped at NPC_IDLE_FRAME_MS) or the first walk column (column 0).
+ */
+export function characterAnimColumn(def: CharacterAnimDef | null | undefined, timeMs: number, state: CharacterAnimState = 'idle'): number {
+  if (state === 'move') return walkFrameColumn(def, timeMs, true);
+  const columns = Math.max(1, Math.trunc(Number(def?.columns) || 1));
+  const t = Number.isFinite(timeMs) ? Math.max(0, timeMs as number) : 0;
+  if (state === 'talk') {
+    const talk = optionalColumns(def?.talkColumns, columns);
+    if (talk.length) return talk[Math.floor(t / NPC_TALK_FRAME_MS) % talk.length];
+    const idle = optionalColumns(def?.idleColumns, columns);
+    return idle.length ? idle[0] : (walkColumns(def)[0] ?? 0);
+  }
+  const idle = optionalColumns(def?.idleColumns, columns);
+  if (idle.length > 1) return idle[Math.floor(t / NPC_IDLE_FRAME_MS) % idle.length];
+  if (idle.length === 1) return idle[0];
+  return walkColumns(def)[0] ?? 0;
+}
+
 export interface CharacterFrame {
   col: number;
   row: number;
@@ -75,7 +115,7 @@ export function characterFrame(def: CharacterDef | null | undefined, dir: Dir, f
   return { col, row, sx: col * sw, sy: row * sh, sw, sh };
 }
 
-type EnemyDef = Partial<Pick<EnemySpriteDef, 'columns' | 'rows' | 'col' | 'row' | 'frameCount' | 'frames' | 'idleFrames' | 'attackFrames' | 'frameWidth' | 'frameHeight' | 'cell'>>;
+type EnemyDef = Partial<Pick<EnemySpriteDef, 'columns' | 'rows' | 'col' | 'row' | 'frameCount' | 'frames' | 'idleFrames' | 'attackFrames' | 'moveFrames' | 'hurtFrames' | 'deathFrames' | 'frameWidth' | 'frameHeight' | 'cell'>>;
 
 /**
  * Cells that belong to one enemy. A single-frame enemy is just `{ col, row }`. With
@@ -109,26 +149,59 @@ function frameSequence(list: number[] | undefined, count: number): number[] {
   return valid.length ? valid : all;
 }
 
+export type EnemyAnimPhase = 'idle' | 'move' | 'attack' | 'hurt' | 'death';
+
 export interface EnemyAnimFrame {
   cell: Cell;
   /** Index inside the enemy's frame list (0..frameCount-1). */
   frame: number;
-  phase: 'idle' | 'attack';
+  phase: EnemyAnimPhase;
+}
+
+/** Optional enemy playback inputs, all independent of the idle loop. */
+export interface EnemyAnimOptions {
+  /** True while the game moves the enemy: loops `moveFrames` at ENEMY_MOVE_FRAME_MS. */
+  moving?: boolean;
+  /** Start time of a hurt reaction: plays `hurtFrames` once, then returns to idle/move. */
+  hurtStartMs?: number | null;
+  /** Start time of a death: plays `deathFrames` once and holds the last frame. */
+  deathStartMs?: number | null;
 }
 
 /**
  * The enemy frame at `timeMs`.
- * - Idle: loops through the idle frames (all frames unless `idleFrames` is set), one frame per
- *   ENEMY_IDLE_FRAME_MS.
+ * - Death: when `deathStartMs` is set and the manifest has `deathFrames`, those frames play once,
+ *   one per ENEMY_DEATH_FRAME_MS, and the last frame is held. Sheets without `deathFrames` skip
+ *   this phase (no death animation).
  * - Attack: when `attackStartMs` is set, the attack frames (all frames unless `attackFrames` is
  *   set) play once, in order, one frame per ENEMY_ATTACK_FRAME_MS. After the last attack frame
  *   the enemy returns to its idle loop.
+ * - Hurt: when `hurtStartMs` is set and the manifest has `hurtFrames`, those frames play once, one
+ *   per ENEMY_HURT_FRAME_MS, then fall through. Sheets without `hurtFrames` skip this phase.
+ * - Move: when `options.moving` is true and the manifest has `moveFrames`, those frames loop, one
+ *   per ENEMY_MOVE_FRAME_MS.
+ * - Idle: loops through the idle frames (all frames unless `idleFrames` is set), one frame per
+ *   ENEMY_IDLE_FRAME_MS.
  * - A single-frame enemy always returns its one cell, exactly like the old fixed frame.
  */
-export function enemyFrameAt(def: EnemyDef | null | undefined, timeMs: number, attackStartMs: number | null = null): EnemyAnimFrame {
+export function enemyFrameAt(
+  def: EnemyDef | null | undefined,
+  timeMs: number,
+  attackStartMs: number | null = null,
+  options: EnemyAnimOptions = {},
+): EnemyAnimFrame {
   const cells = enemyFrameCells(def);
   if (cells.length <= 1) return { cell: cells[0] ?? { col: 0, row: 0 }, frame: 0, phase: 'idle' };
   const t = Number.isFinite(timeMs) ? timeMs : 0;
+  if (options.deathStartMs != null && Number.isFinite(options.deathStartMs) && Array.isArray(def?.deathFrames) && def.deathFrames.length) {
+    const elapsed = t - options.deathStartMs;
+    if (elapsed >= 0) {
+      const seq = frameSequence(def?.deathFrames, cells.length);
+      const step = Math.min(seq.length - 1, Math.floor(elapsed / ENEMY_DEATH_FRAME_MS));
+      const frame = seq[step];
+      return { cell: cells[frame], frame, phase: 'death' };
+    }
+  }
   if (attackStartMs != null && Number.isFinite(attackStartMs)) {
     const elapsed = t - attackStartMs;
     if (elapsed >= 0) {
@@ -140,6 +213,23 @@ export function enemyFrameAt(def: EnemyDef | null | undefined, timeMs: number, a
       }
     }
   }
+  if (options.hurtStartMs != null && Number.isFinite(options.hurtStartMs) && Array.isArray(def?.hurtFrames) && def.hurtFrames.length) {
+    const elapsed = t - options.hurtStartMs;
+    if (elapsed >= 0) {
+      const seq = frameSequence(def?.hurtFrames, cells.length);
+      const step = Math.floor(elapsed / ENEMY_HURT_FRAME_MS);
+      if (step < seq.length) {
+        const frame = seq[step];
+        return { cell: cells[frame], frame, phase: 'hurt' };
+      }
+    }
+  }
+  if (options.moving === true && Array.isArray(def?.moveFrames) && def.moveFrames.length) {
+    const move = frameSequence(def.moveFrames, cells.length);
+    const pos = ((Math.floor(Math.max(0, t) / ENEMY_MOVE_FRAME_MS) % move.length) + move.length) % move.length;
+    const frame = move[pos];
+    return { cell: cells[frame], frame, phase: 'move' };
+  }
   const idle = frameSequence(def?.idleFrames, cells.length);
   const pos = ((Math.floor(Math.max(0, t) / ENEMY_IDLE_FRAME_MS) % idle.length) + idle.length) % idle.length;
   const frame = idle[pos];
@@ -150,7 +240,7 @@ export interface EnemyFrameRect {
   col: number;
   row: number;
   frame: number;
-  phase: 'idle' | 'attack';
+  phase: EnemyAnimPhase;
   sx: number;
   sy: number;
   sw: number;
@@ -158,9 +248,14 @@ export interface EnemyFrameRect {
 }
 
 /** Source rectangle the battle/map renderer draws for an enemy at `timeMs`. */
-export function enemyFrameRect(def: EnemyDef | null | undefined, timeMs: number, attackStartMs: number | null = null): EnemyFrameRect {
+export function enemyFrameRect(
+  def: EnemyDef | null | undefined,
+  timeMs: number,
+  attackStartMs: number | null = null,
+  options: EnemyAnimOptions = {},
+): EnemyFrameRect {
   const sw = Number(def?.frameWidth) || Number(def?.cell) || 64;
   const sh = Number(def?.frameHeight) || Number(def?.cell) || 64;
-  const anim = enemyFrameAt(def, timeMs, attackStartMs);
+  const anim = enemyFrameAt(def, timeMs, attackStartMs, options);
   return { col: anim.cell.col, row: anim.cell.row, frame: anim.frame, phase: anim.phase, sx: anim.cell.col * sw, sy: anim.cell.row * sh, sw, sh };
 }
