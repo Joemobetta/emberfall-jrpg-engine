@@ -20,7 +20,7 @@ import { freshState, loadDb, putPlayer } from './helpers';
 describe('map data and layers', () => {
   it('loads both maps with 3 tile layers, 1 collision grid and matching sizes', () => {
     const db = loadDb();
-    expect(Object.keys(db.maps).sort()).toEqual(['dungeon', 'town']);
+    expect(Object.keys(db.maps).sort()).toEqual(['dungeon', 'mosswood', 'reedmere', 'road', 'town', 'wilds']);
     for (const map of Object.values(db.maps)) {
       expect(map.layers.ground).toHaveLength(map.width * map.height);
       expect(map.layers.detail).toHaveLength(map.width * map.height);

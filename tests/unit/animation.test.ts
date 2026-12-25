@@ -327,8 +327,8 @@ describe('enemy animation — frame counts come from the manifest', () => {
     const check = checkArtManifest(art, { assetsDir: ASSETS_DIR });
     expect(check.ok).toBe(true);
     expect(check.untracked).toEqual([]);
-    expect(check.imagesOnDisk).toBe(147);
-    expect(check.assetsChecked).toBe(163);
+    expect(check.imagesOnDisk).toBe(155);
+    expect(check.assetsChecked).toBe(171);
   });
 
   it('live manifest: every playable hero walks with an 8-frame Sprite Animator sheet; originals stay as image references', () => {

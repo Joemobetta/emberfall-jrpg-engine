@@ -15,6 +15,15 @@ import { decodePng, rgbToHex, hexToRgb } from './png.mjs';
 import { checkArtManifest, loadArtManifest, readImageSize, assetRelPath } from './art-manifest.mjs';
 import { loadPalette, paletteHexSet, validatePalette, normHex } from './palette.mjs';
 
+/**
+ * Style modes:
+ *   'pixel' (default) - the strict 16-bit pack rules: master palette only, flat shading,
+ *                        hard edges, dark palette outline.
+ *   '32bit'           - richer art set: more colours and textured shading are allowed and
+ *                        no dark palette outline is required. File/grid checks still fail.
+ */
+export const STYLE_MODES = ['pixel', '32bit'];
+
 export const STYLE_THRESHOLDS = {
   /** A pixel is "opaque" when alpha is at least this value. */
   opaqueAlpha: 250,
@@ -201,18 +210,26 @@ function round(n, d) {
  * Run the full style check.
  * Returns { ok, errors, warnings, images, palette, summary }.
  */
-export function checkStyle({ assetsDir, dataDir, artManifest = null, palette = null } = {}) {
+export function checkStyle({ assetsDir, dataDir, artManifest = null, palette = null, mode = null } = {}) {
   const errors = [];
   const warnings = [];
   const images = [];
   const art = artManifest || (dataDir ? loadArtManifest(path.dirname(dataDir)) : null);
   const pal = palette || (dataDir ? loadPalette(dataDir) : null);
+  const requestedMode = mode || art?.styleMode || 'pixel';
+  const styleMode = STYLE_MODES.includes(requestedMode) ? requestedMode : 'pixel';
+  const rich = styleMode === '32bit';
 
   const palErrors = [];
   if (!pal) {
-    errors.push({ severity: 'error', file: 'palette.json', field: '', message: 'Master palette data/palette.json is missing or unreadable.' });
+    if (rich) {
+      // The 32-bit mode allows more colours, so a missing master palette is not fatal.
+    } else {
+      errors.push({ severity: 'error', file: 'palette.json', field: '', message: 'Master palette data/palette.json is missing or unreadable.' });
+    }
   } else {
     for (const e of validatePalette(pal)) {
+      if (rich) break;
       const item = { severity: 'error', file: 'palette.json', field: e.field, message: e.message };
       errors.push(item);
       palErrors.push(item);
@@ -290,26 +307,34 @@ export function checkStyle({ assetsDir, dataDir, artManifest = null, palette = n
       entry.width = decoded.width;
       entry.height = decoded.height;
     }
-    const a = analysePixels(decoded, { paletteSet, outlineHex });
+    const a = analysePixels(decoded, rich ? { paletteSet: null, outlineHex: null } : { paletteSet, outlineHex });
     Object.assign(entry, a);
-    if (pal && paletteSet.size) {
-      if (a.offPalettePixels > 0) {
-        addFinding('off-palette', 'warning', `${a.offPalettePixels} off-palette pixels (${a.offPalettePct}% of opaque pixels); top: ${a.topOffPalette.slice(0, 4).map((c) => c.hex).join(', ')}.`);
+    if (!rich) {
+      if (pal && paletteSet.size) {
+        if (a.offPalettePixels > 0) {
+          addFinding('off-palette', 'warning', `${a.offPalettePixels} off-palette pixels (${a.offPalettePct}% of opaque pixels); top: ${a.topOffPalette.slice(0, 4).map((c) => c.hex).join(', ')}.`);
+        }
       }
-    }
-    const smooth = a.gradientPct > STYLE_THRESHOLDS.gradientPct || a.uniqueRatio > STYLE_THRESHOLDS.uniqueRatio;
-    entry.smoothGradient = smooth;
-    if (smooth) {
-      addFinding('smooth-gradient', 'warning', `Smooth shading or gradients detected (gradient ${a.gradientPct}%, ${a.uniqueColours} colours for ${a.opaquePixels} opaque pixels).`);
-    }
-    if (a.mixedDensity) {
-      addFinding('mixed-density', 'warning', `Mixed pixel density: ${a.paintedBlockPct}% painted blocks and ${a.flatBlockPct}% flat blocks.`);
-    }
-    if (a.semiAlphaPct > STYLE_THRESHOLDS.semiAlphaPct) {
-      addFinding('soft-edges', 'warning', `${a.partialAlphaPixels} semi-transparent pixels (${a.semiAlphaPct}%); hard edges only.`);
-    }
-    if (a.outlineHex && a.darkEdgeShare >= STYLE_THRESHOLDS.outlineDarkShare && a.outlineInPalette === false) {
-      addFinding('outline', 'warning', `Outline colour ${a.outlineHex} is not in the master palette (palette outline ${outlineHex}; ${a.darkEdgeShare}% of edge pixels are dark).`);
+      const smooth = a.gradientPct > STYLE_THRESHOLDS.gradientPct || a.uniqueRatio > STYLE_THRESHOLDS.uniqueRatio;
+      entry.smoothGradient = smooth;
+      if (smooth) {
+        addFinding('smooth-gradient', 'warning', `Smooth shading or gradients detected (gradient ${a.gradientPct}%, ${a.uniqueColours} colours for ${a.opaquePixels} opaque pixels).`);
+      }
+      if (a.mixedDensity) {
+        addFinding('mixed-density', 'warning', `Mixed pixel density: ${a.paintedBlockPct}% painted blocks and ${a.flatBlockPct}% flat blocks.`);
+      }
+      if (a.semiAlphaPct > STYLE_THRESHOLDS.semiAlphaPct) {
+        addFinding('soft-edges', 'warning', `${a.partialAlphaPixels} semi-transparent pixels (${a.semiAlphaPct}%); hard edges only.`);
+      }
+      if (a.outlineHex && a.darkEdgeShare >= STYLE_THRESHOLDS.outlineDarkShare && a.outlineInPalette === false) {
+        addFinding('outline', 'warning', `Outline colour ${a.outlineHex} is not in the master palette (palette outline ${outlineHex}; ${a.darkEdgeShare}% of edge pixels are dark).`);
+      }
+    } else {
+      // 32-bit art mode: richer colours and textured shading are expected; no warnings for them.
+      entry.smoothGradient = false;
+      entry.mixedDensity = false;
+      entry.offPalettePixels = 0;
+      entry.offPalettePct = 0;
     }
     entry.findings = findings;
     images.push(entry);
@@ -319,11 +344,13 @@ export function checkStyle({ assetsDir, dataDir, artManifest = null, palette = n
   const warningCount = warnings.length;
   return {
     ok: errorCount === 0,
+    mode: styleMode,
     errors,
     warnings,
     images,
     palette: pal ? { name: pal.name || 'palette', outline: outlineHex, colours: paletteSet.size, valid: palErrors.length === 0 } : null,
     summary: {
+      mode: styleMode,
       images: images.length,
       pngs: images.filter((i) => i.ext === '.png').length,
       tracked: tracked.size,

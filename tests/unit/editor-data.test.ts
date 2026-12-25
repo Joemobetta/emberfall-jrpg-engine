@@ -22,7 +22,7 @@ describe('project validation on the real data', () => {
     expect(report.ok).toBe(true);
     expect(report.summary.errors).toBe(0);
     expect(report.summary.warnings).toBe(0);
-    expect(report.filesChecked).toBe(22);
+    expect(report.filesChecked).toBe(26);
   });
 
   it('checks the art manifest against public/assets', () => {
@@ -203,7 +203,7 @@ describe('round-trip test', () => {
   it('loads, saves, reloads and compares every JSON file under data/', async () => {
     const result = await roundTripData({ dataDir: DATA_DIR });
     expect(result.ok).toBe(true);
-    expect(result.files).toBe(22);
+    expect(result.files).toBe(26);
     expect(result.failed).toBe(0);
     expect(result.passed).toBe(result.files);
     expect(result.results.every((r: any) => r.ok && r.bytes > 0)).toBe(true);

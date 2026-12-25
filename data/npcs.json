@@ -264,6 +264,260 @@
         "the wrong bell"
       ],
       "loreId": "wayfarer_rest"
+    },
+    {
+      "id": "hesper",
+      "name": "Hesper",
+      "title": "Proprietor of Reedmere Market",
+      "pronouns": "she/her",
+      "age": "thirties",
+      "appearance": "A teal scarf over a canvas apron, sleeves rolled and a ledger tucked under one arm.",
+      "bio": "Hesper runs Reedmere Market with a quick smile and a faster scale. She buys herbs from the Mosswood edge and sells sturdy gear to travellers heading west.",
+      "sprite": "hesper",
+      "portrait": "hesper",
+      "tags": [
+        "merchant",
+        "shop"
+      ],
+      "home": {
+        "mapId": "reedmere",
+        "x": 27,
+        "y": 10,
+        "facing": "down",
+        "label": "Reedmere Market stall"
+      },
+      "schedule": [
+        {
+          "from": "07:00",
+          "to": "21:00",
+          "mapId": "reedmere",
+          "x": 27,
+          "y": 10,
+          "facing": "down",
+          "activity": "Tends the Reedmere Market stall"
+        }
+      ],
+      "dialogue": "hesper_greeting",
+      "relationships": [
+        {
+          "npcId": "maud",
+          "relation": "market partner",
+          "notes": "Keeps the market running and pays the town tithe."
+        }
+      ],
+      "shopId": "reedmere_market",
+      "activity": {
+        "kind": "shop",
+        "id": "reedmere_market",
+        "label": "Reedmere Market",
+        "description": "Hesper sells herbs, tonics and road gear."
+      },
+      "likes": [
+        "an early delivery",
+        "clean ledgers",
+        "a fair trade"
+      ],
+      "dislikes": [
+        "haggling",
+        "mud on the floor"
+      ],
+      "loreId": "reedmere"
+    },
+    {
+      "id": "orrin",
+      "name": "Orrin",
+      "title": "Keeper of The Heron & Hearth",
+      "pronouns": "he/him",
+      "age": "fifties",
+      "appearance": "A brick-red waistcoat, a heavy iron key ring and flour on his cuffs.",
+      "bio": "Orrin keeps The Heron & Hearth, the warmest room in Reedmere. He knows how long the walk through Mosswood takes and how many bowls of stew it deserves.",
+      "sprite": "orrin",
+      "portrait": "orrin",
+      "tags": [
+        "innkeeper",
+        "inn"
+      ],
+      "home": {
+        "mapId": "reedmere",
+        "x": 10,
+        "y": 10,
+        "facing": "down",
+        "label": "The Heron & Hearth doorstep"
+      },
+      "schedule": [
+        {
+          "from": "06:00",
+          "to": "11:00",
+          "mapId": "reedmere",
+          "x": 10,
+          "y": 10,
+          "facing": "down",
+          "activity": "Bakes bread and airs the rooms"
+        },
+        {
+          "from": "11:00",
+          "to": "23:00",
+          "mapId": "reedmere",
+          "x": 10,
+          "y": 10,
+          "facing": "down",
+          "activity": "Warms stew and welcomes travellers"
+        }
+      ],
+      "dialogue": "orrin_greeting",
+      "relationships": [
+        {
+          "npcId": "fen",
+          "relation": "regular customer",
+          "notes": "Fen trades forest mushrooms for a corner seat by the fire."
+        }
+      ],
+      "shopId": null,
+      "activity": {
+        "kind": "inn",
+        "id": "heron_hearth",
+        "label": "The Heron & Hearth",
+        "description": "Orrin rents warm beds and hot meals to travellers."
+      },
+      "likes": [
+        "a full hearth",
+        "old road stories",
+        "fresh bread"
+      ],
+      "dislikes": [
+        "empty bowls",
+        "rushed meals"
+      ],
+      "loreId": "reedmere"
+    },
+    {
+      "id": "maud",
+      "name": "Mayor Maud",
+      "title": "Mayor of Reedmere",
+      "pronouns": "she/her",
+      "age": "sixties",
+      "appearance": "A moss-green shawl pinned with a brass heron, and a steady grey stare.",
+      "bio": "Maud has led Reedmere since the old road reopened. She keeps the town ready for travellers and keeps a careful eye on Mosswood.",
+      "sprite": "maud",
+      "portrait": "maud",
+      "tags": [
+        "elder",
+        "mayor",
+        "council"
+      ],
+      "home": {
+        "mapId": "reedmere",
+        "x": 17,
+        "y": 12,
+        "facing": "down",
+        "label": "Reedmere Hall steps"
+      },
+      "schedule": [
+        {
+          "from": "06:00",
+          "to": "12:00",
+          "mapId": "reedmere",
+          "x": 17,
+          "y": 12,
+          "facing": "down",
+          "activity": "Watches the plaza from the hall steps"
+        },
+        {
+          "from": "12:00",
+          "to": "20:00",
+          "mapId": "reedmere",
+          "x": 17,
+          "y": 12,
+          "facing": "down",
+          "activity": "Hears town matters and greets visitors"
+        }
+      ],
+      "dialogue": "maud_greeting",
+      "relationships": [
+        {
+          "npcId": "hesper",
+          "relation": "market partner",
+          "notes": "Keeps the market stalls in order."
+        },
+        {
+          "npcId": "orrin",
+          "relation": "old friend",
+          "notes": "Holds council meetings by the inn hearth in winter."
+        }
+      ],
+      "shopId": null,
+      "activity": {
+        "kind": "side",
+        "label": "Reedmere's Welcome",
+        "description": "Maud tells travellers about Reedmere and the road through Mosswood."
+      },
+      "likes": [
+        "a tidy plaza",
+        "honest travellers",
+        "quiet winters"
+      ],
+      "dislikes": [
+        "bold slimes",
+        "broken fences"
+      ],
+      "loreId": "reedmere"
+    },
+    {
+      "id": "fen",
+      "name": "Fen",
+      "title": "Woodland Forager",
+      "pronouns": "they/them",
+      "age": "twenties",
+      "appearance": "A patched plum cloak, a wicker basket and leaves caught in their hair.",
+      "bio": "Fen gathers mushrooms and herbs along the Mosswood edge. They know which creatures bite first and which only pretend to.",
+      "sprite": "fen",
+      "portrait": "fen",
+      "tags": [
+        "forager",
+        "hint"
+      ],
+      "home": {
+        "mapId": "reedmere",
+        "x": 10,
+        "y": 17,
+        "facing": "down",
+        "label": "Reedmere west road"
+      },
+      "schedule": [
+        {
+          "from": "07:00",
+          "to": "19:00",
+          "mapId": "reedmere",
+          "x": 10,
+          "y": 17,
+          "facing": "down",
+          "activity": "Sorts forest herbs by the west road"
+        }
+      ],
+      "dialogue": "fen_greeting",
+      "relationships": [
+        {
+          "npcId": "maud",
+          "relation": "supplier",
+          "notes": "Brings forest herbs to the hall for the town stores."
+        }
+      ],
+      "shopId": null,
+      "activity": {
+        "kind": "side",
+        "label": "Woodland Hints",
+        "description": "Fen shares tips for fighting the creatures of Mosswood."
+      },
+      "likes": [
+        "moss after rain",
+        "quiet clearings",
+        "fresh mushrooms"
+      ],
+      "dislikes": [
+        "loud crowds",
+        "snapped branches"
+      ],
+      "loreId": "mosswood"
     }
   ]
 }

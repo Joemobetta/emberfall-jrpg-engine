@@ -24,7 +24,12 @@ export interface TilesetDef {
   name?: string;
   src: string;
   columns: number;
+  /** Source tile cell size in pixels (32 by default). */
   tileSize: number;
+  /** Full source cell rectangle; defaults to tileSize x tileSize. */
+  frameWidth?: number;
+  frameHeight?: number;
+  rows?: number;
   tiles: Record<string, TileDef>;
   /** Tile animation groups: kind ('water', 'fire', ...) -> tile ids or tile indices. */
   animations?: Record<string, (string | number)[]>;

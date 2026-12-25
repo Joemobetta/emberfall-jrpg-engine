@@ -39,6 +39,34 @@
           "type": "equipment"
         }
       ]
+    },
+    {
+      "id": "reedmere_market",
+      "name": "Reedmere Market",
+      "keeper": "Hesper",
+      "greeting": "Herbs, tonics and road gear, fresh from the Reedmere stalls.",
+      "wares": [
+        {
+          "id": "herb",
+          "type": "item"
+        },
+        {
+          "id": "ether_drop",
+          "type": "item"
+        },
+        {
+          "id": "revive_ember",
+          "type": "item"
+        },
+        {
+          "id": "travel_cloak",
+          "type": "equipment"
+        },
+        {
+          "id": "gale_fan",
+          "type": "equipment"
+        }
+      ]
     }
   ]
 }

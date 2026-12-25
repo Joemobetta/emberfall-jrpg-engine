@@ -60,8 +60,8 @@ describe('art slot definitions in data/art-manifest.json', () => {
     const check = checkArtManifest(art, { assetsDir: ASSETS_DIR });
     expect(check.ok).toBe(true);
     expect(check.errors).toEqual([]);
-    expect(check.assetsChecked).toBe(163);
-    expect(check.imagesOnDisk).toBe(147);
+    expect(check.assetsChecked).toBe(171);
+    expect(check.imagesOnDisk).toBe(155);
     expect(check.untracked).toEqual([]);
     const dims = (rel: string) => {
       const b = fs.readFileSync(path.join(ASSETS_DIR, ...rel.split('/')));

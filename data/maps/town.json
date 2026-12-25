@@ -1009,8 +1009,8 @@
       "cobble",
       "cobble",
       "cobble",
-      null,
-      "tree",
+      "cobble",
+      "path",
       "tree",
       null,
       null,
@@ -2893,6 +2893,14 @@
       "label": "Delve Portal",
       "name": "The Unwritten Gate",
       "description": "A shimmering gate to a place out of time. It opens a two-player delve when the online server is running."
+    },
+    {
+      "id": "sign_east_road",
+      "kind": "sign",
+      "x": 25,
+      "y": 11,
+      "dialogueId": "sign_east_road",
+      "label": "East Road Signpost"
     }
   ],
   "warps": [
@@ -2906,6 +2914,17 @@
       "toX": 17,
       "toY": 26,
       "toDir": "up"
+    },
+    {
+      "id": "town_to_road",
+      "x": 29,
+      "y": 10,
+      "w": 1,
+      "h": 1,
+      "toMap": "road",
+      "toX": 1,
+      "toY": 8,
+      "toDir": "right"
     }
   ]
 }

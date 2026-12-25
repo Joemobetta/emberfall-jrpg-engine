@@ -183,6 +183,93 @@
         "The golden bell splits. For a moment, a tired old lamplighter's face looks back at you. Then there is only dust, drifting toward the ceiling.",
         "Far above, in Larkspur, the morning bell rings once. Clear. True."
       ]
+    },
+    "sign_east_road": {
+      "speaker": "Road Signpost",
+      "portrait": null,
+      "pages": [
+        "EAST ROAD: Larkspur Road, the Whispering Wilds and Reedmere.",
+        "NORTH ROAD: the Old Aqueduct. Mind the bell."
+      ]
+    },
+    "sign_road": {
+      "speaker": "Larkspur Road Signpost",
+      "portrait": null,
+      "pages": [
+        "WEST: Larkspur. EAST: the Whispering Wilds, then Mosswood and Reedmere.",
+        "Travellers say the wilds are restless. Keep your herbs close."
+      ]
+    },
+    "sign_wilds": {
+      "speaker": "Wilds Trail Sign",
+      "portrait": null,
+      "pages": [
+        "Emberside Camp — beds and a warm fire.",
+        "EAST: Mosswood. The trees grow thick and the bats grow bolder."
+      ]
+    },
+    "sign_mosswood": {
+      "speaker": "Mosswood Signpost",
+      "portrait": null,
+      "pages": [
+        "Mosswood — mind the paths.",
+        "A shrine lies south-east through the trees. Reedmere is east."
+      ]
+    },
+    "sign_shrine": {
+      "speaker": "Shrine Stone",
+      "portrait": null,
+      "pages": [
+        "Here the wood keeps its old quiet. Rest, and walk softly."
+      ]
+    },
+    "reedmere_hall_door": {
+      "speaker": "Reedmere Hall",
+      "portrait": null,
+      "pages": [
+        "A notice on the door reads: \"Town matters are heard at the plaza each morning. Mayor Maud keeps the keys.\""
+      ]
+    },
+    "sign_reedmere": {
+      "speaker": "Reedmere Signpost",
+      "portrait": null,
+      "pages": [
+        "Reedmere — market, inn and hall.",
+        "WEST: Mosswood and the road to Larkspur."
+      ]
+    },
+    "hesper_greeting": {
+      "speaker": "Hesper",
+      "portrait": "hesper",
+      "pages": [
+        "Reedmere Market has what the road takes out of you. Herbs, tonics, and a cloak or two for the wilds."
+      ]
+    },
+    "orrin_greeting": {
+      "speaker": "Orrin",
+      "portrait": "orrin",
+      "pages": [
+        "You look like you walked out of Mosswood. Sit by the hearth at The Heron & Hearth.",
+        "A bed and a hot meal, and you will wake whole."
+      ]
+    },
+    "maud_greeting": {
+      "speaker": "Mayor Maud",
+      "portrait": "maud",
+      "pages": [
+        "Welcome to Reedmere. Larkspur sent word that the bell is quiet at last.",
+        "The wilds are not quiet, though. Mosswood's slimes have grown bold, and an elder bellringer has been seen near the shrine.",
+        "Rest here before you walk back. The road is long."
+      ]
+    },
+    "fen_greeting": {
+      "speaker": "Fen",
+      "portrait": "fen",
+      "pages": [
+        "Fen, forager. I know every deer track between here and the wilds.",
+        "When the gloom bats gather, they swarm in pairs. Strike fast and keep a Herb ready.",
+        "The old bellringer near the shrine tolls a slow note before it strikes. That is your turn to guard."
+      ]
     }
   }
 }

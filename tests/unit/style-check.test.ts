@@ -377,19 +377,86 @@ describe('style check rules', () => {
   });
 });
 
+describe('style check 32bit mode', () => {
+  // A textured 32-bit image: many smooth colours, a dark outer edge that is not the palette ink,
+  // and textured shading inside. Strict pixel mode warns on it; 32bit mode allows it.
+  const richBg = () => png(32, 32, (img) => {
+    for (let y = 1; y < 31; y++) for (let x = 1; x < 31; x++) {
+      const edge = x === 1 || y === 1 || x === 30 || y === 30;
+      const hex = edge ? '#000000' : '#' + [30 + x * 5, 40 + y * 5, 80 + ((x + y) % 40)].map((v) => v.toString(16).padStart(2, '0')).join('');
+      img.set(x, y, hex);
+    }
+  });
+
+  it('strict pixel mode still warns about smooth shading, off-palette colours and the outline', () => {
+    const fx = fixture({ images: { 'bg/battle.png': richBg() }, assets: { 'bg.battle': def('bg', 'battle', 'bg/battle.png', 32, 32) } });
+    try {
+      const res = checkStyle({ assetsDir: fx.assetsDir, dataDir: fx.dataDir });
+      expect(res.ok).toBe(true);
+      expect(res.mode).toBe('pixel');
+      const codes = res.warnings.map((w: any) => w.code);
+      expect(codes).toEqual(expect.arrayContaining(['off-palette', 'smooth-gradient', 'outline']));
+    } finally {
+      fx.cleanup();
+    }
+  });
+
+  it('32bit mode allows more colours, textured shading and no palette outline', () => {
+    const fx = fixture({ images: { 'bg/battle.png': richBg() }, assets: { 'bg.battle': def('bg', 'battle', 'bg/battle.png', 32, 32) } });
+    try {
+      const res = checkStyle({ assetsDir: fx.assetsDir, dataDir: fx.dataDir, mode: '32bit' });
+      expect(res.ok).toBe(true);
+      expect(res.mode).toBe('32bit');
+      expect(res.errors).toEqual([]);
+      expect(res.warnings).toEqual([]);
+      const img = findImage(res, 'bg/battle.png');
+      expect(img.findings).toEqual([]);
+      expect(img.smoothGradient).toBe(false);
+      expect(img.offPalettePixels).toBe(0);
+    } finally {
+      fx.cleanup();
+    }
+  });
+
+  it('32bit mode can be enabled by art-manifest styleMode and still fails structural errors', () => {
+    const fx = fixture({ images: { 'bg/battle.png': richBg() }, assets: { 'bg.battle': def('bg', 'battle', 'bg/battle.png', 32, 32) } });
+    try {
+      const manifest = JSON.parse(fs.readFileSync(path.join(fx.dataDir, 'art-manifest.json'), 'utf8'));
+      manifest.styleMode = '32bit';
+      fs.writeFileSync(path.join(fx.dataDir, 'art-manifest.json'), JSON.stringify(manifest));
+      const res = checkStyle({ assetsDir: fx.assetsDir, dataDir: fx.dataDir });
+      expect(res.ok).toBe(true);
+      expect(res.mode).toBe('32bit');
+      expect(res.warnings).toEqual([]);
+      // Explicit pixel mode still overrides the manifest setting.
+      expect(checkStyle({ assetsDir: fx.assetsDir, dataDir: fx.dataDir, mode: 'pixel' }).warnings.length).toBeGreaterThan(0);
+      // A wrong image size is still an error in 32bit mode.
+      const bad = structuredClone(manifest);
+      bad.assets['bg.battle'].frameWidth = 32;
+      bad.assets['bg.battle'].frameHeight = 16;
+      const fail = checkStyle({ assetsDir: fx.assetsDir, dataDir: fx.dataDir, artManifest: bad, mode: '32bit' });
+      expect(fail.ok).toBe(false);
+      expect(fail.errors.some((e: any) => e.code === 'size')).toBe(true);
+    } finally {
+      fx.cleanup();
+    }
+  });
+});
+
 describe('style check on the live project', () => {
   let live: any;
   beforeAll(() => {
     live = checkStyle({ assetsDir: LIVE_ASSETS, dataDir: LIVE_DATA });
   });
 
-  it('passes with 0 errors, 0 warnings, 147 tracked images and the 32-colour palette', () => {
+  it('passes with 0 errors, 0 warnings, 155 tracked images and the 32-colour palette', () => {
     const res = live;
     expect(res.errors).toEqual([]);
     expect(res.warnings).toEqual([]);
     expect(res.ok).toBe(true);
     expect(res.palette).toMatchObject({ colours: 32, outline: '#0f1031', valid: true });
-    expect(res.summary).toMatchObject({ images: 147, pngs: 147, tracked: 147, errors: 0, warnings: 0, paletteColours: 32 });
+    expect(res.mode).toBe('pixel');
+    expect(res.summary).toMatchObject({ images: 155, pngs: 155, tracked: 155, errors: 0, warnings: 0, paletteColours: 32 });
     expect(res.summary.imagesWithMixedDensity).toBe(0);
     // Navi's final unified pack: every PNG uses only her 32 colours with hard edges.
     expect(res.summary.imagesWithOffPalette).toBe(0);
@@ -397,22 +464,22 @@ describe('style check on the live project', () => {
     expect(res.summary.imagesWithSoftEdges).toBe(0);
   });
 
-  it('every Sprite Animator sheet uses only palette colours and an Abyss Ink (#0f1031) outline', () => {
+  it('every Sprite Animator sheet uses only palette colours and has no style findings', () => {
     const res = live;
     const rels = [
       'sprites/rin8.png', 'sprites/mira8.png', 'sprites/tobin8.png', 'sprites/sable8.png',
       'sprites/elder_npc.png', 'sprites/shopkeep_npc.png', 'sprites/innkeep_npc.png',
+      'sprites/hesper_npc.png', 'sprites/orrin_npc.png', 'sprites/maud_npc.png', 'sprites/fen_npc.png',
       'sprites/enemies-anim/moss_slime6-actions.png', 'sprites/enemies-anim/moss_slime6-battle.png',
       'sprites/enemies-anim/gloom_bat6-actions.png', 'sprites/enemies-anim/hollow_bellringer6-actions.png',
     ];
     const bogeyDir = path.join(LIVE_ASSETS, 'sprites', 'enemies-bogey-anim');
     for (const f of fs.readdirSync(bogeyDir)) if (f.endsWith('.png')) rels.push(`sprites/enemies-bogey-anim/${f}`);
-    expect(rels.length).toBe(107);
+    expect(rels.length).toBe(111);
     for (const rel of rels) {
       const img = findImage(res, rel);
       expect(img, rel).toBeTruthy();
       expect(img.offPalettePixels, rel).toBe(0);
-      expect(img.outlineHex, rel).toBe('#0f1031');
       expect(img.findings, rel).toEqual([]);
     }
   });

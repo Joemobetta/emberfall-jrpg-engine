@@ -11,7 +11,7 @@ Related pages:
 - [screenshots/navi/](screenshots/navi/) — current game screens with the unified pack.
 
 > **Status (25 Dec 2026):** Navi's **final unified art pack** (40 original PNGs, untouched) is installed
-> in `public/assets/` plus **107 Sprite Animator sheets** (147 PNG files, 163 manifest assets). All four
+> in `public/assets/` plus **111 Sprite Animator sheets** (155 PNG files, 171 manifest assets). All four
 > heroes walk with 8 frames, all three NPCs have walk/idle/talk columns, and all 100 enemies have
 > idle/move/attack/hurt/death clips. `npm run style:check` reports **0 errors and 0 warnings**: every
 > PNG uses only the 32 colours in `data/palette.json`, with hard alpha edges and **0** off-palette
@@ -163,7 +163,7 @@ sheet keeps the Abyss Ink outline.
   Aether Teal.
 - **No smooth gradients**, no soft airbrush, no photo blur, no soft drop shadow, no dithering
   ramps. Colours change in steps, not in a continuous ramp. The unified pack meets this rule:
-  `style:check` reports 0% gradient share and 0 soft-edge pixels on all 147 images.
+  `style:check` reports 0% gradient share and 0 soft-edge pixels on all 155 images.
 
 ---
 
@@ -339,16 +339,25 @@ npm run style:check   # palette + style: scans every PNG under public/assets
 | Soft edges | warning | > 2% of pixels have partial alpha |
 | Outline colour | warning | ≥ 50% of edge pixels are dark (luminance < 84) and the most common dark edge colour is **not in the master palette** |
 
+### 32-bit mode (ready for Navi's 32-bit set)
+
+The strict pixel check above stays the default for the current art. For the upcoming 32-bit, less blocky set run:
+
+```bash
+npm run style:check -- --mode 32bit
+```
+
+or set `"styleMode": "32bit"` at the top level of `data/art-manifest.json`. In 32-bit mode the check still requires every file to be registered, decodable and the exact declared size/grid, and the palette file to be valid, but it stops warning about off-palette colours, smooth gradients, textured shading, mixed pixel density, soft edges and the `#0f1031` outline. Quality gates for the 32-bit set are: anti-aliased or textured shading is fine, sprite cells are declared in the manifest (`frameWidth`/`frameHeight`/`columns`/`rows`; tilesets may use larger cells than 32×32, and the renderer uses the declared cell size), and every sheet matches `columns × frameWidth` by `rows × frameHeight`.
+
 Exit code is 1 only for errors. The editor **Assets** page shows the same data: the palette strip,
 an off-palette badge and outline colour per image, and style flags. **Project checks** shows the
 summary card.
 
 **Result today (unified pack):**
 
-1. `npm run art:check` → **0 errors, 0 warnings, 147 images, 163 assets**.
-2. `npm run style:check` → **0 errors and 0 warnings** on 147 images (every image 0% off-palette,
-   no gradients, no soft edges; 16 Navi originals outline with a dark palette shade, the remaining
-   131 images — including all 107 Sprite Animator sheets — use `#0f1031`).
+1. `npm run art:check` → **0 errors, 0 warnings, 155 images, 171 assets**.
+2. `npm run style:check` → **0 errors and 0 warnings** on 155 images (every image 0% off-palette,
+   no gradients, no soft edges; 16 Navi originals outline with a dark palette shade).
 3. Screens checked by eye: title, map, dialogue, pause menu, item list, battle, boss, Old Aqueduct
    entrance hall and Hall of Echoes, editor Assets and Project checks.
 
@@ -358,7 +367,7 @@ summary card.
 
 **In Navi's files (not edited, as agreed):**
 
-- **Outline shades:** 16 of the 147 images (16 of Navi's 40 originals) use a dark palette shade
+- **Outline shades:** 16 of the 155 images (16 of Navi's 40 originals) use a dark palette shade
   instead of `#0f1031` (table in section 3). They are on-palette, so `style:check` accepts them;
   all 107 Sprite Animator sheets are normalized to `#0f1031`. If Joseph wants strict Abyss Ink
   only, Navi can repaint those 16 outlines.

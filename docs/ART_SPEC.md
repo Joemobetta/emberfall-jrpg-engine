@@ -601,10 +601,11 @@ legacy Stage 1 manifest).
 2. Open **Assets**. Every image under `public/assets/` is listed with a preview, size, files, manifest
    asset ids, **where it is used** (for example "Hero portrait: Rin", "Tile sheet for town and dungeon"
    or "Bogey enemy sheet: 8 enemy assets") and style badges from `npm run style:check` (off-palette
-   share, outline colour, gradient / mixed density / soft-edge flags). The demo lists 147 images:
-   40 untouched Navi originals plus 107 Sprite Animator sheets (4 hero 8-frame sheets, 3 NPC
-   10-column sheets, 100 enemy action sheets and Moss Slime's alternate battle sheet), including
-   the 3 buildings, 96 animated Bogey sheets and their 12 originals. The top card shows the 32-colour
+   share, outline colour, gradient / mixed density / soft-edge flags). The demo lists 155 images:
+   40 untouched Navi originals plus 111 Sprite Animator sheets (4 hero 8-frame sheets, 7 NPC
+   10-column sheets, 100 enemy action sheets and Moss Slime's alternate battle sheet) and 4
+   Reedmere NPC portraits, including the 3 buildings, 96 animated Bogey sheets and their 12
+   originals. The top card shows the 32-colour
    **master palette** strip.
 3. Use **Upload / replace**:
    - Enter a path under `public/assets/` (for example `portraits/navi_rin.png` or
@@ -717,6 +718,22 @@ For 16 frames, use 512×192 with `columns: 16`, `frameCount: 64`. `rows` stays 4
    by name, key, tier or sheet (for example `bogey-01`, `Mythic`, `mon-b001-01`) and click a preview.
 3. Edit the stats and press **Save enemy** (`data/enemies.json`). Add the new enemy id to an
    encounter in `data/encounters.json` when it should appear in a battle.
+
+## 32-bit art set: what to deliver (for Navi)
+
+Drop-in files for the 32-bit, less blocky set. No engine code change should be needed if these arrive in `public/assets/` with matching manifest sizes.
+
+| Set | Files | Grid / notes |
+| --- | --- | --- |
+| Overworld tileset | `tilesets/verdant-32.png` (or replace `verdant.png`) | Declare `frameWidth`/`frameHeight` equal to the tile cell (for example 48×48 or 64×64), `columns`, `rows`, `frameCount = columns × rows`; each cell must match `tileSize`; include the same solid flags and water/fire animation tile indices (or a new `tileset.*` entry and update maps), transparent background, no baked captions |
+| Buildings | `buildings/inn_bram-32.png`, `elder_hall-32.png`, `shop_tilda-32.png` (or larger replacements) | Any larger single image is fine (`columns: 1`, `rows: 1`); include a door `anchor`; update `art` crop and map building collision tiles if the footprint grows |
+| Hero walk sheets | `sprites/rin8-32.png`, `mira8-32.png`, `tobin8-32.png`, `sable8-32.png` | Optional larger cell (for example 48×64 or 64×64), 4 rows (`rowOrder` up/down/left/right), 8 columns; declare `frameWidth`/`frameHeight`/`columns`/`rows`/`frameCount` and `animFrames` in the manifest |
+| NPC walk sheets | `sprites/elder_npc-32.png`, `shopkeep_npc-32.png`, `innkeep_npc-32.png`, `hesper_npc-32.png`, `orrin_npc-32.png`, `maud_npc-32.png`, `fen_npc-32.png` | 10 columns × 4 rows, 32×48 cells currently; larger cells allowed if declared; keep walk 0–3, `idleColumns: [4,5]`, `talkColumns: [6,7,8,9]` |
+| Portraits | `portraits/*.png` (7 heroes/NPCs + 4 Reedmere NPCs) | Any square size; declare `frameWidth`/`frameHeight` (current 96×96) in the manifest |
+| Enemies | `sprites/enemies-anim/*.png`, `sprites/enemies-bogey-anim/*.png` | Keep 6×4, 24 frames (idle 6, move 6, attack 6, hurt 3, death 3); larger cells allowed (current 64×64), declare `frameWidth`/`frameHeight` |
+| Props, icons, battle bg, title, UI | `sprites/props.png`, `icons/items.png`, `icons/commands.png`, `bg/battle.png`, `bg/title.png`, `ui/battle-frame.png` | Same frame counts and slot order as today; sizes may grow if the manifest matches. `icons.items` must stay a square-cell grid with the same slot names |
+
+Also deliver either a short note of each image's pixel size and cell grid, or updated manifest entries. Use `styleMode: "32bit"` (or `--mode 32bit`) so `style:check` runs in 32-bit mode; choose the pixel-art scale before drawing so tiles, props, characters and buildings share one density. Current strict check stays the default until the 32-bit set lands.
 
 ## 12. Validation rules (`npm run art:check`)
 

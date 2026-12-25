@@ -68,6 +68,20 @@
       "price": 10,
       "greeting": "A warm bed and a hot bowl of stew for 10 gold?",
       "restText": "You wake to the smell of oatcakes and the morning bell. The whole party is refreshed."
+    },
+    {
+      "id": "wayfarers_camp",
+      "name": "Emberside Camp",
+      "price": 8,
+      "greeting": "A bedroll by the campfire and a hot bowl for 8 gold?",
+      "restText": "The campfire burns low. You wake stiff but whole as the wilds stir around you."
+    },
+    {
+      "id": "heron_hearth",
+      "name": "The Heron & Hearth",
+      "price": 12,
+      "greeting": "A warm room and a hot meal at The Heron & Hearth for 12 gold?",
+      "restText": "You wake to heron-song and fresh bread. The whole party is refreshed."
     }
   ],
   "startLore": [

@@ -16457,6 +16457,214 @@
         "x": 0.5,
         "y": 0.5
       }
+    },
+    "sprite.hesper": {
+      "kind": "sprite",
+      "key": "hesper",
+      "label": "Hesper",
+      "path": "/assets/sprites/hesper_npc.png",
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "columns": 10,
+      "rows": 4,
+      "frameCount": 40,
+      "rowOrder": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "animFrames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "idleColumns": [
+        4,
+        5
+      ],
+      "talkColumns": [
+        6,
+        7,
+        8,
+        9
+      ],
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      }
+    },
+    "portrait.hesper": {
+      "kind": "portrait",
+      "key": "hesper",
+      "label": "Hesper",
+      "path": "/assets/portraits/hesper.png",
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "columns": 1,
+      "rows": 1,
+      "frameCount": 1,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "sprite.orrin": {
+      "kind": "sprite",
+      "key": "orrin",
+      "label": "Orrin",
+      "path": "/assets/sprites/orrin_npc.png",
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "columns": 10,
+      "rows": 4,
+      "frameCount": 40,
+      "rowOrder": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "animFrames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "idleColumns": [
+        4,
+        5
+      ],
+      "talkColumns": [
+        6,
+        7,
+        8,
+        9
+      ],
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      }
+    },
+    "portrait.orrin": {
+      "kind": "portrait",
+      "key": "orrin",
+      "label": "Orrin",
+      "path": "/assets/portraits/orrin.png",
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "columns": 1,
+      "rows": 1,
+      "frameCount": 1,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "sprite.maud": {
+      "kind": "sprite",
+      "key": "maud",
+      "label": "Mayor Maud",
+      "path": "/assets/sprites/maud_npc.png",
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "columns": 10,
+      "rows": 4,
+      "frameCount": 40,
+      "rowOrder": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "animFrames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "idleColumns": [
+        4,
+        5
+      ],
+      "talkColumns": [
+        6,
+        7,
+        8,
+        9
+      ],
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      }
+    },
+    "portrait.maud": {
+      "kind": "portrait",
+      "key": "maud",
+      "label": "Mayor Maud",
+      "path": "/assets/portraits/maud.png",
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "columns": 1,
+      "rows": 1,
+      "frameCount": 1,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "sprite.fen": {
+      "kind": "sprite",
+      "key": "fen",
+      "label": "Fen",
+      "path": "/assets/sprites/fen_npc.png",
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "columns": 10,
+      "rows": 4,
+      "frameCount": 40,
+      "rowOrder": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "animFrames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "idleColumns": [
+        4,
+        5
+      ],
+      "talkColumns": [
+        6,
+        7,
+        8,
+        9
+      ],
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      }
+    },
+    "portrait.fen": {
+      "kind": "portrait",
+      "key": "fen",
+      "label": "Fen",
+      "path": "/assets/portraits/fen.png",
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "columns": 1,
+      "rows": 1,
+      "frameCount": 1,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
     }
   }
 }

@@ -242,10 +242,10 @@ async function main() {
     // -----------------------------------------------------------------------
     await page.click('[data-testid="nav-lore"]');
     await page.waitForSelector('[data-testid="lore-list"]');
-    assert.equal(await page.locator('[data-testid="lore-list"] [data-lore-select]').count(), 13);
+    assert.equal(await page.locator('[data-testid="lore-list"] [data-lore-select]').count(), 16);
     await page.fill('[data-testid="lore-search"]', 'Cinderling');
     const filteredCount = await page.locator('[data-testid="lore-list"] [data-lore-select]').count();
-    assert.ok(filteredCount >= 1 && filteredCount < 13, 'search should filter lore entries');
+    assert.ok(filteredCount >= 1 && filteredCount < 16, 'search should filter lore entries');
     await page.fill('[data-testid="lore-search"]', '');
     await page.click('[data-testid="lore-item-larkspur"]');
     assert.match(await page.textContent('[data-testid="lore-preview-body"]'), /Sunken Bell/);
@@ -281,7 +281,7 @@ async function main() {
     // -----------------------------------------------------------------------
     await page.click('[data-testid="nav-npcs"]');
     await page.waitForSelector('[data-testid="npc-list"]');
-    assert.equal(await page.locator('[data-npc-select]').count(), 3);
+    assert.equal(await page.locator('[data-npc-select]').count(), 7);
     await page.click('[data-testid="npc-item-tilda"]');
     assert.equal(await page.inputValue('[data-testid="npc-id"]'), 'tilda');
     await page.fill('[data-testid="npc-name"]', 'Tilda E2E');
@@ -323,7 +323,7 @@ async function main() {
     // -----------------------------------------------------------------------
     await page.click('[data-testid="nav-enemies"]');
     await page.waitForSelector('[data-testid="enemy-list"]');
-    assert.equal(await page.locator('[data-enemy-select]').count(), 3, 'three demo enemy records');
+    assert.equal(await page.locator('[data-enemy-select]').count(), 6, 'six enemy records (three demo + three route/forest enemies)');
     assert.equal(await page.locator('[data-testid="enemy-picker"] [data-enemy-pick]').count(), 100, 'picker should list the Moss Slime sheets (actions + battle), the other demo enemies and 96 Bogey monsters');
     assert.match(await page.textContent('[data-testid="enemy-picker-count"]'), /100 of 100 registered enemies/);
     const pickerThumb = await page.getAttribute('[data-testid="enemy-picker-option-mon-b001-01"] .sprite-frame', 'style');
@@ -335,7 +335,7 @@ async function main() {
     await page.fill('[data-testid="enemy-picker-search"]', 'Cloudmite');
     await page.waitForFunction(() => /1 of 100 registered enemies/.test(document.querySelector('[data-testid="enemy-picker-count"]')?.textContent || ''));
     await page.click('[data-testid="enemy-add"]');
-    assert.equal(await page.locator('[data-enemy-select]').count(), 4, 'new enemy record added to the editor list');
+    assert.equal(await page.locator('[data-enemy-select]').count(), 7, 'new enemy record added to the editor list');
     await page.fill('[data-testid="enemy-name"]', 'E2E Cloudmite');
     await page.fill('[data-testid="enemy-picker-search"]', 'mon-b001-01');
     await page.waitForFunction(() => /1 of 100 registered enemies/.test(document.querySelector('[data-testid="enemy-picker-count"]')?.textContent || ''));
@@ -346,23 +346,23 @@ async function main() {
     await page.waitForSelector('#enemy-notice .notice-ok');
     assert.match(await page.textContent('#enemy-notice'), /Saved data\/enemies\.json/);
     const savedEnemies = await page.evaluate(async () => (await (await fetch('/api/data/enemies')).json()).enemies);
-    assert.equal(savedEnemies.length, 4);
+    assert.equal(savedEnemies.length, 7);
     const addedEnemy = savedEnemies.find((e) => e.name === 'E2E Cloudmite');
     assert.ok(addedEnemy, 'new enemy record should be saved in data/enemies.json');
     assert.equal(addedEnemy.sprite, 'mon-b001-01');
     assert.equal(savedEnemies.find((e) => e.id === 'moss_slime').sprite, 'moss_slime');
     assert.equal(savedEnemies.find((e) => e.id === 'gloom_bat').sprite, 'gloom_bat');
     assert.equal(savedEnemies.find((e) => e.id === 'hollow_bellringer').sprite, 'hollow_bellringer');
-    console.log('  ok  enemies page: enemy picker shows 100 registered enemies with previews (Moss Slime uses the 6-frame actions sheet), Bogey monster picked, new enemy saved, three demo enemies unchanged');
+    console.log('  ok  enemies page: enemy picker shows 100 registered enemies with previews (Moss Slime uses the 6-frame actions sheet), Bogey monster picked, new enemy saved, the demo enemies unchanged');
 
     // -----------------------------------------------------------------------
     // 8. Asset browser: list, usage, upload, replace, manifest sync
     // -----------------------------------------------------------------------
     await page.click('[data-testid="nav-assets"]');
     await page.waitForSelector('[data-testid="asset-grid"] .asset-card');
-    assert.equal(await page.locator('[data-testid="asset-grid"] .asset-card').count(), 147, 'all 147 images (40 Navi originals + 107 animator sheets) should be listed');
+    assert.equal(await page.locator('[data-testid="asset-grid"] .asset-card').count(), 155, 'all 155 images should be listed');
     assert.match(await page.textContent('[data-testid="asset-usage-portraits_rin_png"]'), /Hero portrait: Rin/);
-    await page.waitForFunction(() => /Manifest OK · 163 assets/.test(document.querySelector('[data-testid="asset-art-status"]')?.textContent || ''));
+    await page.waitForFunction(() => /Manifest OK · 171 assets/.test(document.querySelector('[data-testid="asset-art-status"]')?.textContent || ''));
     // Master palette strip, palette summary and per-image style badges.
     await page.waitForSelector('[data-testid="palette-strip"]');
     assert.equal(await page.locator('[data-testid="palette-strip"] [data-testid^="palette-swatch-"]').count(), 32, 'palette strip shows all 32 colours');
@@ -414,11 +414,11 @@ async function main() {
       const checks = await (await fetch('/api/checks')).json();
       return { assetCount: Object.keys(art.assets).length, asset: art.assets['portrait.e2e_upload'], artOk: checks.artCheck?.ok, styleOk: checks.styleCheck?.ok };
     });
-    assert.equal(afterReplace.assetCount, 164);
+    assert.equal(afterReplace.assetCount, 172);
     assert.equal(afterReplace.asset.key, 'e2e_upload');
     assert.equal(afterReplace.artOk, true);
     assert.equal(afterReplace.styleOk, true);
-    console.log('  ok  asset browser: 147 images with usage, palette strip (32 colours) and off-palette badges, upload registers portrait.e2e_upload, replace keeps asset id, manifest stays valid');
+    console.log('  ok  asset browser: 155 images with usage, palette strip (32 colours) and off-palette badges, upload registers portrait.e2e_upload, replace keeps asset id, manifest stays valid');
 
     // -----------------------------------------------------------------------
     // 8b. Combat page: installed modules, active switch, zip import
@@ -484,9 +484,9 @@ async function main() {
     await page.waitForSelector('[data-testid="checks-roundtrip-result"]', { timeout: 15000 });
     assert.equal(await page.getAttribute('[data-testid="checks-roundtrip-result"]', 'data-ok'), 'true');
     const rtText = await page.textContent('[data-testid="checks-roundtrip-result"]');
-    assert.match(rtText, /Round trip passed: 22 of 22 files/);
-    assert.equal(await page.locator('[data-testid="checks-roundtrip-result"] tbody tr').count(), 22);
-    console.log('  ok  project checks: validation PASS with 0 errors, style check OK and art manifest OK, round-trip passed for 22/22 JSON files');
+    assert.match(rtText, /Round trip passed: 26 of 26 files/);
+    assert.equal(await page.locator('[data-testid="checks-roundtrip-result"] tbody tr').count(), 26);
+    console.log('  ok  project checks: validation PASS with 0 errors, style check OK and art manifest OK, round-trip passed for 26/26 JSON files');
 
     // -----------------------------------------------------------------------
     // 10. Game loads the saved changes

@@ -278,7 +278,10 @@ export class Renderer {
     const ts = m.tilesets[map.tileset];
     const tileImg = ts ? this.image(ts.src) : null;
     const cols = ts?.columns || 8;
-    const srcTile = ts?.frameWidth || TILE;
+    // Source cell size comes from the tileset manifest (32 by default); tall/wide cells
+    // and a larger cell grid work without code changes. The map stays on 32px world cells.
+    const srcTileW = ts?.frameWidth || ts?.tileSize || TILE;
+    const srcTileH = ts?.frameHeight || ts?.tileSize || TILE;
     const objects = getEffectiveObjects(state, map);
     // One shared clock and one data read for this frame: water tiles and lamps.
     const tileAnimData = collectMapTileAnimData(map, ts, objects);
@@ -289,11 +292,11 @@ export class Renderer {
     const tallTiles: TallTile[] = [];
     const drawTile = (def: { index: number }, x: number, y: number, tileId?: string) => {
       if (!tileImg) return;
-      const sx = (def.index % cols) * srcTile;
-      const sy = Math.floor(def.index / cols) * srcTile;
+      const sx = (def.index % cols) * srcTileW;
+      const sy = Math.floor(def.index / cols) * srcTileH;
       const dx = x * TILE - camX;
       const dy = y * TILE - camY;
-      ctx.drawImage(tileImg, sx, sy, srcTile, srcTile, dx, dy, TILE, TILE);
+      ctx.drawImage(tileImg, sx, sy, srcTileW, srcTileH, dx, dy, TILE, TILE);
       // Code-drawn water overlay on top of the swappable base tile (never edits the png).
       if (tileId && tileFrame.waterActive && waterTileIds.has(tileId)) {
         this.drawWaterOverlay(ctx, dx, dy, x, y, tileId, tileFrame, m.palette);

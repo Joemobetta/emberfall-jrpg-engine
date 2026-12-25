@@ -70,7 +70,7 @@ describe('lore wiki helpers', () => {
 describe('NPC records and schedules', () => {
   it('migrates Maren, Tilda and Bram with linked map entities', () => {
     const db = loadDb();
-    expect(db.npcs.map((n) => n.id)).toEqual(['maren', 'tilda', 'bram']);
+    expect(db.npcs.map((n) => n.id)).toEqual(['maren', 'tilda', 'bram', 'hesper', 'orrin', 'maud', 'fen']);
     for (const id of ['maren', 'tilda', 'bram']) {
       const npc = findNpc(db, id)!;
       expect(npc).toBeTruthy();

@@ -152,6 +152,39 @@
         "spirit"
       ],
       "body": "Cinderling is an Ember Aetherling: a palm-sized coal with a heartbeat. When **Set** it grants HP +6 and ATK +2, and it pushes its bearer toward Ember classes such as **Flame Adept**.\n\nOn **Standby** it powers the summon **Cinder Burst**, a wave of sparks that strikes every enemy. It is one of the [[Aetherlings|aetherlings]] tied to [[the Four Elements|four_elements]] and rests in the vault of [[the Old Aqueduct|old_aqueduct]]."
+    },
+    {
+      "id": "whispering_wilds",
+      "title": "Whispering Wilds",
+      "category": "Places",
+      "summary": "A long, windy route between Larkspur and Mosswood, crossed by two bridges.",
+      "tags": [
+        "route",
+        "wilds"
+      ],
+      "body": "The Whispering Wilds lie east of [[Larkspur|larkspur]], along the old road past the fields. A river and a creek cut the trail, and travellers cross them by wooden bridges.\n\nEmberside Camp sits halfway along the route, a small rest stop with a hearth and a waystone. Beyond it the road climbs into [[Mosswood|mosswood]]."
+    },
+    {
+      "id": "mosswood",
+      "title": "Mosswood",
+      "category": "Places",
+      "summary": "A dense forest of pines and old trees, with a pond and an old shrine.",
+      "tags": [
+        "forest",
+        "mosswood"
+      ],
+      "body": "Mosswood is thick with trees and restless creatures. Its paths wind past a quiet pond in the north-west and an old shrine in the south-east.\n\nThe forest is the quickest way from the [[Whispering Wilds|whispering_wilds]] to [[Reedmere|reedmere]], if you can keep the slimes, bats and bogey monsters off the path."
+    },
+    {
+      "id": "reedmere",
+      "title": "Reedmere",
+      "category": "Places",
+      "summary": "A market town east of Mosswood, built around a busy plaza and a pond.",
+      "tags": [
+        "town",
+        "reedmere"
+      ],
+      "body": "Reedmere is the market town at the eastern end of the forest road. Its market sells herbs and road gear, and The Heron & Hearth keeps warm beds for travellers.\n\nMayor Maud greets visitors in the plaza and keeps an eye on the paths through [[Mosswood|mosswood]]."
     }
   ]
 }

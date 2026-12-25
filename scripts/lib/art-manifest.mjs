@@ -225,9 +225,17 @@ export function buildRuntimeManifest(art, palette = null) {
     const anchor = def.anchor || { x: 0.5, y: 0.5 };
     switch (def.kind) {
       case 'tileset': {
+        // tileSize is the source cell size; frameWidth/frameHeight carry the full cell
+        // rectangle (they differ for tall/wide tiles). A richer tileset can declare any
+        // positive cell size, columns and rows in the manifest; 32x32 stays the default.
+        const cellW = Number(def.frameWidth) || Number(def.tileSize) || 32;
+        const cellH = Number(def.frameHeight) || Number(def.tileSize) || cellW;
+        const cols = Number(def.columns) || 8;
+        const rows = Number(def.rows) || 1;
         tilesets[key] = {
-          name: def.name || key, src: def.path, columns: def.columns || 8,
-          rows: def.rows || 1, tileSize: def.frameWidth || 32, frameCount: def.frameCount,
+          name: def.name || key, src: def.path, columns: cols,
+          rows, frameWidth: cellW, frameHeight: cellH, tileSize: cellW,
+          frameCount: def.frameCount || cols * rows,
           anchor, tiles: def.tiles || {},
         };
         // Optional animated tile groups (e.g. water: ['water', 'water_deep']); carried to the game.

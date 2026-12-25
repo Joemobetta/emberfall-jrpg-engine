@@ -39,6 +39,70 @@
       "background": "boss",
       "music": "boss",
       "intro": "The bell tolls once. Something turns in the dark."
+    },
+    {
+      "id": "moss_slime_pair",
+      "name": "Elder Moss Slime Pair",
+      "enemies": [
+        "moss_slime_elder",
+        "moss_slime"
+      ],
+      "expBonus": 3,
+      "goldBonus": 3,
+      "background": "cavern",
+      "music": "battle",
+      "canFlee": true
+    },
+    {
+      "id": "gloom_bat_group",
+      "name": "Gloom Bat Swarm",
+      "enemies": [
+        "gloom_bat",
+        "gloom_bat"
+      ],
+      "expBonus": 3,
+      "goldBonus": 3,
+      "background": "cavern",
+      "music": "battle",
+      "canFlee": true
+    },
+    {
+      "id": "bogey_patrol",
+      "name": "Bogey Monster & Moss Slime",
+      "enemies": [
+        "bogey",
+        "moss_slime"
+      ],
+      "expBonus": 4,
+      "goldBonus": 4,
+      "background": "cavern",
+      "music": "battle",
+      "canFlee": true
+    },
+    {
+      "id": "elder_bellringer",
+      "name": "Elder Bellringer",
+      "enemies": [
+        "elder_bellringer"
+      ],
+      "expBonus": 5,
+      "goldBonus": 5,
+      "background": "cavern",
+      "music": "battle",
+      "canFlee": true
+    },
+    {
+      "id": "mosswood_mix",
+      "name": "Elder Moss Slime & Gloom Bat",
+      "enemies": [
+        "moss_slime_elder",
+        "gloom_bat"
+      ],
+      "expBonus": 4,
+      "goldBonus": 4,
+      "background": "cavern",
+      "music": "battle",
+      "canFlee": true
     }
   ]
 }
