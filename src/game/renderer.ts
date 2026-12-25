@@ -23,6 +23,12 @@ import {
   type EnemyBattleAnimState,
 } from '../engine/animation';
 import { paletteAt, paletteOutline, paletteRgba } from '../engine/palette';
+import {
+  battleEnemySpotsForBattle,
+  partyBattleRenderList,
+  type PartyBattleAnimState,
+} from '../engine/battle-layout';
+import { fxColorFor, type BattleFxSpec } from '../engine/battle-fx';
 import type { DuelFighterView } from '../../shared/delve';
 
 export interface DuelRenderScene {
@@ -102,6 +108,9 @@ export class Renderer {
   readonly canvas: HTMLCanvasElement;
   readonly ctx: CanvasRenderingContext2D;
   manifest: Manifest | null = null;
+  /** Lazy opaque-content bounds per enemy sheet cell, so feet touch the ground line. */
+  private enemyBoundsCache = new Map<string, { left: number; right: number; top: number; bottom: number } | null>();
+  private boundsCanvas: HTMLCanvasElement | null = null;
   images = new Map<string, HTMLImageElement>();
   private lightCanvas: HTMLCanvasElement;
   private lightCtx: CanvasRenderingContext2D;
@@ -655,6 +664,8 @@ export class Renderer {
     time: number,
     targetUid?: string | null,
     enemyAnim?: EnemyBattleAnimState | { uid: string; start: number } | null,
+    partyAnim?: PartyBattleAnimState | null,
+    effects?: BattleFxSpec[] | null,
   ): Array<{ uid: string; x: number; y: number; w: number; h: number }> {
     const ctx = this.ctx;
     ctx.imageSmoothingEnabled = false;
@@ -662,7 +673,6 @@ export class Renderer {
     const m = db.manifest;
     const pal = m.palette;
     const boss = battle.background === 'boss';
-    void state;
 
     // Battle scene background from the manifest (bg.battle).
     // Missing file: flat palette-only bands, never another art style.
@@ -710,39 +720,82 @@ export class Renderer {
       if (start == null) return true;
       return time - start <= def.deathFrames.length * ENEMY_DEATH_FRAME_MS + 350;
     });
-    const n = visible.length;
+
+    // Stable slots: party on the left facing right, enemies on the right on the ground line.
+    const party = partyBattleRenderList(db, state, time, partyAnim || null);
+    const spots = battleEnemySpotsForBattle(db, battle);
+    const spotByUid = new Map(spots.map((s) => [s.uid, s]));
     const hitboxes: Array<{ uid: string; x: number; y: number; w: number; h: number }> = [];
-    visible.forEach((enemy, i) => {
-      const cx = n === 1 ? 322 : 322 + (i - (n - 1) / 2) * 108;
-      const cy = n === 1 ? 128 : 134 + (i % 2) * 10;
+    const anchors = new Map<string, { x: number; y: number; w: number; h: number; side: 'party' | 'enemy' }>();
+
+    // 1) Party sprites: all four heroes, always drawn, facing right.
+    for (const p of party) {
+      const footX = Math.round(p.x + p.advanceX + p.shakeX);
+      const footY = p.footY;
+      if (p.active) {
+        ctx.save();
+        ctx.strokeStyle = paletteAt(pal, '#ffe08a', 4);
+        ctx.globalAlpha = 0.85;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(footX, footY - 1, 12, 4.5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      // Contact shadow under the feet (palette ink).
+      ctx.save();
+      ctx.globalAlpha = 0.5 * p.alpha;
+      ctx.fillStyle = paletteOutline(pal);
+      ctx.beginPath();
+      ctx.ellipse(footX, footY - 1, 10.5, 3.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      const sdef = m.sprites?.[p.spriteKey];
+      const img = sdef ? this.image(sdef.src) : null;
+      if (sdef && img) {
+        const fr = characterFrame(sdef, p.dir, p.frame);
+        const destX = footX - fr.sw / 2;
+        const destY = footY - fr.sh + 2 + p.bobY;
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(img, fr.sx, fr.sy, fr.sw, fr.sh, Math.round(destX), Math.round(destY), fr.sw, fr.sh);
+        ctx.restore();
+      }
+      anchors.set(p.id, { x: footX, y: footY - 24 + p.bobY, w: 32, h: 48, side: 'party' });
+    }
+
+    // 2) Enemies: fixed right-side slots, grounded with contact shadows, shrunken sprites.
+    for (const enemy of visible) {
+      const spot = spotByUid.get(enemy.uid);
+      if (!spot) continue;
       const species = db.enemies.find((s) => s.id === enemy.speciesId);
       const spriteKey = species?.sprite || enemy.speciesId;
-      const def = m.enemies?.[spriteKey];
-      const drawSize = (def?.cell || 64) * (def?.scale ?? 1.5);
-      // Ward aura behind the sprite (flat palette ring, no gradient).
+      const cx = spot.x;
+      const footY = spot.footY;
+      const cy = footY - spot.drawSize * 0.5;
       if (enemy.ward && enemy.alive) {
         const pulse = 0.5 + 0.5 * Math.sin(time / 300);
         ctx.save();
         ctx.globalAlpha = 0.18 + pulse * 0.14;
         ctx.fillStyle = paletteAt(pal, '#8a4a7f', 3);
         ctx.beginPath();
-        ctx.arc(cx, cy, drawSize * 0.68, 0, Math.PI * 2);
+        ctx.arc(cx, cy, spot.drawSize * 0.68, 0, Math.PI * 2);
         ctx.fill();
         ctx.globalAlpha = 0.5 + pulse * 0.3;
         ctx.strokeStyle = paletteAt(pal, '#c7d3f2', 7);
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(cx, cy, drawSize * 0.56, time / 900, time / 900 + Math.PI * 1.3);
+        ctx.arc(cx, cy, spot.drawSize * 0.56, time / 900, time / 900 + Math.PI * 1.3);
         ctx.stroke();
         ctx.restore();
       }
       if (targetUid === enemy.uid && enemy.alive) {
-        const s = drawSize * 0.6 + 6;
         ctx.save();
         ctx.strokeStyle = paletteAt(pal, '#ffe08a', 4);
         ctx.lineWidth = 2;
         ctx.setLineDash([5, 4]);
-        ctx.strokeRect(Math.round(cx - s), Math.round(cy - s), s * 2, s * 2);
+        ctx.strokeRect(Math.round(cx - spot.w / 2), Math.round(footY - spot.drawSize + 3), Math.round(spot.w), Math.round(spot.h));
         ctx.restore();
       }
       const attack = anim.attack && anim.attack.uid === enemy.uid ? anim.attack : null;
@@ -753,10 +806,377 @@ export class Renderer {
         hurtStartMs: anim.hurt?.[enemy.uid] ?? null,
         deathStartMs: anim.death?.[enemy.uid] ?? null,
       };
-      const size = this.drawEnemySprite(spriteKey, cx, cy, time, 1, 1, attack ? attack.start : null, options);
-      if (enemy.alive) hitboxes.push({ uid: enemy.uid, x: cx - size.w / 2, y: cy - size.h / 2, w: size.w, h: size.h });
-    });
+      this.drawGroundedEnemySprite(spriteKey, cx, footY, spot.drawSize, time, enemy.alive ? 1 : 0.85, attack ? attack.start : null, options);
+      anchors.set(enemy.uid, { x: cx, y: footY - spot.drawSize * 0.55, w: spot.drawSize, h: spot.drawSize, side: 'enemy' });
+      if (enemy.alive) {
+        hitboxes.push({
+          uid: enemy.uid,
+          x: Math.round(cx - spot.w / 2),
+          y: Math.round(footY - spot.drawSize + 3),
+          w: Math.round(spot.w),
+          h: Math.round(spot.h),
+        });
+      }
+    }
+
+    // 3) Name + HP under every unit.
+    for (const p of party) {
+      this.drawBattleLabel(p.x + p.advanceX, p.footY + 2, p.labelWidth, p.name, p.hp, p.maxHp, p.hpPct, {
+        active: p.active,
+        fallen: p.fallen,
+      });
+    }
+    for (const enemy of visible) {
+      const spot = spotByUid.get(enemy.uid);
+      if (!spot) continue;
+      const hp = Math.max(0, enemy.hp);
+      const maxHp = Math.max(1, enemy.maxHp);
+      this.drawBattleLabel(spot.x, spot.footY + 2, spot.labelWidth, enemy.name, hp, maxHp, (hp / maxHp) * 100, {
+        fallen: !enemy.alive,
+      });
+    }
+
+    // 4) Code-drawn effect layer: hit sparks, flashes, floating numbers and auras.
+    if (effects && effects.length) this.drawBattleEffects(effects, time, anchors, pal);
+
     return hitboxes;
+  }
+
+  /** Bottom-aligned enemy sprite with a contact shadow at the ground line (battle scene). */
+  private drawGroundedEnemySprite(
+    spriteKey: string,
+    cx: number,
+    footY: number,
+    drawSize: number,
+    time: number,
+    alpha = 1,
+    attackStart: number | null = null,
+    animOptions: EnemyAnimOptions = {},
+  ): void {
+    const ctx = this.ctx;
+    const m = this.manifest;
+    const def = m?.enemies?.[spriteKey];
+    const img = def ? this.image(def.src) : null;
+    if (!m || !def || !img) return;
+    const cell = def.cell || 64;
+    const rect = enemyFrameRect(def, time, attackStart, animOptions);
+    const drawW = drawSize * (rect.sw / cell);
+    const drawH = drawSize * (rect.sh / cell);
+    // Opaque bounds of this frame: the art's lowest pixel (not the cell edge) meets the ground.
+    const bounds = this.enemyCellBounds(spriteKey, rect, img) || { left: 0.1, right: 0.9, top: 0.1, bottom: 0.92 };
+    const shadowW = Math.max(7, Math.min(drawW * 0.3, (bounds.right - bounds.left) * drawW * 0.42));
+    // Contact shadow on the ground line, centred under the visible body.
+    ctx.save();
+    ctx.globalAlpha = 0.46 * alpha;
+    ctx.fillStyle = paletteOutline(m.palette);
+    ctx.beginPath();
+    ctx.ellipse(Math.round(cx + (bounds.left + bounds.right - 1) * 0.5 * drawW), Math.round(footY), shadowW, Math.max(2.5, shadowW * 0.32), 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    let ox = 0;
+    if (enemyHasPhaseClips(def)) {
+      if (rect.phase === 'move') ox = -4;
+      else if (rect.phase === 'attack' && attackStart != null) {
+        const p = Math.max(0, Math.min(1, (time - attackStart) / 300));
+        ox = -Math.sin(p * Math.PI) * 12;
+      } else if (rect.phase === 'hurt' && animOptions.hurtStartMs != null) {
+        ox = Math.sin((time - animOptions.hurtStartMs) / 26) * 2.5;
+      }
+    }
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(
+      img,
+      rect.sx,
+      rect.sy,
+      rect.sw,
+      rect.sh,
+      Math.round(cx + ox - (bounds.left + bounds.right) * 0.5 * drawW),
+      Math.round(footY + 1 - bounds.bottom * drawH),
+      drawW,
+      drawH,
+    );
+    ctx.restore();
+  }
+
+  /** Scan one enemy sheet cell once and cache its opaque content bounds as 0..1 fractions. */
+  private enemyCellBounds(
+    spriteKey: string,
+    rect: { col: number; row: number; sx: number; sy: number; sw: number; sh: number },
+    img: HTMLImageElement,
+  ): { left: number; right: number; top: number; bottom: number } | null {
+    const key = `${spriteKey}:${rect.col}:${rect.row}:${rect.sw}x${rect.sh}`;
+    if (this.enemyBoundsCache.has(key)) return this.enemyBoundsCache.get(key) ?? null;
+    let result: { left: number; right: number; top: number; bottom: number } | null = null;
+    try {
+      if (!this.boundsCanvas) this.boundsCanvas = document.createElement('canvas');
+      const size = 64;
+      this.boundsCanvas.width = size;
+      this.boundsCanvas.height = size;
+      const octx = this.boundsCanvas.getContext('2d', { willReadFrequently: true });
+      if (octx) {
+        octx.clearRect(0, 0, size, size);
+        octx.imageSmoothingEnabled = false;
+        octx.drawImage(img, rect.sx, rect.sy, rect.sw, rect.sh, 0, 0, size, size);
+        const data = octx.getImageData(0, 0, size, size).data;
+        let minX = size, maxX = -1, minY = size, maxY = -1;
+        for (let y = 0; y < size; y++) {
+          for (let x = 0; x < size; x++) {
+            if (data[(y * size + x) * 4 + 3] > 16) {
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+        if (maxX >= 0) {
+          result = { left: minX / size, right: (maxX + 1) / size, top: minY / size, bottom: (maxY + 1) / size };
+        }
+      }
+    } catch {
+      result = null;
+    }
+    this.enemyBoundsCache.set(key, result);
+    return result;
+  }
+
+  /** Name field + HP bar + HP numbers drawn under a battle unit. */
+  private drawBattleLabel(
+    cx: number,
+    top: number,
+    width: number,
+    name: string,
+    hp: number,
+    maxHp: number,
+    pct: number,
+    opts: { active?: boolean; fallen?: boolean } = {},
+  ): void {
+    const ctx = this.ctx;
+    const pal = this.manifest?.palette;
+    const w = Math.max(26, Math.round(width));
+    const x = Math.round(cx - w / 2);
+    const y = Math.round(top);
+    const h = 23;
+    ctx.save();
+    ctx.fillStyle = paletteRgba(pal, '#0f1031', 0.68);
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = opts.active ? paletteAt(pal, '#ffe08a', 4) : paletteRgba(pal, '#c7d3f2', 0.24);
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const nameSize = w < 40 ? 6 : 7;
+    ctx.font = `bold ${nameSize}px "Trebuchet MS", "Segoe UI", sans-serif`;
+    let shown = name;
+    while (shown.length > 1 && ctx.measureText(shown).width > w - 4) shown = shown.slice(0, -1);
+    if (shown !== name && shown.length > 1) shown = shown.slice(0, -1) + '…';
+    ctx.fillStyle = opts.fallen ? paletteAt(pal, '#6b7280', 31) : opts.active ? paletteAt(pal, '#ffe08a', 4) : paletteAt(pal, '#f4ead2', 7);
+    ctx.fillText(shown, cx, y + 6);
+    const bw = Math.max(18, w - 6);
+    const bx = Math.round(cx - bw / 2);
+    const by = y + 10.5;
+    ctx.fillStyle = paletteAt(pal, '#0f1031', 0);
+    ctx.fillRect(bx, Math.round(by), bw, 4);
+    const ratio = Math.max(0, Math.min(1, pct / 100));
+    ctx.fillStyle = opts.fallen
+      ? paletteAt(pal, '#6b7280', 31)
+      : ratio > 0.5
+        ? paletteAt(pal, '#7fbf4d', 20)
+        : ratio > 0.25
+          ? paletteAt(pal, '#f2c14e', 16)
+          : paletteAt(pal, '#e08a5a', 14);
+    ctx.fillRect(bx, Math.round(by), Math.round(bw * ratio), 4);
+    ctx.strokeStyle = paletteRgba(pal, '#f4ead2', 0.45);
+    ctx.strokeRect(bx + 0.5, Math.round(by) + 0.5, bw - 1, 3);
+    ctx.font = `${w < 38 ? 5 : 5.5}px "Courier New", monospace`;
+    ctx.fillStyle = paletteAt(pal, '#e8e8f0', 30);
+    ctx.fillText(w < 36 ? `${Math.round(hp)}/${Math.round(maxHp)}` : `HP ${Math.round(hp)}/${Math.round(maxHp)}`, cx, y + 19);
+    ctx.restore();
+  }
+
+  /** Code-drawn effect layer: every kind uses flat palette shapes and text (no image files). */
+  private drawBattleEffects(
+    effects: BattleFxSpec[],
+    time: number,
+    anchors: Map<string, { x: number; y: number; w: number; h: number; side: 'party' | 'enemy' }>,
+    pal: Manifest['palette'],
+  ): void {
+    const ctx = this.ctx;
+    const ink = paletteOutline(pal);
+    const bright = paletteAt(pal, '#fff3b0', 17);
+    for (const fx of effects) {
+      const elapsed = time - fx.start;
+      if (elapsed < 0 || elapsed > fx.duration) continue;
+      const target = anchors.get(fx.targetId);
+      if (!target) continue;
+      const p = Math.max(0, Math.min(1, elapsed / fx.duration));
+      const fade = 1 - p;
+      const cx = Math.round(target.x);
+      const cy = Math.round(target.y);
+      const color = paletteAt(pal, fxColorFor(fx.element), 4);
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      // Coloured flash on the target (short, fades in the first 45% of the effect).
+      if (p < 0.45) {
+        ctx.globalAlpha = (1 - p / 0.45) * 0.42;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, target.w * 0.46, target.h * 0.48, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      if (fx.kind === 'hit') {
+        // Expanding element-coloured ring + starburst + hit spark lines.
+        ctx.globalAlpha = Math.max(0, fade * 0.9);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 7 + p * 22, 0, Math.PI * 2);
+        ctx.stroke();
+        const rays = 8;
+        const radius = 10 + p * 26;
+        ctx.strokeStyle = p < 0.5 ? bright : color;
+        ctx.lineWidth = p < 0.35 ? 2.5 : 2;
+        ctx.globalAlpha = Math.max(0, fade * 1.4);
+        for (let i = 0; i < rays; i++) {
+          const a = (i / rays) * Math.PI * 2 + 0.35;
+          const r0 = radius * 0.45;
+          const r1 = radius * (i % 2 === 0 ? 1 : 0.76);
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+          ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+          ctx.stroke();
+        }
+        if (p < 0.45) {
+          ctx.fillStyle = bright;
+          const r = 10 * (1 - p / 0.45) + 2.5;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy - r);
+          ctx.lineTo(cx + r * 0.55, cy);
+          ctx.lineTo(cx, cy + r);
+          ctx.lineTo(cx - r * 0.55, cy);
+          ctx.closePath();
+          ctx.fill();
+        }
+      } else if (fx.kind === 'heal' || fx.kind === 'item') {
+        // Rising plus signs and a soft ring.
+        ctx.globalAlpha = Math.max(0, fade * 0.9);
+        ctx.strokeStyle = fx.kind === 'item' ? bright : color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy + 4, 10 + p * 16, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let i = 0; i < 4; i++) {
+          const ox = [-15, 12, -6, 17][i];
+          const oy = -target.h * 0.25 - p * (12 + i * 3) - i * 2;
+          const s = 3.5 - p * 1.5;
+          const px = cx + ox;
+          const py = cy + oy;
+          ctx.fillStyle = i % 2 === 0 ? (fx.kind === 'item' ? bright : '#a8d86e') : color;
+          ctx.fillRect(Math.round(px - s), Math.round(py - 1), Math.round(s * 2), 2);
+          ctx.fillRect(Math.round(px - 1), Math.round(py - s), 2, Math.round(s * 2));
+        }
+      } else if (fx.kind === 'buff') {
+        // Upward chevrons in the action element colour.
+        ctx.globalAlpha = Math.max(0, fade * 1.1);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 3; i++) {
+          const yy = cy - 8 - p * 22 - i * 7;
+          ctx.beginPath();
+          ctx.moveTo(cx - 8, yy + 6);
+          ctx.lineTo(cx, yy);
+          ctx.lineTo(cx + 8, yy + 6);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = Math.max(0, fade * 0.55);
+        ctx.beginPath();
+        ctx.arc(cx, cy, 12 + p * 14, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (fx.kind === 'spirit') {
+        // Element-coloured aura: two expanding rings and four orbiting pips.
+        ctx.globalAlpha = Math.max(0, fade * 1.1);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 14 + p * 18, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = Math.max(0, fade * 0.7);
+        ctx.strokeStyle = bright;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 8 + p * 10, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = bright;
+        for (let i = 0; i < 4; i++) {
+          const a = (i / 4) * Math.PI * 2 + p * 2.4;
+          const r = 16 + p * 12;
+          ctx.fillRect(Math.round(cx + Math.cos(a) * r - 1.5), Math.round(cy + Math.sin(a) * r - 1.5), 3, 3);
+        }
+      } else if (fx.kind === 'summon') {
+        // Large element-coloured burst around the summoner and a brief full-stage tint.
+        ctx.globalAlpha = Math.max(0, fade * 0.12);
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+        ctx.globalAlpha = Math.max(0, fade * 1.2);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 16 + p * 38, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = bright;
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 10; i++) {
+          const a = (i / 10) * Math.PI * 2;
+          const r0 = 20 + p * 12;
+          const r1 = r0 + 10 + p * 10;
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+          ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+          ctx.stroke();
+        }
+      } else if (fx.kind === 'defend') {
+        // Blue guard arc in front of the target.
+        ctx.globalAlpha = Math.max(0, fade * 1.2);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(cx + 4, cy, 16 + p * 4, -Math.PI * 0.55, Math.PI * 0.55);
+        ctx.stroke();
+        ctx.strokeStyle = bright;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(cx + 4, cy, 11 + p * 4, -Math.PI * 0.5, Math.PI * 0.5);
+        ctx.stroke();
+      } else if (fx.kind === 'ko') {
+        // Dark puff where a fallen unit sinks.
+        ctx.globalAlpha = Math.max(0, fade * 0.55);
+        ctx.fillStyle = ink;
+        for (let i = 0; i < 4; i++) {
+          const a = (i / 4) * Math.PI * 2 + 0.6;
+          const r = 6 + p * 13;
+          ctx.beginPath();
+          ctx.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 5 * fade + 1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      // Floating damage / heal / action text.
+      ctx.globalAlpha = p < 0.7 ? 1 : Math.max(0, (1 - p) / 0.3);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const fontPx = fx.kind === 'hit' ? 14 : fx.kind === 'item' || fx.kind === 'heal' ? 12 : 10.5;
+      ctx.font = `bold ${fontPx}px "Trebuchet MS", "Segoe UI", sans-serif`;
+      const ty = Math.round(cy - 20 - p * 20);
+      const tx = cx;
+      ctx.lineWidth = fx.kind === 'hit' ? 3.5 : 3;
+      ctx.strokeStyle = ink;
+      ctx.strokeText(fx.label, tx, ty);
+      ctx.fillStyle = fx.kind === 'heal' || fx.kind === 'item' ? bright : fx.kind === 'hit' ? bright : color;
+      if (fx.kind === 'spirit' || fx.kind === 'buff' || fx.kind === 'summon') ctx.fillStyle = bright;
+      ctx.fillText(fx.label, tx, ty);
+      ctx.restore();
+    }
   }
 
   /**

@@ -25,6 +25,8 @@ import {
 } from '../engine/state';
 import { syncPartyStats } from '../engine/stats';
 import { walkFrameColumn, type EnemyBattleAnimState } from '../engine/animation';
+import type { PartyBattleAnimState } from '../engine/battle-layout';
+import type { BattleFxSpec } from '../engine/battle-fx';
 import {
   attemptMove,
   directionFromDelta,
@@ -162,7 +164,13 @@ export class Game {
   private warpLockUntil = 0;
   private suppressEncounters = false;
   private stepsSinceBattle = 0;
-  private activeBattleView: { battle: EngineBattleState; targetUid: string | null; enemyAnim: EnemyBattleAnimState } | null = null;
+  private activeBattleView: {
+    battle: EngineBattleState;
+    targetUid: string | null;
+    enemyAnim: EnemyBattleAnimState;
+    partyAnim: PartyBattleAnimState;
+    effects: BattleFxSpec[];
+  } | null = null;
   private talkingEntityId: string | null = null;
   private lastFrame = 0;
   private storageBackend: StorageLike = {
@@ -652,6 +660,8 @@ export class Game {
         now,
         this.activeBattleView.targetUid,
         this.activeBattleView.enemyAnim,
+        this.activeBattleView.partyAnim,
+        this.activeBattleView.effects,
       );
     }
     requestAnimationFrame(this.frame);
@@ -967,8 +977,12 @@ export class Game {
     battle: EngineBattleState | null,
     targetUid: string | null,
     enemyAnim: EnemyBattleAnimState | null = null,
+    partyAnim: PartyBattleAnimState | null = null,
+    effects: BattleFxSpec[] | null = null,
   ): void {
-    this.activeBattleView = battle ? { battle, targetUid, enemyAnim: enemyAnim || {} } : null;
+    this.activeBattleView = battle
+      ? { battle, targetUid, enemyAnim: enemyAnim || {}, partyAnim: partyAnim || {}, effects: effects || [] }
+      : null;
   }
 
   async runBattle(encounterId: string): Promise<'victory' | 'fled' | 'title'> {

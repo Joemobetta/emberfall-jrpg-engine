@@ -39,6 +39,10 @@ Every character model in normal play uses sheets made with `tools/sprite-gen/ani
 
 Start the game with `npm start` and walk in Larkspur, talk to any NPC, or enter a battle in the Old Aqueduct to see the sheets play. Sheets with no clip fields keep the old playback path.
 
+### Battle scene
+
+The live battle screen shows all four heroes on the left (facing right, name and HP under each, waiting and acting animations), lines enemies up on the right on the `bg/battle.png` floor line with contact shadows, and draws a code-made effect on every resolving action (element colour, hit spark, floating damage or heal number, target shake or hurt flash) for attacks, abilities, spirits, summons and items, single and multi-target. Proof: [before](docs/screenshots/battle-before.png) and [after](docs/screenshots/battle-after.png) stills, [heal and hit effects](docs/screenshots/battle-after-effects.png), and the [short battle GIF](docs/screenshots/battle.gif).
+
 ## Navi's art in the game
 
 Screenshots with Navi's unified art pack (full set in [`docs/screenshots/navi/`](docs/screenshots/navi/)):

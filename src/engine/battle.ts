@@ -80,6 +80,8 @@ export type BattleAction =
   | { type: 'spirit'; spiritId: string }
   | { type: 'summon'; summonId: string };
 
+export type BattleActionKind = 'attack' | 'ability' | 'item' | 'tool' | 'defend' | 'flee' | 'spirit' | 'summon' | 'enemy';
+
 export interface BattleEvent {
   text: string;
   type?: 'round' | 'info' | 'damage' | 'heal' | 'buff' | 'spirit' | 'summon' | 'flee' | 'system' | 'defend' | 'item' | 'tool' | 'enemy';
@@ -88,6 +90,39 @@ export interface BattleEvent {
   amount?: number;
   /** Enemy uid that performed the action, for attack animations. */
   source?: string;
+  /** Who performed the action that produced this event (party member id or enemy uid). */
+  actorId?: string;
+  actorSide?: 'party' | 'enemy';
+  /** Action kind, used for battle effects and party action animation. */
+  actionKind?: BattleActionKind;
+  /** Element/colour key for the action (ember, tide, moss, gale, heal, steel, ...). */
+  element?: string;
+  /** Shared sequence number for all events produced by one actor's action. */
+  actionSeq?: number;
+}
+
+/** Element that colours the effects of a party action. */
+function partyActionElement(db: GameDb, memberId: string, action: BattleAction): string {
+  const member = db.characters.find((c) => c.id === memberId);
+  const fallback = member?.element || 'neutral';
+  switch (action.type) {
+    case 'ability':
+      return db.abilities.find((a) => a.id === action.abilityId)?.element || fallback;
+    case 'tool':
+      return db.tools.find((t) => t.id === action.toolId)?.battle?.element || fallback;
+    case 'summon':
+      return db.summons.find((s) => s.id === action.summonId)?.element || 'summon';
+    case 'spirit':
+      return getSpiritDef(db, action.spiritId)?.element || 'spirit';
+    case 'item':
+      return 'heal';
+    case 'defend':
+      return 'steel';
+    case 'attack':
+      return fallback;
+    default:
+      return fallback;
+  }
 }
 
 export type TurnActor =
@@ -533,17 +568,39 @@ export function resolveRound(
 
   const random = (): number => nextRandom(battle);
   const order = getTurnOrder(db, state, battle);
+  let actionSeq = 0;
+  const tagEvents = (from: number, info: { actorId: string; actorSide: 'party' | 'enemy'; actionKind: BattleActionKind; element?: string }) => {
+    const seq = ++actionSeq;
+    for (let i = from; i < events.length; i++) {
+      const ev = events[i];
+      if (!ev || ev.type === 'round') continue;
+      if (ev.actorId == null) ev.actorId = info.actorId;
+      if (ev.actorSide == null) ev.actorSide = info.actorSide;
+      if (ev.actionKind == null) ev.actionKind = info.actionKind;
+      if (!ev.element && info.element) ev.element = info.element;
+      if (ev.actionSeq == null) ev.actionSeq = seq;
+    }
+  };
   for (const actor of order) {
     if (battle.phase !== 'input') break;
     if (actor.side === 'party') {
       const member = state.party.find((m) => m.id === actor.id);
       if (!member || member.hp <= 0) continue;
       const action = actionsByChar[member.id] || { type: 'defend' as const };
+      const tag = {
+        actorId: member.id,
+        actorSide: 'party' as const,
+        actionKind: action.type as BattleActionKind,
+        element: partyActionElement(db, member.id, action),
+      };
       if (action.type === 'spirit' || action.type === 'summon') {
+        const from = events.length;
         if (action.type === 'spirit') doPartySpirit(db, state, battle, member, action.spiritId, events);
         else doPartySummon(db, state, battle, member, action.summonId, events);
+        tagEvents(from, tag);
       } else {
         const cstate = makeCombatState(db, state, battle);
+        const from = events.length;
         const res = combat.resolveAction({
           rules,
           actorKey: member.id,
@@ -553,6 +610,7 @@ export function resolveRound(
           random,
         });
         for (const ev of res.events || []) events.push(ev as BattleEvent);
+        tagEvents(from, tag);
         syncCombatState(state, battle, cstate);
         if (res.outcome?.status === 'fled') {
           battle.phase = 'fled';
@@ -620,6 +678,7 @@ export function resolveRound(
         }
       }
 
+      const from = events.length;
       const res = combat.resolveAction({
         rules,
         actorKey: enemy.uid,
@@ -629,6 +688,7 @@ export function resolveRound(
         random,
       });
       for (const ev of res.events || []) events.push(ev as BattleEvent);
+      tagEvents(from, { actorId: enemy.uid, actorSide: 'enemy', actionKind: 'enemy', element: enemy.element || 'neutral' });
       syncCombatState(state, battle, cstate);
       const outcome = combat.checkOutcome({
         rules,

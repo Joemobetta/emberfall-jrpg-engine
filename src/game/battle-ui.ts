@@ -28,6 +28,8 @@ import {
 import { esc, bonusText } from './overlays';
 import { iconHtml } from './icons';
 import { paletteAt, paletteOutline } from '../engine/palette';
+import { effectsForEvent, type BattleFxSpec } from '../engine/battle-fx';
+import type { PartyBattleAnimState } from '../engine/battle-layout';
 import {
   ENEMY_ATTACK_FRAME_MS,
   ENEMY_DEATH_FRAME_MS,
@@ -77,6 +79,11 @@ export class BattleUI {
   private enemyAttack: { uid: string; start: number } | null = null;
   private enemyHurt: Record<string, number> = {};
   private enemyDeath: Record<string, number> = {};
+  private partyAct: { id: string; start: number; kind?: string } | null = null;
+  private partyHurt: Record<string, number> = {};
+  private effects: BattleFxSpec[] = [];
+  private fxSeq = 0;
+  private lastActionSeq = -1;
   private delayMs = 250;
   private summary: VictorySummary | null = null;
 
@@ -208,7 +215,8 @@ export class BattleUI {
   }
 
   private setBattleView(): void {
-    this.game.setBattleView(this.battle, this.targetUid, this.enemyAnimState());
+    const partyAnim: PartyBattleAnimState = { active: this.partyAct, hurt: this.partyHurt };
+    this.game.setBattleView(this.battle, this.targetUid, this.enemyAnimState(), partyAnim, this.effects);
   }
 
   private pushLog(text: string, type?: string, big?: boolean): void {
@@ -544,6 +552,10 @@ export class BattleUI {
     this.enemyMove = null;
     this.enemyAttack = null;
     this.enemyHurt = {};
+    this.partyAct = null;
+    this.partyHurt = {};
+    this.effects = [];
+    this.lastActionSeq = -1;
     for (const member of this.game.state.party) {
       if (member.hp <= 0) continue;
       this.activeChar = member.id;
@@ -563,11 +575,33 @@ export class BattleUI {
     this.actions = {};
     this.actionLabels = {};
     this.updateAll();
+    const partyIds = this.game.state.party.map((m) => m.id);
+    const enemyIds = this.battle.enemies.map((e) => e.uid);
     for (const ev of events) {
       const now = performance.now();
       this.pushLog(ev.text, ev.type, ev.big);
       this.renderEnemyCards();
       this.renderPartyCards();
+      // Party action animation: a new action sequence from a party member makes them step
+      // forward and play the 8-frame sheet; an enemy action hands the focus back.
+      if (ev.actionSeq != null && ev.actionSeq !== this.lastActionSeq) {
+        this.lastActionSeq = ev.actionSeq;
+        this.partyAct = ev.actorSide === 'party' && ev.actorId ? { id: ev.actorId, start: now, kind: ev.actionKind } : null;
+      }
+      // Party hurt reaction (shake + hurt flash) when damage lands on a party member.
+      if (ev.type === 'damage' && ev.target && partyIds.includes(ev.target)) this.partyHurt[ev.target] = now;
+      // Code-drawn effect on the target for every resolving action event.
+      const fx = effectsForEvent(ev, {
+        time: now,
+        partyIds,
+        enemyIds,
+        nextId: () => `fx-${++this.fxSeq}`,
+      });
+      if (fx.length) {
+        this.effects = this.effects.filter((e) => now - e.start < 1500);
+        this.effects.push(...fx);
+        if (this.effects.length > 60) this.effects.splice(0, this.effects.length - 60);
+      }
       this.targetUid = ev.type === 'damage' && ev.target && this.battle.enemies.some((e) => e.uid === ev.target) ? ev.target : null;
       const enemySource = ev.source && this.battle.enemies.some((e) => e.uid === ev.source) ? ev.source : null;
       const enemyTarget = ev.target && this.battle.enemies.some((e) => e.uid === ev.target) ? ev.target : null;
@@ -602,13 +636,20 @@ export class BattleUI {
         }
       }
       this.setBattleView();
-      const ms = ev.type === 'round' ? 180 : ev.big ? 460 : ev.type === 'summon' ? 520 : this.delayMs;
+      const fxMs =
+        ev.type === 'damage' || ev.type === 'heal' || ev.type === 'item' || ev.type === 'buff' || ev.type === 'spirit' || ev.type === 'defend'
+          ? 380
+          : ev.type === 'enemy' || ev.actorSide === 'party'
+            ? 280
+            : this.delayMs;
+      const ms = ev.type === 'round' ? 160 : ev.type === 'summon' ? 600 : ev.big ? 520 : fxMs;
       await delay(Math.max(ms, extraMs));
     }
     this.targetUid = null;
     this.enemyMove = null;
     this.enemyAttack = null;
     this.enemyHurt = {};
+    this.partyAct = null;
     this.setBattleView();
     this.updateAll();
   }
