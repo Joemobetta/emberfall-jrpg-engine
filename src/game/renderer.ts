@@ -29,6 +29,16 @@ import {
   type PartyBattleAnimState,
 } from '../engine/battle-layout';
 import { fxColorFor, type BattleFxSpec } from '../engine/battle-fx';
+import {
+  animatedTileIdSet,
+  collectMapTileAnimData,
+  lampFlicker,
+  lampSway,
+  makeTileAnimFrame,
+  prefersReducedMotion,
+  type MapLampSource,
+  type TileAnimFrame,
+} from '../engine/tile-anim';
 import type { DuelFighterView } from '../../shared/delve';
 
 export interface DuelRenderScene {
@@ -269,13 +279,25 @@ export class Renderer {
     const tileImg = ts ? this.image(ts.src) : null;
     const cols = ts?.columns || 8;
     const srcTile = ts?.frameWidth || TILE;
-    interface TallTile { x: number; y: number; def: { index: number }; }
+    const objects = getEffectiveObjects(state, map);
+    // One shared clock and one data read for this frame: water tiles and lamps.
+    const tileAnimData = collectMapTileAnimData(map, ts, objects);
+    const tileFrame = makeTileAnimFrame(time, prefersReducedMotion());
+    const waterTileIds = animatedTileIdSet(ts, 'water');
+    const activeLamps = tileFrame.reducedMotion ? [] : tileAnimData.lamps;
+    interface TallTile { x: number; y: number; def: { index: number }; id: string; }
     const tallTiles: TallTile[] = [];
-    const drawTile = (def: { index: number }, x: number, y: number) => {
+    const drawTile = (def: { index: number }, x: number, y: number, tileId?: string) => {
       if (!tileImg) return;
       const sx = (def.index % cols) * srcTile;
       const sy = Math.floor(def.index / cols) * srcTile;
-      ctx.drawImage(tileImg, sx, sy, srcTile, srcTile, x * TILE - camX, y * TILE - camY, TILE, TILE);
+      const dx = x * TILE - camX;
+      const dy = y * TILE - camY;
+      ctx.drawImage(tileImg, sx, sy, srcTile, srcTile, dx, dy, TILE, TILE);
+      // Code-drawn water overlay on top of the swappable base tile (never edits the png).
+      if (tileId && tileFrame.waterActive && waterTileIds.has(tileId)) {
+        this.drawWaterOverlay(ctx, dx, dy, x, y, tileId, tileFrame, m.palette);
+      }
     };
     if (ts && tileImg) {
       const startCol = Math.max(0, Math.floor(camX / TILE));
@@ -291,7 +313,7 @@ export class Renderer {
             const def = ts.tiles[id];
             if (!def) continue;
             if (layerName !== 'ground' && TALL_TILE_IDS.has(id)) continue;
-            drawTile(def, x, y);
+            drawTile(def, x, y, id);
           }
         }
       }
@@ -306,13 +328,12 @@ export class Renderer {
             const id = layer[y * map.width + x];
             if (!id || !TALL_TILE_IDS.has(id)) continue;
             const def = ts.tiles[id];
-            if (def) tallTiles.push({ x, y, def });
+            if (def) tallTiles.push({ x, y, def, id });
           }
         }
       }
     }
 
-    const objects = getEffectiveObjects(state, map);
     const entities = getEffectiveEntities(state, map);
 
     // Draw non-sorted flat props (floor switches) first.
@@ -330,7 +351,7 @@ export class Renderer {
     }
     const drawables: Drawable[] = [];
     for (const t of tallTiles) {
-      drawables.push({ sortY: t.y * TILE + 30, draw: () => drawTile(t.def, t.x, t.y) });
+      drawables.push({ sortY: t.y * TILE + 30, draw: () => drawTile(t.def, t.x, t.y, t.id) });
     }
 
     const addObject = (obj: MapObject) => {
@@ -530,6 +551,17 @@ export class Renderer {
     for (const obj of objects) addObject(obj);
     for (const ent of entities) addEntity(ent);
 
+    // Lamp structures and flickering flames share the Y-sorted pass with actors/props.
+    for (const lamp of activeLamps) {
+      const px = lamp.x * TILE - camX;
+      const py = lamp.y * TILE - camY;
+      if (px < -TILE * 3 || py < -TILE * 4 || px > VIEW_W + TILE * 2 || py > VIEW_H + TILE * 3) continue;
+      drawables.push({
+        sortY: lamp.y * TILE + (lamp.source === 'map' ? 30 : 31),
+        draw: () => this.drawMapLamp(lamp, px, py, tileFrame, m.palette),
+      });
+    }
+
     for (const actor of actors) {
       const px = actor.x * TILE - camX;
       const py = actor.y * TILE - camY;
@@ -564,10 +596,318 @@ export class Renderer {
       ctx.restore();
     }
 
-    if (map.dark) this.drawLighting(input, objects, cxLight(actors[0], camX, camY));
+    if (map.dark) this.drawLighting(input, objects, cxLight(actors[0], camX, camY), activeLamps, tileFrame, camX, camY);
+    // Flat palette lamp glow on the ground and walls near every lamp (all maps).
+    if (activeLamps.length) this.drawLampGlows(activeLamps, tileFrame, camX, camY, m.palette);
   }
 
-  private drawLighting(input: MapRenderInput, objects: MapObject[], playerLight: { x: number; y: number }): void {
+  /** Small code-drawn water overlay: slow drifting ripples and gentle moving glints. */
+  private drawWaterOverlay(
+    ctx: CanvasRenderingContext2D,
+    px: number,
+    py: number,
+    tileX: number,
+    tileY: number,
+    tileId: string,
+    frame: TileAnimFrame,
+    pal: Manifest['palette'],
+  ): void {
+    const phase = frame.waterPhase;
+    const ang = phase * Math.PI * 2;
+    const seed = (((tileX * 73 + tileY * 131) % 17) + 1) * 0.37;
+    const deep = tileId === 'water_deep';
+    const aqua = paletteAt(pal, '#8fe3d9', 26);
+    const teal = paletteAt(pal, '#3fb8af', 25);
+    const ice = paletteAt(pal, '#c7d3f2', 6);
+    const cream = paletteAt(pal, '#f4ead2', 7);
+    const ink = paletteAt(pal, '#1e4638', 23);
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    // Two dashed ripple lines drift slowly in opposite directions (same shared phase on every tile).
+    const y1 = 7 + ((tileX + tileY) % 3) * 2;
+    const off1 = (tileX * 5 + tileY * 7) % 22;
+    const dx1 = 3 + Math.round((phase * 22 + off1) % 22);
+    ctx.globalAlpha = deep ? 0.4 : 0.55;
+    ctx.fillStyle = ink;
+    ctx.fillRect(px + dx1, py + y1 + 1, 6, 1);
+    ctx.fillRect(px + ((dx1 + 11) % 24) + 2, py + y1 + 1, 4, 1);
+    ctx.fillStyle = teal;
+    ctx.fillRect(px + dx1 + 1, py + y1, 5, 1);
+    ctx.fillRect(px + ((dx1 + 11) % 24) + 3, py + y1, 3, 1);
+    const y2 = 21 + ((tileX + tileY) % 2) * 2;
+    const off2 = (tileX * 3 + tileY * 5) % 22;
+    const dx2 = 3 + Math.round((((1 - phase) * 22 + off2) % 22));
+    ctx.fillStyle = ink;
+    ctx.fillRect(px + dx2, py + y2 + 1, 6, 1);
+    ctx.fillStyle = teal;
+    ctx.fillRect(px + dx2 + 1, py + y2, 5, 1);
+    // Two small glints circle slowly on opposite phases; steady low alpha, no flashing.
+    const g1x = Math.round(15 + Math.sin(ang + seed) * 8);
+    const g1y = Math.round(13 + Math.cos(ang + seed * 1.3) * 5);
+    const g2x = Math.round(15 + Math.sin(ang + Math.PI + seed * 2.1) * 7);
+    const g2y = Math.round(20 + Math.cos(ang + Math.PI + seed * 0.7) * 4);
+    ctx.globalAlpha = deep ? 0.62 : 0.82;
+    ctx.fillStyle = ink;
+    ctx.fillRect(px + g1x - 1, py + g1y + 1, 6, 1);
+    ctx.fillRect(px + g2x - 1, py + g2y + 1, 5, 1);
+    ctx.fillStyle = aqua;
+    ctx.fillRect(px + g1x, py + g1y, 4, 1);
+    ctx.fillRect(px + g1x + 1, py + g1y - 1, 1, 3);
+    ctx.fillRect(px + g2x, py + g2y, 3, 1);
+    ctx.fillRect(px + g2x + 1, py + g2y - 1, 1, 3);
+    ctx.fillStyle = ice;
+    ctx.fillRect(px + g1x + 1, py + g1y, 2, 1);
+    ctx.fillStyle = cream;
+    ctx.globalAlpha = deep ? 0.4 : 0.58;
+    ctx.fillRect(px + g1x + 1, py + g1y, 1, 1);
+    ctx.fillRect(px + g2x + 1, py + g2y, 1, 1);
+    ctx.restore();
+  }
+
+  /** Screen-space point near a lamp's flame, shared by lighting and glow. */
+  private lampFlamePoint(lamp: MapLampSource, camX: number, camY: number): { x: number; y: number } {
+    const bx = lamp.x * TILE + 16 - camX;
+    const by = lamp.y * TILE - camY;
+    if (lamp.kind === 'lantern') return { x: bx, y: by + 25 - 34 };
+    if (lamp.kind === 'brazier' || lamp.kind === 'fireplace') {
+      return { x: bx, y: by + (lamp.source === 'tile' ? 11 : 27 - 28) };
+    }
+    if (lamp.source === 'object') return { x: bx + 2, y: by + 8 };
+    return { x: bx, y: by + (lamp.source === 'tile' ? 8 : 26 - 30) };
+  }
+
+  /** Flat palette glow rings around lamps: warm light on the nearby ground and walls. */
+  private drawLampGlows(
+    lamps: MapLampSource[],
+    frame: TileAnimFrame,
+    camX: number,
+    camY: number,
+    pal: Manifest['palette'],
+  ): void {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.globalCompositeOperation = 'lighter';
+    for (const lamp of lamps) {
+      const pt = this.lampFlamePoint(lamp, camX, camY);
+      const flick = lampFlicker(frame.timeMs, lamp.seed, frame.reducedMotion);
+      const sway = lampSway(frame.timeMs, lamp.seed, frame.reducedMotion);
+      const r = lamp.radius * 0.82;
+      const cx = Math.round(pt.x + sway * 2.5);
+      const cy = Math.round(pt.y + 8);
+      if (cx < -r - 20 || cx > VIEW_W + r + 20 || cy < -r - 20 || cy > VIEW_H + r + 20) continue;
+      // Four flat palette ellipses step the glow down to the edge (no gradients/blur).
+      const rings: Array<[number, string, number]> = [
+        [0.82 + 0.03 * flick, '#e08a5a', 0.032 + 0.016 * flick],
+        [0.66, '#e08a5a', 0.04 + 0.02 * flick],
+        [0.5, '#f2c14e', 0.05 + 0.024 * flick],
+        [0.32, '#ffe08a', 0.065 + 0.03 * flick],
+      ];
+      for (const [scale, hex, alpha] of rings) {
+        const rx = Math.round(r * scale);
+        ctx.fillStyle = paletteRgba(pal, hex, alpha);
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rx, Math.round(rx * 0.8), 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  /** One lamp from the tile-animation layer: structure (if new) plus its moving flame. */
+  private drawMapLamp(lamp: MapLampSource, px: number, py: number, frame: TileAnimFrame, pal: Manifest['palette']): void {
+    const ctx = this.ctx;
+    const flick = lampFlicker(frame.timeMs, lamp.seed, frame.reducedMotion);
+    const sway = lampSway(frame.timeMs, lamp.seed, frame.reducedMotion);
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    if (lamp.source === 'object') {
+      // Existing torch prop already contains the bowl/stick; add the animated flame over its fire.
+      this.drawPixelFlame(ctx, px + 18, py + 13, 8 + flick * 4, 3, sway * 1.4, pal);
+    } else if (lamp.source === 'tile') {
+      if (/brazier/i.test(lamp.tileId || '')) this.drawPixelFlame(ctx, px + 16, py + 19, 9 + flick * 4, 4, sway * 1.5, pal);
+      else this.drawPixelFlame(ctx, px + 16, py + 13, 8 + flick * 4, 4, sway * 1.5, pal);
+    } else if (lamp.kind === 'lantern') {
+      this.drawLanternPost(ctx, px + 16, py + 28, flick, sway, pal);
+    } else {
+      this.drawBrazier(ctx, px + 16, py + 27, flick, sway, pal);
+    }
+    ctx.restore();
+  }
+
+  /** Pixel-stepped flame in palette colours: ink silhouette, ember, lantern gold, cream core. */
+  private drawPixelFlame(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    height: number,
+    half: number,
+    lean: number,
+    pal: Manifest['palette'],
+  ): void {
+    const ink = paletteOutline(pal);
+    const ember = paletteAt(pal, '#e08a5a', 14);
+    const gold = paletteAt(pal, '#f2c14e', 16);
+    const cream = paletteAt(pal, '#fff3b0', 17);
+    const h = Math.max(5, Math.round(height));
+    const rows = (hh: number, hw: number, color: string, leanScale = 1): void => {
+      ctx.fillStyle = color;
+      for (let row = 0; row < hh; row++) {
+        const t = hh <= 1 ? 0 : row / (hh - 1);
+        const shape = Math.sin(Math.min(1, 0.2 + t * 0.86) * Math.PI);
+        const w = Math.max(0, Math.round(hw * shape * (1 - t * 0.32)));
+        const dx = Math.round(lean * leanScale * t * t);
+        ctx.fillRect(Math.round(x - w + dx), Math.round(y - row - 1), w * 2 + 1, 1);
+      }
+    };
+    rows(h + 2, Math.max(2, half + 1), ink, 1);
+    rows(h, Math.max(2, half), ember, 1);
+    rows(Math.round(h * 0.68), Math.max(1, half - 1), gold, 2);
+    rows(Math.max(2, Math.round(h * 0.38)), Math.max(1, Math.round(half * 0.5)), cream, 2.4);
+    // One detached ember pixel drifts up with the flicker.
+    const sparkRow = h + 1 + (h % 2);
+    ctx.fillStyle = ember;
+    ctx.fillRect(Math.round(x + lean * 1.7), Math.round(y - sparkRow), 1, 1);
+  }
+
+  /** Wood-and-brass street lantern post with a flickering flame inside warm glass. */
+  private drawLanternPost(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    baseY: number,
+    flick: number,
+    sway: number,
+    pal: Manifest['palette'],
+  ): void {
+    const ink = paletteOutline(pal);
+    const bark = paletteAt(pal, '#6b4a2a', 11);
+    const umber = paletteAt(pal, '#3f2a1a', 12);
+    const brass = paletteAt(pal, '#c9a86a', 9);
+    const amber = paletteAt(pal, '#9a743f', 10);
+    const gray = paletteAt(pal, '#6b7280', 31);
+    // Contact shadow on the grass.
+    ctx.fillStyle = paletteRgba(pal, '#0f1031', 0.4);
+    ctx.beginPath();
+    ctx.ellipse(cx, baseY, 9, 3.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Plinth and pole.
+    ctx.fillStyle = ink;
+    ctx.fillRect(cx - 6, baseY - 4, 13, 5);
+    ctx.fillStyle = amber;
+    ctx.fillRect(cx - 4, baseY - 3, 9, 2);
+    const poleTop = baseY - 30;
+    ctx.fillStyle = ink;
+    ctx.fillRect(cx - 2, poleTop, 5, 27);
+    ctx.fillStyle = gray;
+    ctx.fillRect(cx - 1, poleTop + 2, 2, 24);
+    ctx.fillStyle = brass;
+    ctx.fillRect(cx - 1, baseY - 13, 3, 2);
+    // Lantern housing with roof cap and base rim.
+    const bodyBottom = poleTop + 2;
+    const bodyTop = bodyBottom - 13;
+    ctx.fillStyle = ink;
+    ctx.fillRect(cx - 6, bodyTop, 13, bodyBottom - bodyTop + 1);
+    ctx.fillStyle = umber;
+    ctx.fillRect(cx - 5, bodyTop + 1, 11, bodyBottom - bodyTop - 2);
+    // Warm glass pane (steady gentle warmth, the flame inside supplies the motion).
+    ctx.fillStyle = paletteRgba(pal, '#f2c14e', 0.32 + flick * 0.24);
+    ctx.fillRect(cx - 4, bodyTop + 2, 9, bodyBottom - bodyTop - 4);
+    ctx.fillStyle = paletteRgba(pal, '#ffe08a', 0.22 + flick * 0.2);
+    ctx.fillRect(cx - 3, bodyTop + 3, 7, 4);
+    // Cap and bottom rim.
+    ctx.fillStyle = ink;
+    ctx.fillRect(cx - 7, bodyTop - 4, 15, 5);
+    ctx.fillStyle = amber;
+    ctx.fillRect(cx - 5, bodyTop - 3, 11, 2);
+    ctx.fillStyle = ink;
+    ctx.fillRect(cx - 5, bodyTop - 6, 11, 3);
+    ctx.fillStyle = brass;
+    ctx.fillRect(cx - 3, bodyTop - 5, 7, 1);
+    ctx.fillStyle = ink;
+    ctx.fillRect(cx - 1, bodyTop - 8, 3, 3);
+    ctx.fillStyle = brass;
+    ctx.fillRect(cx, bodyTop - 8, 1, 2);
+    ctx.fillStyle = ink;
+    ctx.fillRect(cx - 7, bodyBottom + 1, 15, 3);
+    ctx.fillStyle = brass;
+    ctx.fillRect(cx - 5, bodyBottom + 2, 11, 1);
+    // Flame inside the glass; stays inside the light radius.
+    this.drawPixelFlame(ctx, cx + Math.round(sway * 0.6), bodyBottom - 1, 7 + flick * 4, 3, sway * 1.2, pal);
+    // Tiny hanging ring sparkle.
+    ctx.fillStyle = paletteAt(pal, '#ffe08a', 17);
+    ctx.fillRect(cx - 7, bodyTop + 1, 1, 1);
+    ctx.fillRect(cx + 7, bodyTop + 1, 1, 1);
+  }
+
+  /** Stone-and-brass brazier with a flickering flame above the coals. */
+  private drawBrazier(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    baseY: number,
+    flick: number,
+    sway: number,
+    pal: Manifest['palette'],
+  ): void {
+    const ink = paletteOutline(pal);
+    const stone = paletteAt(pal, '#6b7280', 31);
+    const steel = paletteAt(pal, '#3d4a8a', 3);
+    const indigo = paletteAt(pal, '#1b1e4b', 1);
+    const brass = paletteAt(pal, '#c9a86a', 9);
+    const amber = paletteAt(pal, '#9a743f', 10);
+    const umber = paletteAt(pal, '#3f2a1a', 12);
+    // Ground shadow and pedestal.
+    ctx.fillStyle = paletteRgba(pal, '#0f1031', 0.46);
+    ctx.beginPath();
+    ctx.ellipse(cx, baseY, 12, 4.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = ink;
+    ctx.fillRect(cx - 8, baseY - 4, 17, 5);
+    ctx.fillStyle = steel;
+    ctx.fillRect(cx - 6, baseY - 3, 13, 3);
+    ctx.fillStyle = stone;
+    ctx.fillRect(cx - 5, baseY - 3, 10, 1);
+    // Stem.
+    ctx.fillStyle = ink;
+    ctx.fillRect(cx - 3, baseY - 13, 7, 10);
+    ctx.fillStyle = umber;
+    ctx.fillRect(cx - 2, baseY - 12, 3, 8);
+    ctx.fillStyle = amber;
+    ctx.fillRect(cx - 2, baseY - 8, 4, 1);
+    // Shallow bowl: stepped pixel trapezoid.
+    const bowlTop = baseY - 21;
+    ctx.fillStyle = ink;
+    for (let row = 0; row < 6; row++) {
+      const w = 8 - Math.floor(row * 0.7);
+      ctx.fillRect(cx - w - 1, bowlTop + row, w * 2 + 3, 1);
+    }
+    ctx.fillStyle = amber;
+    for (let row = 0; row < 5; row++) {
+      const w = 7 - Math.floor(row * 0.7);
+      ctx.fillRect(cx - w, bowlTop + row, w * 2 + 1, 1);
+    }
+    ctx.fillStyle = brass;
+    ctx.fillRect(cx - 7, bowlTop, 15, 2);
+    ctx.fillStyle = indigo;
+    ctx.fillRect(cx - 5, bowlTop + 2, 11, 2);
+    ctx.fillStyle = paletteAt(pal, '#e08a5a', 14);
+    ctx.fillRect(cx - 4, bowlTop + 2, 3, 1);
+    ctx.fillRect(cx + 2, bowlTop + 3, 3, 1);
+    // Flame rises from the coals.
+    this.drawPixelFlame(ctx, cx + Math.round(sway * 0.8), bowlTop + 3, 11 + flick * 5, 5, sway * 1.8, pal);
+    // Warm rim glint.
+    ctx.fillStyle = paletteAt(pal, '#ffe08a', 17);
+    ctx.fillRect(cx - 5, bowlTop, 2, 1);
+  }
+
+  private drawLighting(
+    input: MapRenderInput,
+    objects: MapObject[],
+    playerLight: { x: number; y: number },
+    lamps: MapLampSource[] = [],
+    frame?: TileAnimFrame,
+    camX = Math.round(input.camera.x),
+    camY = Math.round(input.camera.y),
+  ): void {
     const { db, map, state, actors, camera, time } = input;
     const l = this.lightCtx;
     const alpha = Math.min(0.86, Math.max(0.42, (map.ambient ?? 0.5) + 0.12));
@@ -589,7 +929,8 @@ export class Renderer {
       l.fill();
     };
 
-    const flicker = 1 + 0.03 * Math.sin(time / 110);
+    const reduced = Boolean(frame?.reducedMotion);
+    const flicker = reduced ? 1 : 1 + 0.03 * Math.sin(time / 110);
     // The leader's lantern-like presence keeps a generous circle around the party.
     punchLight(playerLight.x, playerLight.y, 138 * flicker, 0.98);
     punchLight(playerLight.x, playerLight.y, 70, 0.55);
@@ -597,13 +938,20 @@ export class Renderer {
       punchLight(actor.x * TILE + 16 - Math.round(camera.x), actor.y * TILE + 12 - Math.round(camera.y), 74, 0.6);
     }
 
+    // Lamps (map lamps, fire tiles, lit torch objects) flicker irregularly inside their radius.
+    for (const lamp of lamps) {
+      const pt = this.lampFlamePoint(lamp, camX, camY);
+      const strength = reduced ? 1 : 0.88 + 0.12 * lampFlicker(frame?.timeMs ?? time, lamp.seed, false);
+      punchLight(pt.x, pt.y, lamp.radius * strength, 0.95);
+    }
     const warm: { x: number; y: number; r: number }[] = [];
     const cool: { x: number; y: number; r: number }[] = [];
     for (const obj of objects) {
       const px = obj.x * TILE + 16 - Math.round(camera.x);
       const py = obj.y * TILE + 14 - Math.round(camera.y);
-      if (obj.kind === 'torch' && obj.lit) {
-        punchLight(px, py, 92 * flicker, 0.95);
+      if (obj.kind === 'torch' && obj.lit && reduced) {
+        // Reduced motion: keep the old steady torch light, without animation.
+        punchLight(px, py, 92, 0.95);
         warm.push({ x: px, y: py, r: 100 });
       } else if (obj.kind === 'crystal_switch' && obj.active) {
         punchLight(px, py, 70, 0.85);

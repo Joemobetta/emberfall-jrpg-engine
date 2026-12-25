@@ -26,6 +26,8 @@ export interface TilesetDef {
   columns: number;
   tileSize: number;
   tiles: Record<string, TileDef>;
+  /** Tile animation groups: kind ('water', 'fire', ...) -> tile ids or tile indices. */
+  animations?: Record<string, (string | number)[]>;
 }
 
 export interface AnchorPoint {
@@ -203,6 +205,7 @@ export interface ArtAssetDef {
   idleColumns?: number[];
   talkColumns?: number[];
   tiles?: Record<string, TileDef>;
+  animations?: Record<string, (string | number)[]>;
   art?: { x: number; y: number; width: number; height: number };
   slots?: string[];
 }
@@ -534,6 +537,20 @@ export interface EncounterTable {
   groups: string[];
 }
 
+export type LampKind = 'lantern' | 'torch' | 'brazier' | 'fireplace';
+
+/** Visual-only lamp placement on a map (no collision). Flames and glow are drawn by tile-anim. */
+export interface MapLampDef {
+  id?: string;
+  kind?: LampKind;
+  x: number;
+  y: number;
+  /** Light/glow radius in canvas pixels. */
+  radius?: number;
+  seed?: number;
+  lit?: boolean;
+}
+
 export interface GameMap {
   id: string;
   name: string;
@@ -550,6 +567,8 @@ export interface GameMap {
   objects: MapObject[];
   entities: MapEntity[];
   warps: MapWarp[];
+  /** Visual-only lamps/torches/braziers; animates by data only. */
+  lamps?: MapLampDef[];
   encounters?: EncounterTable;
   worldNode?: { x: number; y: number; label?: string };
 }

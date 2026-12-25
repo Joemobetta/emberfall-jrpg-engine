@@ -4197,6 +4197,36 @@
       "setFlag": "belfry_opened"
     }
   ],
+  "lamps": [
+    {
+      "id": "brazier_hall_west",
+      "kind": "brazier",
+      "x": 13,
+      "y": 25,
+      "radius": 98
+    },
+    {
+      "id": "brazier_hall_east",
+      "kind": "brazier",
+      "x": 21,
+      "y": 25,
+      "radius": 98
+    },
+    {
+      "id": "brazier_belfry_west",
+      "kind": "brazier",
+      "x": 14,
+      "y": 9,
+      "radius": 98
+    },
+    {
+      "id": "brazier_belfry_east",
+      "kind": "brazier",
+      "x": 20,
+      "y": 9,
+      "radius": 98
+    }
+  ],
   "entities": [
     {
       "id": "save_dungeon",

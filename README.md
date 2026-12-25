@@ -43,6 +43,10 @@ Start the game with `npm start` and walk in Larkspur, talk to any NPC, or enter 
 
 The live battle screen shows all four heroes on the left (facing right, name and HP under each, waiting and acting animations), lines enemies up on the right on the `bg/battle.png` floor line with contact shadows, and draws a code-made effect on every resolving action (element colour, hit spark, floating damage or heal number, target shake or hurt flash) for attacks, abilities, spirits, summons and items, single and multi-target. Proof: [before](docs/screenshots/battle-before.png) and [after](docs/screenshots/battle-after.png) stills, [heal and hit effects](docs/screenshots/battle-after-effects.png), and the [short battle GIF](docs/screenshots/battle.gif).
 
+### Animated map tiles
+
+Water tiles ripple and glint on every map, and lamps, braziers and lit torches burn with irregular flickering flames and a flat palette glow. The layer lives in `src/engine/tile-anim.ts` and is driven by data only: tileset `animations` lists the water and fire tile ids/indices, and map `lamps` lists lamp positions. Under reduced motion the tile animation layer holds still. Proof: [Larkspur water and lanterns GIF](docs/screenshots/tile-anim-water-lamps.gif), [Larkspur still](docs/screenshots/tile-anim-town.png) and [Old Aqueduct braziers](docs/screenshots/tile-anim-dungeon.png).
+
 ## Navi's art in the game
 
 Screenshots with Navi's unified art pack (full set in [`docs/screenshots/navi/`](docs/screenshots/navi/)):

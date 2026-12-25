@@ -16,6 +16,16 @@
         "x": 0,
         "y": 0
       },
+      "animations": {
+        "water": [
+          "water",
+          "water_deep"
+        ],
+        "fire": [
+          "brazier",
+          "torch_wall"
+        ]
+      },
       "tiles": {
         "grass": {
           "index": 0,

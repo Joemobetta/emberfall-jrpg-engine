@@ -2712,6 +2712,50 @@
     ]
   ],
   "objects": [],
+  "lamps": [
+    {
+      "id": "lamp_pond_east",
+      "kind": "lantern",
+      "x": 8,
+      "y": 16,
+      "radius": 78
+    },
+    {
+      "id": "lamp_pond_south",
+      "kind": "lantern",
+      "x": 8,
+      "y": 19,
+      "radius": 74
+    },
+    {
+      "id": "lamp_shop_front",
+      "kind": "lantern",
+      "x": 4,
+      "y": 10,
+      "radius": 78
+    },
+    {
+      "id": "lamp_inn_side",
+      "kind": "lantern",
+      "x": 25,
+      "y": 14,
+      "radius": 78
+    },
+    {
+      "id": "lamp_plaza_west",
+      "kind": "lantern",
+      "x": 10,
+      "y": 12,
+      "radius": 82
+    },
+    {
+      "id": "lamp_plaza_east",
+      "kind": "lantern",
+      "x": 20,
+      "y": 12,
+      "radius": 82
+    }
+  ],
   "entities": [
     {
       "id": "npc_maren",

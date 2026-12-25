@@ -224,13 +224,18 @@ export function buildRuntimeManifest(art, palette = null) {
     const key = def.key || id.split('.').slice(1).join('.') || id;
     const anchor = def.anchor || { x: 0.5, y: 0.5 };
     switch (def.kind) {
-      case 'tileset':
+      case 'tileset': {
         tilesets[key] = {
           name: def.name || key, src: def.path, columns: def.columns || 8,
           rows: def.rows || 1, tileSize: def.frameWidth || 32, frameCount: def.frameCount,
           anchor, tiles: def.tiles || {},
         };
+        // Optional animated tile groups (e.g. water: ['water', 'water_deep']); carried to the game.
+        if (def.animations && typeof def.animations === 'object' && !Array.isArray(def.animations)) {
+          tilesets[key].animations = def.animations;
+        }
         break;
+      }
       case 'bg':
         backgrounds[key] = {
           src: def.path, frameWidth: def.frameWidth, frameHeight: def.frameHeight,
