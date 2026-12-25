@@ -527,7 +527,12 @@ export function validateProject({ dataDir, assetsDir }) {
         if (e.action === 'inn' && e.innId && !innIds.has(e.innId)) err(file, `${f}.innId`, `Unknown inn "${e.innId}".`);
         if (e.sceneId && !sceneIds.has(e.sceneId)) err(file, `${f}.sceneId`, `Unknown scene "${e.sceneId}".`);
         if (e.marker && enemySpriteIds.size && !enemySpriteIds.has(e.marker)) err(file, `${f}.marker`, `Enemy marker "${e.marker}" is not in the art manifest.`);
-      } else if (!['savepoint', 'sign', 'door', 'trigger', 'chest', 'npc', 'portal'].includes(e.kind)) {
+      } else if (e.kind === 'building') {
+        if (!isStr(e.building)) err(file, `${f}.building`, 'Building entity needs a building key (for example "shop_tilda").');
+        else if (raw.artManifest && !Object.values(raw.artManifest.assets || {}).some((a) => a && a.kind === 'building' && a.key === e.building)) {
+          err(file, `${f}.building`, `Building "${e.building}" is not in the art manifest.`);
+        }
+      } else if (!['savepoint', 'sign', 'door', 'trigger', 'chest', 'npc', 'portal', 'building'].includes(e.kind)) {
         warn(file, `${f}.kind`, `Unknown entity kind "${e.kind}".`);
       }
     });

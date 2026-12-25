@@ -43,6 +43,6 @@ export function hashName(name: string): number {
 /** Flat placeholder colour for an icon whose slot or sheet is missing. Always a palette colour. */
 export function iconFallbackColour(palette: PaletteDef | null | undefined, name: string): string {
   const colors = Array.isArray(palette?.colors) ? palette.colors : [];
-  if (!colors.length) return '#6340bb';
-  return paletteAt(palette, colors[hashName(name) % colors.length]?.hex || '#6340bb', hashName(name) % colors.length);
+  if (!colors.length) return '#8a4a7f';
+  return paletteAt(palette, colors[hashName(name) % colors.length]?.hex || '#8a4a7f', hashName(name) % colors.length);
 }

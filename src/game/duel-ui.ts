@@ -103,7 +103,7 @@ export class DuelUI {
       return `<div class="battle-frame" data-testid="duel-frame" data-frame-source="sprite" style="background-image:url('${esc(src)}')" aria-hidden="true"></div>`;
     }
     const ink = paletteOutline(m.palette);
-    const accent = paletteAt(m.palette, '#a06733', 5);
+    const accent = paletteAt(m.palette, '#9a743f', 5);
     return `<div class="battle-frame battle-frame-fallback" data-testid="duel-frame" data-frame-source="flat" style="border-color:${ink};box-shadow:inset 0 0 0 0.14em ${accent};" aria-hidden="true"></div>`;
   }
 

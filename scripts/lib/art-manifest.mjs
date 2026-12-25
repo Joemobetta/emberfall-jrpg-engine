@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 
-export const ART_KINDS = ['tileset', 'bg', 'sprite', 'portrait', 'prop', 'icons', 'enemy', 'ui', 'image'];
+export const ART_KINDS = ['tileset', 'bg', 'sprite', 'portrait', 'prop', 'building', 'icons', 'enemy', 'ui', 'image'];
 export const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg']);
 export const DIR_ORDER = { down: 0, left: 1, right: 2, up: 3 };
 
@@ -214,6 +214,7 @@ export function buildRuntimeManifest(art, palette = null) {
   const portraits = {};
   const icons = {};
   const enemies = {};
+  const buildings = {};
   const ui = {};
   const propTiles = {};
   let propPrimary = null;
@@ -278,6 +279,18 @@ export function buildRuntimeManifest(art, palette = null) {
         if (!propPrimary) propPrimary = def;
         break;
       }
+      case 'building': {
+        const fw = def.frameWidth || 320;
+        const fh = def.frameHeight || 256;
+        buildings[key] = {
+          src: def.path, label: def.label || key,
+          width: fw, height: fh,
+          region: def.art || { x: 0, y: 0, width: fw, height: fh },
+          scale: def.scale ?? 1,
+          anchor,
+        };
+        break;
+      }
       case 'enemy': {
         const out = {
           src: def.path, columns: def.columns || 4, rows: def.rows || 2, cell: def.frameWidth || 64,
@@ -317,6 +330,7 @@ export function buildRuntimeManifest(art, palette = null) {
         }
       : { src: '', columns: 8, rows: 2, size: 32, tiles: {} },
     enemies,
+    buildings,
     ui,
     audio: { music: {}, sfx: {} },
   };
@@ -450,6 +464,17 @@ export function checkArtManifest(art, { assetsDir, file = 'art-manifest.json' } 
     if (a.kind === 'bg') {
       if (Number(a.columns) !== 1 || Number(a.rows) !== 1 || Number(a.frameCount) !== 1) {
         err(`${f}.columns`, 'A bg asset is one full image: columns, rows and frameCount must all be 1.');
+      }
+    }
+    if (a.kind === 'building') {
+      if (Number(a.columns) !== 1 || Number(a.rows) !== 1 || Number(a.frameCount) !== 1) {
+        err(`${f}.columns`, 'A building asset is one full image: columns, rows and frameCount must all be 1.');
+      }
+      if (a.art !== undefined) {
+        const r = a.art;
+        const ints = r && ['x', 'y', 'width', 'height'].every((k) => Number.isInteger(r[k]));
+        const inside = ints && r.x >= 0 && r.y >= 0 && r.width > 0 && r.height > 0 && r.x + r.width <= Number(a.frameWidth) && r.y + r.height <= Number(a.frameHeight);
+        if (!inside) err(`${f}.art`, 'art must be { x, y, width, height } in pixels inside the image.');
       }
     }
     if (a.kind === 'icons') {

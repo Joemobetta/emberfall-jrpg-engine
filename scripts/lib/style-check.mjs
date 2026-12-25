@@ -163,6 +163,9 @@ export function analysePixels({ width, height, data }, { paletteSet, outlineHex 
   }
   const hasOutline = edgePx > 0 && darkEdgeShare >= T.outlineDarkShare;
   const outlineMatches = !hasOutline ? null : Boolean(dominantDarkHex && dominantDarkHex === normHex(outlineHex));
+  // Navi's final pack outlines some sheets with dark palette shades (Deep Indigo, Dark Bark, ...)
+  // instead of Abyss Ink. A dark edge colour is valid as long as it is in the master palette.
+  const outlineInPalette = !hasOutline ? null : Boolean(dominantDarkHex && (!paletteSet || paletteSet.size === 0 || paletteSet.has(dominantDarkHex)));
 
   const topOff = [...offCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([hex, px]) => ({ hex, px }));
 
@@ -185,6 +188,7 @@ export function analysePixels({ width, height, data }, { paletteSet, outlineHex 
     darkEdgeShare: round(darkEdgeShare, 1),
     outlineHex: dominantDarkHex,
     outlineMatches,
+    outlineInPalette,
   };
 }
 
@@ -304,8 +308,8 @@ export function checkStyle({ assetsDir, dataDir, artManifest = null, palette = n
     if (a.semiAlphaPct > STYLE_THRESHOLDS.semiAlphaPct) {
       addFinding('soft-edges', 'warning', `${a.partialAlphaPixels} semi-transparent pixels (${a.semiAlphaPct}%); hard edges only.`);
     }
-    if (a.outlineHex && a.darkEdgeShare >= STYLE_THRESHOLDS.outlineDarkShare && outlineHex && a.outlineHex !== outlineHex) {
-      addFinding('outline', 'warning', `Outline colour ${a.outlineHex} is not the palette outline ${outlineHex} (${a.darkEdgeShare}% of edge pixels are dark).`);
+    if (a.outlineHex && a.darkEdgeShare >= STYLE_THRESHOLDS.outlineDarkShare && a.outlineInPalette === false) {
+      addFinding('outline', 'warning', `Outline colour ${a.outlineHex} is not in the master palette (palette outline ${outlineHex}; ${a.darkEdgeShare}% of edge pixels are dark).`);
     }
     entry.findings = findings;
     images.push(entry);
@@ -380,7 +384,7 @@ export function formatStyleReport(result) {
     if (img.smoothGradient) flags.push(`smooth ${img.gradientPct}%`);
     if (img.mixedDensity) flags.push(`mixed density ${img.paintedBlockPct}/${img.flatBlockPct}`);
     if (img.semiAlphaPct > STYLE_THRESHOLDS.semiAlphaPct) flags.push(`soft edges ${img.semiAlphaPct}%`);
-    if (img.outlineHex && img.darkEdgeShare >= STYLE_THRESHOLDS.outlineDarkShare) flags.push(`outline ${img.outlineHex}${img.outlineMatches ? '' : ' (not palette)'}`);
+    if (img.outlineHex && img.darkEdgeShare >= STYLE_THRESHOLDS.outlineDarkShare) flags.push(`outline ${img.outlineHex}${img.outlineInPalette === false ? ' (not palette)' : ''}`);
     else if (img.outlineHex) flags.push(`dark edges ${img.outlineHex} ${img.darkEdgeShare}%`);
     lines.push(`  ${img.assetId ? '✓' : '✗'} ${img.path.padEnd(40)} ${img.width || '?'}x${img.height || '?'}  ${flags.length ? flags.join('; ') : 'clean'}`);
   }

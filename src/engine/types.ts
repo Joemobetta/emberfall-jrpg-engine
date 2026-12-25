@@ -33,6 +33,16 @@ export interface AnchorPoint {
   y: number;
 }
 
+export interface BuildingRuntimeDef {
+  src: string;
+  label: string;
+  width: number;
+  height: number;
+  region: { x: number; y: number; width: number; height: number };
+  scale: number;
+  anchor: AnchorPoint;
+}
+
 export interface SpriteDef {
   src: string;
   frameWidth: number;
@@ -124,6 +134,10 @@ export interface PaletteSource {
   method?: string;
   pixels?: number;
   uniqueSourceColours?: number;
+  /** Navi's final unified pack: source label, outline and colour count. */
+  pack?: string;
+  outline?: string;
+  colours?: number;
 }
 
 export interface PaletteDef {
@@ -145,6 +159,7 @@ export interface Manifest {
   props: PropTilesDef;
   icons?: Record<string, IconSheetDef>;
   enemies: Record<string, EnemySpriteDef>;
+  buildings?: Record<string, BuildingRuntimeDef>;
   ui?: Record<string, string>;
   palette?: PaletteDef;
   audio?: { music: Record<string, string>; sfx: Record<string, string> };
@@ -152,7 +167,7 @@ export interface Manifest {
 
 // Art manifest v2 (data/art-manifest.json). The server turns this into Manifest at runtime.
 export interface ArtAssetDef {
-  kind: 'tileset' | 'bg' | 'sprite' | 'portrait' | 'prop' | 'icons' | 'enemy' | 'ui' | 'image';
+  kind: 'tileset' | 'bg' | 'sprite' | 'portrait' | 'prop' | 'building' | 'icons' | 'enemy' | 'ui' | 'image';
   key: string;
   label?: string;
   name?: string;
@@ -173,6 +188,7 @@ export interface ArtAssetDef {
   rowOrder?: Dir[];
   animFrames?: number[];
   tiles?: Record<string, TileDef>;
+  art?: { x: number; y: number; width: number; height: number };
   slots?: string[];
 }
 

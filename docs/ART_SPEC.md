@@ -5,17 +5,21 @@ All art is plain image files under `public/assets/` and is registered in one fil
 Game code never contains an image path or a frame size. Change the manifest and the files, and the game,
 the editor and the project checks all use the new art.
 
-The checked-in PNGs under `public/assets/` are **Navi's art pack**: the verdant tileset, seven walk
-sheets, seven portraits, the prop sheet, the demo enemy sheet, the title painting, and the 12 Bogey
-monster sheets under `sprites/enemies-bogey/`. Four new slots hold **flat palette-only placeholders**
-until Navi's unified pack arrives: `bg/battle.png`, `icons/items.png`, `icons/commands.png` and
-`ui/battle-frame.png` (section 9). The old code-generated placeholder set is kept outside the served
-path in `art-fallback/` (see [section 13](#13-fallbacks-and-safety)); it is not a runtime fallback.
-The style rules, the 32-colour master palette and the slot table for Navi are in
-**[STYLE_GUIDE.md](STYLE_GUIDE.md)**.
+The checked-in PNGs under `public/assets/` are **Navi's final unified art pack**: 40 PNG files and
+139 manifest assets, all on her 32-colour palette. It holds the 3/4 tileset, seven walk sheets,
+seven portraits, the prop sheet, three Y-sorted Larkspur buildings (`buildings/`), the title
+painting, the battle background, the item and command icon sheets, the battle UI frame, the static
+`sprites/enemies.png` sheet (`image.enemies-demo`), the three animated demo enemy sheets in
+`sprites/enemies-anim/`, and the 12 Bogey monster sheets under `sprites/enemies-bogey/`. The old
+code-generated placeholder set is kept outside the served path in `art-fallback/` (see
+[section 13](#13-fallbacks-and-safety)); it is not a runtime fallback.
+The style rules, the 32-colour master palette and the slot table are in
+**[STYLE_GUIDE.md](STYLE_GUIDE.md)**. Section 14 lists the buildings, the 3/4 map drawing rules and
+the animations from `animations/` that the engine cannot play yet.
 
-Screenshots of the game with Navi's art and the wired slots are in `docs/screenshots/navi/` (title,
-town map, dialogue, pause menu, item list, waystone save, battle, boss and the Old Aqueduct).
+Screenshots of the game with Navi's unified pack are in `docs/screenshots/navi/` (title, town map,
+dialogue, pause menu, item list, waystone save, battle, boss, Old Aqueduct entrance hall and Hall
+of Echoes).
 
 ![Asset browser](screenshots/editor-assets.jpg)
 
@@ -24,7 +28,9 @@ town map, dialogue, pause menu, item list, waystone save, battle, boss and the O
 | Location | Purpose |
 | --- | --- |
 | `public/assets/tilesets/` | Map tile sheets |
-| `public/assets/sprites/` | Character walk sheets, prop sheet, enemy sheet |
+| `public/assets/sprites/` | Character walk sheets, prop sheet, static `enemies.png` reference |
+| `public/assets/sprites/enemies-anim/` | Animated 256×256 sheets for the three demo enemies (`moss_slime`, `gloom_bat`, `hollow_bellringer`) |
+| `public/assets/buildings/` | Y-sorted map buildings (`shop_tilda.png`, `inn_bram.png`, `elder_hall.png`) |
 | `public/assets/portraits/` | 96×96 dialogue and menu portraits |
 | `public/assets/bg/` | Full-stage battle background (`bg.battle`, 480×320) |
 | `public/assets/icons/` | Icon grid sheets (`icons.items`, `icons.commands`: 32×32 cells) |
@@ -33,13 +39,14 @@ town map, dialogue, pause menu, item list, waystone save, battle, boss and the O
 | `data/palette.json` | Master palette: 32 hex colours with name, family and role notes, plus the outline colour |
 | `data/manifest.json` | Legacy Stage 1 runtime manifest. Kept only as a fallback if `art-manifest.json` is missing |
 | `public/assets/sprites/enemies-bogey/` | Bogey monster pack: `enemies-bogey-01.png` … `enemies-bogey-12.png` (8 monsters each, 96 total) |
+| `animations/` (art pack source, outside `public/assets/`) | Navi's animation builder and source GIFs/sheets: NPC walk and idle GIFs, 4×4 monster sheets, `build_animations.py` and `README.md`. Only the three monster sheets are copied into `public/assets/sprites/enemies-anim/`; see section 14 for what is not wired |
 | `art-fallback/` | The old generated placeholder PNGs (18 files), outside `public/assets/` so the server never serves them. Restore with `npm run art:restore-fallback` |
 | `src/engine/animation.ts` | Pure frame selection for walk cycles and enemy idle/attack playback |
 | `scripts/lib/art-manifest.mjs` | Shared library: load, validate, sync, and build the runtime view |
 | `scripts/art-manifest.mjs` | Command line tool: `--check`, `--write`, `--init` |
 | `scripts/style-check.mjs` + `scripts/lib/style-check.mjs` | `npm run style:check`: scans every PNG against the palette (off-palette, gradients, mixed density, soft edges, outline, unregistered images) |
 | `scripts/lib/palette.mjs`, `scripts/lib/png.mjs` | Palette load/validate helpers and a dependency-free PNG decoder/encoder |
-| `scripts/generate-slot-placeholders.mjs` | `npm run art:slots`: redraws the four flat palette-only slot placeholders |
+| `scripts/generate-slot-placeholders.mjs` | `npm run art:slots`: legacy command that redraws the old flat palette-only slot placeholders (not used for the unified pack) |
 | `scripts/restore-art-fallback.mjs` | `npm run art:restore-fallback`: copies `art-fallback/` over `public/assets/`, then checks the manifest |
 
 Supported file types: PNG (recommended), GIF, JPEG, WebP and SVG. PNG with an alpha channel is expected
@@ -47,9 +54,10 @@ for all sprites, portraits, props, tiles and enemies.
 
 ## 2. File summary
 
-There are **34 image files** in the demo, and they provide **135 manifest assets**
+There are **40 image files** in the demo, and they provide **139 manifest assets**
 (1 tileset asset with 48 tiles, 1 battle background, 7 walk sheets, 7 portraits, 16 props,
-2 icon sheets, 99 enemies and 2 UI images):
+3 buildings, 2 icon sheets, 99 enemies — 3 animated demo enemies + 96 Bogey — 1 static reference
+image and 2 UI images):
 
 | File | Pixel size | Layout | Manifest assets | Used for |
 | --- | --- | --- | --- | --- |
@@ -62,7 +70,11 @@ There are **34 image files** in the demo, and they provide **135 manifest assets
 | `sprites/shopkeep.png` | 128×192 | 4 × 4, 32×48 | `sprite.shopkeep` | Tilda (NPC) |
 | `sprites/innkeep.png` | 128×192 | 4 × 4, 32×48 | `sprite.innkeep` | Bram (NPC) |
 | `sprites/props.png` | 256×64 | 8 cols × 2 rows, 32×32 frames | 16 `prop.*` assets | Chests, doors, gates, torches, switches, crystals, etc. |
-| `sprites/enemies.png` | 256×128 | 4 cols × 2 rows, 64×64 frames | 3 `enemy.*` assets | Moss Slime, Gloom Bat, Hollow Bellringer |
+| `sprites/enemies.png` | 256×128 | 4 cols × 2 rows, 64×64 frames | `image.enemies-demo` | Static reference sheet of Moss Slime, Gloom Bat and Hollow Bellringer (not used as an enemy sprite) |
+| `sprites/enemies-anim/moss_slime.png`, `gloom_bat.png`, `hollow_bellringer.png` | 256×256 each | 4 cols × 4 rows, 64×64 frames | `enemy.moss_slime`, `enemy.gloom_bat`, `enemy.hollow_bellringer` (8 frames each) | Animated demo enemies: row 0 idle (frames 0–3), row 2 attack (frames 4–7) |
+| `buildings/shop_tilda.png` | 320×256 | Single frame | `building.shop_tilda` | Copper Kettle shop, drawn 1:1, art crop 250×193 |
+| `buildings/inn_bram.png` | 320×256 | Single frame | `building.inn_bram` | Wayfarer's Rest inn, drawn 1:1, art crop 233×201 |
+| `buildings/elder_hall.png` | 384×288 | Single frame | `building.elder_hall` | Council Hall, drawn 1:1, art crop 277×229 |
 | `sprites/enemies-bogey/enemies-bogey-01.png` … `-12.png` | 256×128 each | 4 cols × 2 rows, 64×64 frames | 8 `enemy.mon-b*` assets each (96 total) | Bogey monster pack; selectable enemy looks in the editor |
 | `portraits/rin.png` | 96×96 | Single frame | `portrait.rin` | Rin in dialogue and party menus |
 | `portraits/mira.png` | 96×96 | Single frame | `portrait.mira` | Mira |
@@ -72,10 +84,10 @@ There are **34 image files** in the demo, and they provide **135 manifest assets
 | `portraits/shopkeep.png` | 96×96 | Single frame | `portrait.shopkeep` | Tilda |
 | `portraits/innkeep.png` | 96×96 | Single frame | `portrait.innkeep` | Bram |
 | `ui/title.png` | 480×320 | Single frame | `ui.title` | Title screen backdrop (drawn behind the menu) |
-| `bg/battle.png` | 480×320 | Single frame | `bg.battle` | Battle scene behind enemies and party — **flat palette placeholder** |
-| `icons/items.png` | 256×128 | 8 cols × 4 rows, 32×32 frames | `icons.items` (16 slots mapped, 16 spare cells) | Item, equipment and tool icons — **flat palette placeholder** |
-| `icons/commands.png` | 256×32 | 8 cols × 1 row, 32×32 frames | `icons.commands` (8 slots) | Battle command icons — **flat palette placeholder** |
-| `ui/battle-frame.png` | 480×320 | Single frame (overlay) | `ui.battle-frame` | Battle UI frame with a transparent centre — **flat palette placeholder** |
+| `bg/battle.png` | 480×320 | Single frame | `bg.battle` | Battle scene behind enemies and party |
+| `icons/items.png` | 256×128 | 8 cols × 4 rows, 32×32 frames | `icons.items` (16 slots mapped, 16 spare cells) | Item, equipment and tool icons in Navi's draft icon order |
+| `icons/commands.png` | 256×32 | 8 cols × 1 row, 32×32 frames | `icons.commands` (8 slots) | Battle command icons |
+| `ui/battle-frame.png` | 480×320 | Single frame (overlay) | `ui.battle-frame` | Battle UI frame with a transparent centre |
 
 All seven character sprite sheets use the same 4 × 4 layout, so a new hero or NPC sheet can replace
 an old one without code changes. The engine reads the frame count from the manifest, so a sheet with
@@ -125,6 +137,15 @@ Notes:
 - Ground tiles (`grass`, `path`, `cobble`, floors, water, ice) should tile seamlessly on all four sides.
 - Solid objects (`tree`, `wall_stone`, `roof_red`, `pillar`, `statue`, `brazier`, etc.) may be drawn as a
   full tile that reads as a wall or object on top of the surrounding ground.
+- **3/4 top-down drawing and Y-sort:** the unified tileset draws trees, pines, bushes, rocks, fences,
+  signposts, doors, stone walls, roofs, pillars, bell pillars, braziers, statues, stumps, gates,
+  windows, torch walls and dungeon walls as 3/4 objects (their canopy or top overlaps the tile
+  below). The renderer draws ground tiles flat (ground layer, plus non-tall detail/overlay tiles)
+  and puts the tall ids from `TALL_TILE_IDS` in the Y-sorted pass with `sortY = y * 32 + 30`:
+  a delver north of a tree or wall is covered by its canopy/wall, a delver south of it draws in
+  front, and a tree canopy overlaps the tile below. Walkability follows the visible art through the
+  manifest `solid` flags: every tall object tile is solid, ground tiles are not. No tile slot or
+  solid flag changed in the unified pack, so no map tile draws wrong.
 - Maps refer to tiles by name only. If you add a 6th row or an extra sheet, update `rows`,
   `frameCount` and `tiles` for that tileset in the manifest and run `npm run art:check`.
 
@@ -212,20 +233,26 @@ Every enemy uses **64×64** cells. `anchor` is `{ "x": 0.5, "y": 0.5 }` (drawn c
 battle/scene spot) and `scale` is the draw multiplier on the 480×320 canvas. An enemy can be a
 single cell (`frameCount: 1`) or an animated set of frames (idle loop + attack playback).
 
-### Demo sheet — `sprites/enemies.png`
+### Animated demo sheets — `sprites/enemies-anim/` and static `sprites/enemies.png`
 
-- Size: **256×128** px. Grid: **4 columns × 2 rows** of **64×64** frames.
-- Three frames are defined; the other five cells are empty transparent placeholders and can hold new
-  enemies.
+The three demo enemies use Navi's 4×4 animation sheets from the pack's `animations/monsters/`
+folder, copied to `public/assets/sprites/enemies-anim/`:
 
-| Enemy key | Col | Row | Scale | Notes |
+- Size: **256×256** px. Grid: **4 columns × 4 rows** of **64×64** frames.
+- Rows: **row 0 idle**, row 1 move, **row 2 attack**, row 3 hurt/death. The manifest registers
+  8 frames per enemy: `frames` = row 0 cells 0–3, then row 2 cells 0–3; `idleFrames: [0, 1, 2, 3]`,
+  `attackFrames: [4, 5, 6, 7]`. The engine plays idle and attack only (section 14 lists the rows it
+  cannot play yet).
+
+| Enemy key | Sheet | Frames | Scale | Notes |
 | --- | --- | --- | --- | --- |
-| `moss_slime` | 0 | 0 | 1.5 | 64×64 cell draws at 96×96 |
-| `gloom_bat` | 1 | 0 | 1.5 | 64×64 cell draws at 96×96 |
-| `hollow_bellringer` | 0 | 1 | 2.1 | Boss; 64×64 cell draws at about 134×134, so keep 8–10 px of clear margin around the figure |
+| `moss_slime` | `sprites/enemies-anim/moss_slime.png` | 8 | 1.5 | 64×64 cell draws at 96×96 |
+| `gloom_bat` | `sprites/enemies-anim/gloom_bat.png` | 8 | 1.5 | 64×64 cell draws at 96×96 |
+| `hollow_bellringer` | `sprites/enemies-anim/hollow_bellringer.png` | 8 | 2.1 | Boss; 64×64 cell draws at about 134×134 |
 
-- Leave the outer 4 px of each 64×64 cell transparent; the boss is scaled up and must not clip.
-- Enemies are chosen by key in `data/enemies.json` (`sprite` field).
+`sprites/enemies.png` (**256×128**, 4 columns × 2 rows of 64×64, the old 3-cell demo sheet) stays on
+disk and is registered as `image.enemies-demo`. No enemy sprite points at it any more.
+Enemies are chosen by key in `data/enemies.json` (`sprite` field).
 
 ### Animated enemies — 4 frames per row, or a cell list
 
@@ -300,27 +327,30 @@ Full art direction, palette and per-cell slot names for these four new slots are
 ### Item icons — `icons/items.png` (`icons.items`)
 
 - Size: **256×128** px. Grid: **8 columns × 4 rows** of **32×32** cells (32 cells), anchor `0, 0`.
-- `slots` lists names in grid order; index = `row × 8 + col`. **16 slots are mapped today** and
-  cells 16–31 are spare (keep them transparent):
+- `slots` lists names in grid order; index = `row × 8 + col`. **16 slots are mapped** and cells
+  16–31 are spare (keep them transparent).
+- The unified sheet follows Navi's `items_order_draft` from `data/palette.json`: `sword, shield,
+  staff, potion, ether, lantern, key, coins, scroll, boots, compass, tent, crossed_swords,
+  kite_shield, spark, flee_arrow`. Game item ids are mapped to the closest icon cell:
 
-| Cell | Col,Row | Slot name (= data id) | Source |
-| --- | --- | --- | --- |
-| 0 | 0,0 | `herb` | `items.json` |
-| 1 | 1,0 | `ether_drop` | `items.json` |
-| 2 | 2,0 | `revive_ember` | `items.json` |
-| 3 | 3,0 | `belfry_key` | `items.json` |
-| 4 | 4,0 | `wanderers_blade` | `equipment.json` |
-| 5 | 5,0 | `tide_rod` | `equipment.json` |
-| 6 | 6,0 | `stone_maul` | `equipment.json` |
-| 7 | 7,0 | `ember_wand` | `equipment.json` |
-| 8 | 0,1 | `gale_fan` | `equipment.json` |
-| 9 | 1,1 | `sunsteel_blade` | `equipment.json` |
-| 10 | 2,1 | `cloth_tunic` | `equipment.json` |
-| 11 | 3,1 | `travel_cloak` | `equipment.json` |
-| 12 | 4,1 | `bulwark_mail` | `equipment.json` |
-| 13 | 5,1 | `lucky_koi` | `equipment.json` |
-| 14 | 6,1 | `ember_charm` | `equipment.json` |
-| 15 | 7,1 | `longbow` | `tools.json` |
+| Cell | Col,Row | Icon in the sheet | Slot name (= data id) | Source |
+| --- | --- | --- | --- | --- |
+| 0 | 0,0 | sword | `wanderers_blade` | `equipment.json` |
+| 1 | 1,0 | shield | `sunsteel_blade` | `equipment.json` |
+| 2 | 2,0 | staff | `tide_rod` | `equipment.json` |
+| 3 | 3,0 | potion | `herb` | `items.json` |
+| 4 | 4,0 | ether | `ether_drop` | `items.json` |
+| 5 | 5,0 | lantern | `ember_wand` | `equipment.json` |
+| 6 | 6,0 | key | `belfry_key` | `items.json` |
+| 7 | 7,0 | coins | `lucky_koi` | `equipment.json` |
+| 8 | 0,1 | scroll | `gale_fan` | `equipment.json` |
+| 9 | 1,1 | boots | `travel_cloak` | `equipment.json` |
+| 10 | 2,1 | compass | `ember_charm` | `equipment.json` |
+| 11 | 3,1 | tent | `cloth_tunic` | `equipment.json` |
+| 12 | 4,1 | crossed_swords | `stone_maul` | `equipment.json` |
+| 13 | 5,1 | kite_shield | `bulwark_mail` | `equipment.json` |
+| 14 | 6,1 | spark | `revive_ember` | `items.json` |
+| 15 | 7,1 | flee_arrow | `longbow` | `tools.json` |
 
 - Used in the battle item picker and Tool picker, the pause **Items** tab (consumables, key items,
   equipment bag), the **Equipment** tab, shop rows and the HUD Longbow button.
@@ -449,13 +479,13 @@ has `"sprite": "moss_slime"`; dialogue has `"portrait": "elder"`.
 
 | Field | Applies to | Meaning |
 | --- | --- | --- |
-| `kind` | all | `tileset`, `bg`, `sprite`, `portrait`, `prop`, `icons`, `enemy`, `ui` or `image` |
+| `kind` | all | `tileset`, `bg`, `sprite`, `portrait`, `prop`, `building`, `icons`, `enemy`, `ui` or `image` |
 | `key` | all | Short name used by data files. Must be unique per kind |
 | `label` / `name` | all / tileset | Display name in the editor |
 | `path` | all | URL path under `/assets/` (file under `public/assets/`) |
 | `frameWidth`, `frameHeight` | all | Size of one frame in pixels |
 | `columns`, `rows` | all | Frame grid on the sheet |
-| `frameCount` | all | Number of frames used. Tilesets, sprites and `icons` must equal `columns × rows`; `bg` is always 1 |
+| `frameCount` | all | Number of frames used. Tilesets, sprites and `icons` must equal `columns × rows`; `bg` and `building` are always 1 |
 | `anchor` | all | `{ x, y }` in 0..1: point of the frame placed on the target position |
 | `tiles` | tileset | Map of tile name → `{ index, solid }` |
 | `slots` | icons | Slot names in grid order. Cell index = position in the list; `col = index % columns`, `row = floor(index / columns)`. Names must be unique, non-empty and have no spaces. Extra cells stay transparent. An empty/missing list is a warning |
@@ -466,6 +496,7 @@ has `"sprite": "moss_slime"`; dialogue has `"portrait": "elder"`.
 | `frames` | enemy | Optional list of `{ col, row }` cells in play order; overrides the row layout |
 | `idleFrames`, `attackFrames` | enemy | Optional lists of frame indices (`0 … frameCount-1`) looped while idle / played once on attack |
 | `tier` | enemy | Optional display tier string (Bogey pack: Common, Uncommon, Rare, Epic, Legendary, Mythic) |
+| `art` | building | Optional `{ x, y, width, height }` pixel rectangle inside the image to draw (used to crop the baked caption line off the three building PNGs). Must be inside `frameWidth` × `frameHeight`. Buildings are one full image (`columns: 1`, `rows: 1`, `frameCount: 1`); `anchor` is the source door point as a fraction of the image |
 | `scale` | enemy | Draw multiplier |
 
 ### Runtime view
@@ -477,8 +508,9 @@ The server (and the tests) derive the runtime manifest from `data/art-manifest.j
 `enemies[key]` (with `col`, `row`, `frameCount`, `frames`, `idleFrames`, `attackFrames` and `tier`
 passed through when present), `ui[key]`, `backgrounds[key]` (`src`, `frameWidth`, `frameHeight`),
 `icons[key]` (`src`, cell size, `columns`, `rows`, `frameCount`, `slotNames` and
-`slots[name] = { index, col, row }`), and `props` with one tile entry per prop (including its own
-`src`, `col`, `row`, `frameWidth`, `frameHeight` and `anchor`). When `data/palette.json` exists the
+`slots[name] = { index, col, row }`), `props` with one tile entry per prop (including its own
+`src`, `col`, `row`, `frameWidth`, `frameHeight` and `anchor`), and `buildings[key]` (`src`, `label`,
+`width`, `height`, `region` = the `art` rect, `scale`, `anchor`). When `data/palette.json` exists the
 runtime manifest also carries `palette` (`name`, `outline`, and `colors` with `hex`, `name`, `role`,
 `family`). If `data/art-manifest.json` is absent, the server falls back to `data/manifest.json` (the
 legacy Stage 1 manifest).
@@ -491,8 +523,8 @@ legacy Stage 1 manifest).
 2. Open **Assets**. Every image under `public/assets/` is listed with a preview, size, files, manifest
    asset ids, **where it is used** (for example "Hero portrait: Rin", "Tile sheet for town and dungeon"
    or "Bogey enemy sheet: 8 enemy assets") and style badges from `npm run style:check` (off-palette
-   share, outline colour, gradient / mixed density / soft-edge flags). The demo lists 34 images,
-   including the 12 Bogey sheets and the 4 new slot placeholders. The top card shows the 32-colour
+   share, outline colour, gradient / mixed density / soft-edge flags). The demo lists 40 images,
+   including the 3 buildings, the 3 animated demo enemy sheets and the 12 Bogey sheets. The top card shows the 32-colour
    **master palette** strip.
 3. Use **Upload / replace**:
    - Enter a path under `public/assets/` (for example `portraits/navi_rin.png` or
@@ -606,7 +638,7 @@ the check fail; warnings do not.
   `columns × frameWidth` by `rows × frameHeight`.
 - `frameWidth`, `frameHeight`, `columns`, `rows`, `frameCount` must be positive; `tileset`, `sprite`
   and `icons` frames must equal `columns × rows`; an enemy `frameCount` can be `1 … columns × rows`.
-- `bg` assets must be a single image (`columns: 1`, `rows: 1`, `frameCount: 1`). `icons` assets must
+- `bg` and `building` assets must be a single image (`columns: 1`, `rows: 1`, `frameCount: 1`). A building `art` rect, when present, must be four integers inside the image. `icons` assets must
   have square cells (`frameWidth === frameHeight`) and a `slots` list of unique, non-empty names
   without spaces, with no more names than grid cells (an empty list is a warning).
 - `anchor` must have numeric `x` and `y` between 0 and 1.
@@ -638,7 +670,7 @@ The **Project checks** page runs the same check and shows errors with their mani
 `public/assets/`. Errors fail the check (exit 1); warnings do not. Per image it reports the opaque
 pixel count, unique colours, off-palette pixels and share, top off-palette colours, gradient share,
 flat/painted 8×8 block shares, semi-transparent share, and the dominant dark edge colour (outline)
-plus whether it matches `palette.outline`.
+plus whether it matches `palette.outline` and whether it is in the palette.
 
 | Rule | Severity | Threshold (`STYLE_THRESHOLDS`) |
 | --- | --- | --- |
@@ -649,7 +681,7 @@ plus whether it matches `palette.outline`.
 | Smooth gradients | warning | gradient share > 12% or unique colours / opaque pixels > 0.25 |
 | Mixed pixel density | warning | ≥ 10% flat blocks (unique ratio ≤ 0.12) **and** ≥ 10% painted blocks (≥ 0.5) of 8×8 blocks |
 | Soft edges | warning | > 2% of pixels have partial alpha |
-| Outline colour | warning | ≥ 50% of edge pixels are dark (luminance < 84) and the dominant dark edge hex ≠ `#0f1031` |
+| Outline colour | warning | ≥ 50% of edge pixels are dark (luminance < 84) and the dominant dark edge hex is **not in `data/palette.json`** (`#0f1031` is preferred; dark palette shades such as `#1b1e4b`, `#2a2f6b`, `#7a3b2e`, `#3f2a1a`, `#1e4638`, `#5d3a7a` pass) |
 
 The CLI prints a per-image table and the errors/warnings; `node scripts/style-check.mjs --json`
 prints the full result `{ ok, errors, warnings, images, palette, summary }`. The server exposes the
@@ -660,24 +692,95 @@ same result as `styleCheck` (and `palette`) from `GET /api/checks`.
 - **No hard-coded art in game code.** The renderer, dialogue box, party menu, pause menu and editor
   previews all read paths and frame sizes from the manifest. Replacing a file or editing the manifest
   updates every screen.
-- **Navi's art pack is the live set; the four new slots start as flat palette placeholders.** Navi's
-  pack replaced all 18 files in `public/assets/` and added the 12 Bogey sheets. The four new slots
-  (`bg/battle.png`, `icons/items.png`, `icons/commands.png`, `ui/battle-frame.png`) hold minimal flat
-  placeholders drawn only from `data/palette.json`; `npm run art:slots` redraws them. The old
-  placeholder PNGs are kept in `art-fallback/` (18 PNGs + `README.md`), outside the served path and
-  not used at runtime. `npm run art:restore-fallback` copies `art-fallback/` over `public/assets/`
-  and runs `art:check`; the Bogey sheets, the four new slots and their manifest entries stay in
-  place. `scripts/generate-assets.mjs` can still redraw the 18 placeholder PNGs and the legacy
+- **Navi's unified art pack is the live set.** It replaced every file in `public/assets/` and added
+  the three buildings (`buildings/`), the three animated demo enemy sheets (`sprites/enemies-anim/`),
+  the finished `bg/battle.png`, `icons/items.png`, `icons/commands.png` and `ui/battle-frame.png`,
+  and the 12 palette-matched Bogey sheets. The old code-generated placeholder PNGs are kept in
+  `art-fallback/` (18 PNGs + `README.md`), outside the served path and not used at runtime.
+  `npm run art:restore-fallback` copies `art-fallback/` over `public/assets/` and runs `art:check`;
+  the buildings, animated enemy sheets, Bogey sheets and manifest entries stay in place.
+  `scripts/generate-assets.mjs` can still redraw the 18 placeholder PNGs and the legacy
   `data/manifest.json` (`npm run assets`); `node scripts/art-manifest.mjs --init` rebuilds the v2
   manifest from the legacy one.
 - **Legacy manifest fallback.** If `data/art-manifest.json` is missing or unreadable, the server builds
   the runtime manifest from `data/manifest.json` so the game still runs.
 - **Missing image safety.** If a sprite sheet, frame definition or image fails to load, the renderer
   skips that sprite or prop instead of crashing, and the editor previews show "No …" or an empty slot.
-  The four new slots fall back to flat palette-only shapes: `bg.battle` → flat palette bands;
-  `ui.battle-frame` → flat ink/amber border; `icons.items` / `icons.commands` → flat palette colour
-  blocks with an ink border; waystone/pause prop → flat Aether Blue diamond. Never the old placeholder
-  style. Validation reports the missing file so you can fix it before play.
+  Missing/flat fallbacks: `bg.battle` → flat palette bands; `ui.battle-frame` → flat ink/amber
+  border; `icons.items` / `icons.commands` → flat palette colour blocks with an ink border;
+  waystone/pause prop → flat Aether Teal diamond; a missing `building.*` is skipped while its wall
+  collision still blocks. Never the old placeholder style. Validation reports the missing file so
+  you can fix it before play.
 - **Unknown keys.** An NPC record with no sprite key uses the default NPC sheet (`shopkeep`) on the map.
   A missing or unknown sprite key draws nothing for that figure instead of crashing; an unknown portrait
   key hides the portrait instead of breaking dialogue. Validation reports unknown keys where it can.
+
+## 14. Buildings, tall tiles and animation limits
+
+### Buildings — `public/assets/buildings/`
+
+- Three single-image building sheets, drawn 1:1 on the Larkspur town map:
+
+| Manifest id | File | Image size | `art` crop rect | Door pixel | Anchor | Drawn size |
+| --- | --- | --- | --- | --- | --- | --- |
+| `building.shop_tilda` | `buildings/shop_tilda.png` | 320×256 | `x=35 y=6 w=250 h=193` | (167.5, 189) | 0.5234, 0.7383 | 250×193 |
+| `building.inn_bram` | `buildings/inn_bram.png` | 320×256 | `x=43 y=6 w=233 h=201` | (163.5, 190) | 0.5109, 0.7422 | 233×201 |
+| `building.elder_hall` | `buildings/elder_hall.png` | 384×288 | `x=54 y=6 w=277 h=229` | (200, 198) | 0.5208, 0.6875 | 277×229 |
+
+- The `art` rect crops the baked pink caption line at the bottom of each PNG without editing the
+  file. The door pixel in the source art is the anchor: the renderer places it on the bottom centre
+  of the door tile, so the door lines up with the tile the player walks into (`Z` still reaches the
+  `door` entity there).
+- Buildings are `kind: 'building'` map entities (`building: '<key>'`, `x`, `y` on the door tile) in
+  `data/maps/town.json`, built by `scripts/seed-demo.mjs`. They are solid (`entityIsSolid`) and
+  drawn with `sortY = ey * 32 + 30`, so the player and NPCs walk **in front of** the wall when south
+  of the door tile and **behind the roof** on the walkable tiles north of the wall. Wall collision
+  is in the map `collision` grid: shop cols 3–9 rows 6–7, inn cols 19–25 rows 6–7, hall cols 10–18
+  rows 4–5. The roof tiles behind the walls stay walkable. Doors are about 60–70 px tall against a
+  42–46 px character.
+- No building is in `art-fallback/`; a missing building image is skipped, and its walls still
+  block.
+
+### Tall tiles — 3/4 map drawing
+
+- `TALL_TILE_IDS` in `src/game/renderer.ts`: `tree`, `pine`, `bush`, `rock`, `fence`, `sign_post`,
+  `door_wood`, `wall_stone`, `wall_window`, `roof_red`, `roof_slate`, `pillar`, `bell_pillar`,
+  `brazier`, `statue`, `stump`, `gate_iron`, `window_stained`, `torch_wall`, `dungeon_wall`.
+- Ground tiles (all of the ground layer and non-tall detail/overlay tiles) draw flat in layer
+  order. Tall tiles in `detail`/`overlay` draw in the sorted pass with `sortY = y * 32 + 30`,
+  next to props, entities, NPCs and party actors. The scan includes a 3-tile margin so a tall tile
+  just outside the view still overlaps into it. Result: a tree canopy overlaps the tile below, a
+  delver north of a tree or wall is covered by it, and a delver south of it draws in front.
+- Walkability follows the visible art: the manifest `solid` flags did not change with the unified
+  tileset, and every tall object tile is solid while ground tiles are walkable.
+
+### Animations in `animations/` — playable and not playable yet
+
+Playable today (wired in `data/art-manifest.json`):
+- `moss_slime`, `gloom_bat`, `hollow_bellringer`: 4×4 256×256 sheets, `frameCount: 8`,
+  `frames` = row 0 + row 2, `idleFrames: [0, 1, 2, 3]`, `attackFrames: [4, 5, 6, 7]`.
+  Idle loops every 320 ms; an attack plays row 2 once every 90 ms, then returns to idle.
+
+Not playable yet (left out on purpose, not forced):
+- **Enemy move row (row 1)** of the 4×4 monster sheets: the engine never moves enemy sprites.
+- **Enemy hurt/death row (row 3)**: the engine has no hurt flash or death animation state; fallen
+  enemies are drawn with the normal battle card state.
+- **NPC walk and idle GIFs** (`animations/npc/<name>/walk-*.gif`, `idle.gif`, `preview-strip.png`):
+  the engine draws walk frames from the 4×4 PNG sheets and has no separate idle animation; it does
+  not play GIF files.
+- **Bogey animation sheets** (96 individual sheets in the pack): not copied or registered; Bogey
+  monsters stay static single-cell sprites from `enemies-bogey-01..12.png`.
+- **Building art** is one static image; no door-open or smoke animation frames exist.
+
+### What still looks off in Navi's files
+
+- 16 of 40 PNGs outline with a dark palette shade (Deep Indigo, Midnight Indigo, Brick Shadow, Deep
+  Umber, Deep Teal, Royal Purple) instead of `#0f1031`. All are on-palette; `style:check` accepts
+  them. The list is in [STYLE_GUIDE.md](STYLE_GUIDE.md#3-outline-rule).
+- The three building PNGs contain a baked pink caption line at the bottom. The game crops it with
+  the manifest `art` rect; the raw files still show it (for example in editor thumbnails).
+- `icons/items.png` is drawn in Navi's draft icon order with 16 generic icons; two game items use
+  stand-in art (`sunsteel_blade` → shield, `cloth_tunic` → tent), and there are no exact icons for
+  the stone maul, gale fan or longbow.
+- All 40 PNGs have 0 off-palette pixels, hard alpha edges, no gradients and no soft edges; the
+  Bogey sheets and every other file pass `npm run style:check` with 0 errors and 0 warnings.

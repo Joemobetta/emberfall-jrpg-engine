@@ -202,7 +202,7 @@ function interactObject(db: GameDb, state: GameState, map: GameMap, obj: MapObje
 /** Interact with the tile in front of the player (or an explicit tile). */
 export function interact(db: GameDb, state: GameState, map: GameMap, target?: { x: number; y: number }): InteractResult {
   const pos = target || facingPosition(state);
-  const ents = entitiesAt(state, map, pos.x, pos.y);
+  const ents = entitiesAt(state, map, pos.x, pos.y).filter((ent) => ent.kind !== 'building');
   if (ents.length) return interactEntity(db, state, map, ents[0]);
   const objs = objectsAt(state, map, pos.x, pos.y);
   if (objs.length) return interactObject(db, state, map, objs[0]);

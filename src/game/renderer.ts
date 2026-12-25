@@ -29,6 +29,18 @@ export const VIEW_W = 480;
 export const VIEW_H = 320;
 export const TILE = 32;
 
+/**
+ * 3/4 top-down object tiles. They are drawn in the Y-sorted pass, not flat with the ground,
+ * so a delver north of a tree or wall is covered by its canopy/wall and a delver south of it
+ * draws in front. Ground tiles (grass, paths, water, floors) stay flat.
+ */
+export const TALL_TILE_IDS = new Set([
+  'tree', 'pine', 'bush', 'rock', 'fence', 'sign_post',
+  'door_wood', 'wall_stone', 'wall_window', 'roof_red', 'roof_slate',
+  'pillar', 'bell_pillar', 'brazier', 'statue', 'stump',
+  'gate_iron', 'window_stained', 'torch_wall', 'dungeon_wall',
+]);
+
 export interface ActorVisual {
   id: string;
   spriteId: string;
@@ -108,6 +120,7 @@ export class Renderer {
     if (manifest.props?.src) urls.add(manifest.props.src);
     for (const ic of Object.values(manifest.icons || {})) urls.add(ic.src);
     for (const e of Object.values(manifest.enemies || {})) urls.add(e.src);
+    for (const b of Object.values(manifest.buildings || {})) urls.add(b.src);
     for (const u of Object.values(manifest.ui || {})) urls.add(u);
     const loaded = await Promise.all([...urls].map(loadImage));
     for (const [src, img] of loaded) if (img) this.images.set(src, img);
@@ -214,6 +227,14 @@ export class Renderer {
     const tileImg = ts ? this.image(ts.src) : null;
     const cols = ts?.columns || 8;
     const srcTile = ts?.frameWidth || TILE;
+    interface TallTile { x: number; y: number; def: { index: number }; }
+    const tallTiles: TallTile[] = [];
+    const drawTile = (def: { index: number }, x: number, y: number) => {
+      if (!tileImg) return;
+      const sx = (def.index % cols) * srcTile;
+      const sy = Math.floor(def.index / cols) * srcTile;
+      ctx.drawImage(tileImg, sx, sy, srcTile, srcTile, x * TILE - camX, y * TILE - camY, TILE, TILE);
+    };
     if (ts && tileImg) {
       const startCol = Math.max(0, Math.floor(camX / TILE));
       const endCol = Math.min(map.width - 1, Math.floor((camX + VIEW_W) / TILE));
@@ -227,9 +248,23 @@ export class Renderer {
             if (!id) continue;
             const def = ts.tiles[id];
             if (!def) continue;
-            const sx = (def.index % cols) * srcTile;
-            const sy = Math.floor(def.index / cols) * srcTile;
-            ctx.drawImage(tileImg, sx, sy, srcTile, srcTile, x * TILE - camX, y * TILE - camY, TILE, TILE);
+            if (layerName !== 'ground' && TALL_TILE_IDS.has(id)) continue;
+            drawTile(def, x, y);
+          }
+        }
+      }
+      // Tall 3/4 tiles are drawn in the Y-sorted pass below; scan a small margin so a tall
+      // tile just above or beside the view still overlaps into it.
+      const tallMarginX = 3;
+      const tallMarginY = 3;
+      for (const layerName of ['detail', 'overlay'] as const) {
+        const layer = map.layers[layerName];
+        for (let y = Math.max(0, startRow - tallMarginY); y <= Math.min(map.height - 1, endRow + 1); y++) {
+          for (let x = Math.max(0, startCol - tallMarginX); x <= Math.min(map.width - 1, endCol + tallMarginX); x++) {
+            const id = layer[y * map.width + x];
+            if (!id || !TALL_TILE_IDS.has(id)) continue;
+            const def = ts.tiles[id];
+            if (def) tallTiles.push({ x, y, def });
           }
         }
       }
@@ -252,6 +287,9 @@ export class Renderer {
       draw: () => void;
     }
     const drawables: Drawable[] = [];
+    for (const t of tallTiles) {
+      drawables.push({ sortY: t.y * TILE + 30, draw: () => drawTile(t.def, t.x, t.y) });
+    }
 
     const addObject = (obj: MapObject) => {
       const px = obj.x * TILE - camX;
@@ -282,7 +320,29 @@ export class Renderer {
       const ey = ov ? ov.y : ent.y;
       const px = ex * TILE - camX;
       const py = ey * TILE - camY;
-      if (px < -TILE * 4 || py < -TILE * 5 || px > VIEW_W + TILE * 3 || py > VIEW_H + TILE * 4) return;
+      const cullW = ent.kind === 'building' ? TILE * 12 : TILE * 4;
+      const cullH = ent.kind === 'building' ? TILE * 11 : TILE * 5;
+      if (px < -cullW || py < -cullH || px > VIEW_W + cullW || py > VIEW_H + cullH) return;
+      if (ent.kind === 'building') {
+        const key = ent.building || ent.sprite;
+        const b = key ? m.buildings?.[key] : undefined;
+        const img = b ? this.image(b.src) : null;
+        if (b && img) {
+          const sc = b.scale || 1;
+          const r = b.region;
+          drawables.push({
+            sortY: ey * TILE + 30,
+            draw: () => {
+              // Anchor the source door point on the bottom centre of the door tile.
+              const left = ex * TILE + TILE / 2 - b.anchor.x * b.width * sc - camX;
+              const top = (ey + 1) * TILE - b.anchor.y * b.height * sc - camY;
+              ctx.imageSmoothingEnabled = false;
+              ctx.drawImage(img, r.x, r.y, r.width, r.height, Math.round(left + r.x * sc), Math.round(top + r.y * sc), Math.round(r.width * sc), Math.round(r.height * sc));
+            },
+          });
+        }
+        return;
+      }
       if (ent.kind === 'npc') {
         drawables.push({ sortY: ey * TILE + 30, draw: () => drawNpc(ent, px, py) });
         return;
@@ -298,8 +358,8 @@ export class Renderer {
           draw: () => {
             const glow = 0.1 + 0.06 * Math.sin(time / 300);
             const g = ctx.createRadialGradient(px + 16, py + 16, 2, px + 16, py + 16, 26);
-            g.addColorStop(0, paletteRgba(m.palette, '#509ae1', 0.42 + glow));
-            g.addColorStop(1, paletteRgba(m.palette, '#509ae1', 0));
+            g.addColorStop(0, paletteRgba(m.palette, '#3fb8af', 0.42 + glow));
+            g.addColorStop(1, paletteRgba(m.palette, '#3fb8af', 0));
             ctx.fillStyle = g;
             ctx.fillRect(px - 14, py - 14, 60, 60);
             this.drawProp('save_on', px, py);
@@ -324,7 +384,7 @@ export class Renderer {
             ctx.fill();
             if (!opened) {
               const pulse = 0.5 + 0.5 * Math.sin(time / 300);
-              ctx.fillStyle = paletteAt(m.palette, '#a06733');
+              ctx.fillStyle = paletteAt(m.palette, '#9a743f');
               ctx.beginPath();
               ctx.ellipse(px + 16, py + 21, 8.5, 8.5, 0, 0, Math.PI * 2);
               ctx.fill();
@@ -334,13 +394,13 @@ export class Renderer {
               ctx.ellipse(px + 16, py + 21, 8.5, 8.5, 0, 0, Math.PI * 2);
               ctx.stroke();
               // Drawstring tie and a small gold glint mark it as loot.
-              ctx.fillStyle = paletteAt(m.palette, '#f4cc98');
+              ctx.fillStyle = paletteAt(m.palette, '#ffe08a');
               ctx.fillRect(px + 12, py + 12, 8, 3);
               ctx.globalAlpha = 0.45 + pulse * 0.45;
               ctx.fillRect(px + 18, py + 18, 3, 3);
             } else {
               ctx.globalAlpha = 0.72;
-              ctx.fillStyle = paletteAt(m.palette, '#6f6e88');
+              ctx.fillStyle = paletteAt(m.palette, '#6b7280');
               ctx.beginPath();
               ctx.ellipse(px + 16, py + 25, 10, 4.5, 0, 0, Math.PI * 2);
               ctx.fill();
@@ -349,7 +409,7 @@ export class Renderer {
               ctx.beginPath();
               ctx.ellipse(px + 16, py + 25, 10, 4.5, 0, 0, Math.PI * 2);
               ctx.stroke();
-              ctx.fillStyle = paletteAt(m.palette, '#f4cc98');
+              ctx.fillStyle = paletteAt(m.palette, '#ffe08a');
               ctx.fillRect(px + 13, py + 23, 6, 2);
             }
             ctx.restore();
@@ -365,12 +425,12 @@ export class Renderer {
             const pulse = 0.5 + 0.5 * Math.sin(time / 360);
             ctx.save();
             ctx.globalAlpha = 0.22 + pulse * 0.14;
-            ctx.fillStyle = paletteAt(m.palette, '#6340bb');
+            ctx.fillStyle = paletteAt(m.palette, '#8a4a7f');
             ctx.beginPath();
             ctx.ellipse(px + 16, py + 21, 20, 9, 0, 0, Math.PI * 2);
             ctx.fill();
             ctx.globalAlpha = 0.55 + pulse * 0.25;
-            ctx.strokeStyle = paletteAt(m.palette, '#509ae1');
+            ctx.strokeStyle = paletteAt(m.palette, '#3fb8af');
             ctx.lineWidth = 2;
             ctx.beginPath();
             ctx.ellipse(px + 16, py + 23, 13 + pulse * 2, 5, 0, 0, Math.PI * 2);
@@ -379,7 +439,7 @@ export class Renderer {
             this.drawProp('crystal_on', px, py);
             // Small palette chevron marks the portal as an entrance.
             ctx.save();
-            ctx.fillStyle = paletteAt(m.palette, '#f4cc98');
+            ctx.fillStyle = paletteAt(m.palette, '#ffe08a');
             ctx.globalAlpha = 0.55 + pulse * 0.35;
             ctx.beginPath();
             ctx.moveTo(px + 16, py - 10 - pulse * 2);
@@ -407,8 +467,8 @@ export class Renderer {
             ctx.save();
             ctx.globalAlpha = 0.22 + pulse * 0.14;
             const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, 58);
-            g.addColorStop(0, paletteAt(m.palette, '#6340bb'));
-            g.addColorStop(1, paletteRgba(m.palette, '#6340bb', 0));
+            g.addColorStop(0, paletteAt(m.palette, '#8a4a7f'));
+            g.addColorStop(1, paletteRgba(m.palette, '#8a4a7f', 0));
             ctx.fillStyle = g;
             ctx.fillRect(cx - 64, cy - 64, 128, 128);
             ctx.restore();
@@ -443,13 +503,13 @@ export class Renderer {
       const px = fx + (tx - fx) * input.arrow.t;
       const py = fy + (ty - fy) * input.arrow.t;
       ctx.save();
-      ctx.strokeStyle = paletteRgba(m.palette, '#f4cc98', 0.75);
+      ctx.strokeStyle = paletteRgba(m.palette, '#ffe08a', 0.75);
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(fx + (tx - fx) * Math.max(0, input.arrow.t - 0.18), fy + (ty - fy) * Math.max(0, input.arrow.t - 0.18));
       ctx.lineTo(px, py);
       ctx.stroke();
-      ctx.fillStyle = paletteAt(m.palette, '#fdf6fa');
+      ctx.fillStyle = paletteAt(m.palette, '#e8e8f0');
       ctx.beginPath();
       ctx.arc(px, py, 3, 0, Math.PI * 2);
       ctx.fill();
@@ -531,15 +591,15 @@ export class Renderer {
     this.ctx.globalCompositeOperation = 'lighter';
     for (const w of warm) {
       const g = this.ctx.createRadialGradient(w.x, w.y, 2, w.x, w.y, w.r);
-      g.addColorStop(0, paletteRgba(pal, '#ed9e6e', 0.2));
-      g.addColorStop(1, paletteRgba(pal, '#ed9e6e', 0));
+      g.addColorStop(0, paletteRgba(pal, '#e08a5a', 0.2));
+      g.addColorStop(1, paletteRgba(pal, '#e08a5a', 0));
       this.ctx.fillStyle = g;
       this.ctx.fillRect(w.x - w.r, w.y - w.r, w.r * 2, w.r * 2);
     }
     for (const c of cool) {
       const g = this.ctx.createRadialGradient(c.x, c.y, 2, c.x, c.y, c.r);
-      g.addColorStop(0, paletteRgba(pal, '#509ae1', 0.16));
-      g.addColorStop(1, paletteRgba(pal, '#509ae1', 0));
+      g.addColorStop(0, paletteRgba(pal, '#3fb8af', 0.16));
+      g.addColorStop(1, paletteRgba(pal, '#3fb8af', 0));
       this.ctx.fillStyle = g;
       this.ctx.fillRect(c.x - c.r, c.y - c.r, c.r * 2, c.r * 2);
     }
@@ -565,20 +625,20 @@ export class Renderer {
     if (bg && bgImg) {
       ctx.drawImage(bgImg, 0, 0, bg.frameWidth || W, bg.frameHeight || H, 0, 0, W, H);
     } else {
-      ctx.fillStyle = paletteAt(pal, '#231d4b', 1);
+      ctx.fillStyle = paletteAt(pal, '#1b1e4b', 1);
       ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = paletteAt(pal, '#313758', 10);
+      ctx.fillStyle = paletteAt(pal, '#2a2f6b', 10);
       ctx.fillRect(0, 58, W, 148);
-      ctx.fillStyle = paletteAt(pal, '#49546a', 6);
+      ctx.fillStyle = paletteAt(pal, '#3d4a8a', 6);
       ctx.fillRect(0, 206, W, H - 206);
-      ctx.fillStyle = paletteAt(pal, '#6f6e88', 8);
+      ctx.fillStyle = paletteAt(pal, '#6b7280', 8);
       ctx.fillRect(0, 206, W, 8);
     }
     if (boss) {
       // Flat palette wash marks a boss battle without replacing the background art.
       ctx.save();
       ctx.globalAlpha = 0.24;
-      ctx.fillStyle = paletteAt(pal, '#633a7c', 3);
+      ctx.fillStyle = paletteAt(pal, '#5d3a7a', 3);
       ctx.fillRect(0, 0, W, H);
       ctx.restore();
     }
@@ -598,12 +658,12 @@ export class Renderer {
         const pulse = 0.5 + 0.5 * Math.sin(time / 300);
         ctx.save();
         ctx.globalAlpha = 0.18 + pulse * 0.14;
-        ctx.fillStyle = paletteAt(pal, '#6340bb', 3);
+        ctx.fillStyle = paletteAt(pal, '#8a4a7f', 3);
         ctx.beginPath();
         ctx.arc(cx, cy, drawSize * 0.68, 0, Math.PI * 2);
         ctx.fill();
         ctx.globalAlpha = 0.5 + pulse * 0.3;
-        ctx.strokeStyle = paletteAt(pal, '#b1bdde', 7);
+        ctx.strokeStyle = paletteAt(pal, '#c7d3f2', 7);
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(cx, cy, drawSize * 0.56, time / 900, time / 900 + Math.PI * 1.3);
@@ -613,7 +673,7 @@ export class Renderer {
       if (targetUid === enemy.uid) {
         const s = drawSize * 0.6 + 6;
         ctx.save();
-        ctx.strokeStyle = paletteAt(pal, '#f4cc98', 4);
+        ctx.strokeStyle = paletteAt(pal, '#ffe08a', 4);
         ctx.lineWidth = 2;
         ctx.setLineDash([5, 4]);
         ctx.strokeRect(Math.round(cx - s), Math.round(cy - s), s * 2, s * 2);
@@ -642,13 +702,13 @@ export class Renderer {
     if (bg && bgImg) {
       ctx.drawImage(bgImg, 0, 0, bg.frameWidth || W, bg.frameHeight || H, 0, 0, W, H);
     } else {
-      ctx.fillStyle = paletteAt(pal, '#231d4b', 1);
+      ctx.fillStyle = paletteAt(pal, '#1b1e4b', 1);
       ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = paletteAt(pal, '#313758', 10);
+      ctx.fillStyle = paletteAt(pal, '#2a2f6b', 10);
       ctx.fillRect(0, 58, W, 148);
-      ctx.fillStyle = paletteAt(pal, '#49546a', 6);
+      ctx.fillStyle = paletteAt(pal, '#3d4a8a', 6);
       ctx.fillRect(0, 206, W, H - 206);
-      ctx.fillStyle = paletteAt(pal, '#6f6e88', 8);
+      ctx.fillStyle = paletteAt(pal, '#6b7280', 8);
       ctx.fillRect(0, 206, W, 8);
     }
 
@@ -669,7 +729,7 @@ export class Renderer {
       if (scene.targetKey === f.key) {
         const pulse = 0.5 + 0.5 * Math.sin(time / 260);
         ctx.save();
-        ctx.strokeStyle = paletteAt(pal, '#f4cc98', 4);
+        ctx.strokeStyle = paletteAt(pal, '#ffe08a', 4);
         ctx.globalAlpha = 0.7 + pulse * 0.3;
         ctx.lineWidth = 2;
         ctx.setLineDash([6, 4]);

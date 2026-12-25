@@ -27,6 +27,11 @@ const palette: PaletteDef = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/pal
 const runtime = buildRuntimeManifest(art, palette) as Manifest;
 
 const ITEM_IDS = ['herb', 'ether_drop', 'revive_ember', 'belfry_key', 'wanderers_blade', 'tide_rod', 'stone_maul', 'ember_wand', 'gale_fan', 'sunsteel_blade', 'cloth_tunic', 'travel_cloak', 'bulwark_mail', 'lucky_koi', 'ember_charm', 'longbow'];
+// Navi's unified icons/items.png follows her draft icon order (see items_order_draft in
+// data/palette.json): sword, shield, staff, potion, ether, lantern, key, coins, scroll, boots,
+// compass, tent, crossed_swords, kite_shield, spark, flee_arrow. Game items are mapped to the
+// cell with the closest icon, in grid order.
+const ITEM_SLOT_GRID = ['wanderers_blade', 'sunsteel_blade', 'tide_rod', 'herb', 'ether_drop', 'ember_wand', 'belfry_key', 'lucky_koi', 'gale_fan', 'travel_cloak', 'ember_charm', 'cloth_tunic', 'stone_maul', 'bulwark_mail', 'revive_ember', 'longbow'];
 
 describe('art slot definitions in data/art-manifest.json', () => {
   it('defines bg.battle, icons.items, icons.commands and ui.battle-frame', () => {
@@ -38,7 +43,8 @@ describe('art slot definitions in data/art-manifest.json', () => {
       kind: 'icons', key: 'items', path: '/assets/icons/items.png',
       frameWidth: 32, frameHeight: 32, columns: 8, rows: 4, frameCount: 32,
     });
-    expect(art.assets['icons.items'].slots).toEqual(ITEM_IDS);
+    expect(art.assets['icons.items'].slots).toEqual(ITEM_SLOT_GRID);
+    expect(new Set(art.assets['icons.items'].slots)).toEqual(new Set(ITEM_IDS));
     expect(art.assets['icons.commands']).toMatchObject({
       kind: 'icons', key: 'commands', path: '/assets/icons/commands.png',
       frameWidth: 32, frameHeight: 32, columns: 8, rows: 1, frameCount: 8,
@@ -50,12 +56,12 @@ describe('art slot definitions in data/art-manifest.json', () => {
     });
   });
 
-  it('has 135 assets, 34 images and no manifest problems on disk', () => {
+  it('has 139 assets, 40 images and no manifest problems on disk', () => {
     const check = checkArtManifest(art, { assetsDir: ASSETS_DIR });
     expect(check.ok).toBe(true);
     expect(check.errors).toEqual([]);
-    expect(check.assetsChecked).toBe(135);
-    expect(check.imagesOnDisk).toBe(34);
+    expect(check.assetsChecked).toBe(139);
+    expect(check.imagesOnDisk).toBe(40);
     expect(check.untracked).toEqual([]);
     const dims = (rel: string) => {
       const b = fs.readFileSync(path.join(ASSETS_DIR, ...rel.split('/')));
@@ -98,9 +104,11 @@ describe('art slot definitions in data/art-manifest.json', () => {
     expect(runtime.icons?.items).toMatchObject({
       src: '/assets/icons/items.png', frameWidth: 32, frameHeight: 32, columns: 8, rows: 4, frameCount: 32,
     });
-    expect(runtime.icons?.items.slotNames).toEqual(ITEM_IDS);
-    expect(runtime.icons?.items.slots.herb).toEqual({ index: 0, col: 0, row: 0 });
-    expect(runtime.icons?.items.slots.belfry_key).toEqual({ index: 3, col: 3, row: 0 });
+    expect(runtime.icons?.items.slotNames).toEqual(ITEM_SLOT_GRID);
+    expect(runtime.icons?.items.slots.herb).toEqual({ index: 3, col: 3, row: 0 });
+    expect(runtime.icons?.items.slots.belfry_key).toEqual({ index: 6, col: 6, row: 0 });
+    expect(runtime.icons?.items.slots.wanderers_blade).toEqual({ index: 0, col: 0, row: 0 });
+    expect(runtime.icons?.items.slots.ether_drop).toEqual({ index: 4, col: 4, row: 0 });
     expect(runtime.icons?.items.slots.longbow).toEqual({ index: 15, col: 7, row: 1 });
     // Cells 16..31 stay spare for future items.
     expect(Object.keys(runtime.icons?.items.slots || {}).length).toBe(16);
@@ -184,7 +192,7 @@ describe('icon mapping for data entries', () => {
     expect(iconFallbackColour(palette, 'herb')).toBe(iconFallbackColour(palette, 'herb'));
     expect(hashName('herb')).toBe(hashName('herb'));
     expect(hashName('herb')).not.toBe(hashName('ether_drop'));
-    expect(iconFallbackColour(null, 'herb')).toBe('#6340bb');
+    expect(iconFallbackColour(null, 'herb')).toBe('#8a4a7f');
   });
 });
 
@@ -200,7 +208,9 @@ describe('palette helpers and master palette file', () => {
       expect(c.name.length).toBeGreaterThan(1);
       expect(c.role.length).toBeGreaterThan(5);
     }
-    expect(palette.source?.images?.length).toBe(8);
+    expect(palette.source?.colours).toBe(32);
+    expect(palette.source?.pack).toContain('unified');
+    expect(palette.colors[0]).toMatchObject({ hex: '#0f1031', name: 'Abyss Ink', family: 'ink' });
   });
 
   it('reports broken palette files', () => {

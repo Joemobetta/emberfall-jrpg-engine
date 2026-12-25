@@ -1156,9 +1156,9 @@ select:focus-visible {
 
 .element-badge {
   background: rgba(255, 255, 255, 0.05);
-  background: color-mix(in srgb, var(--el, #e8d98a) 22%, rgba(12, 9, 28, 0.8));
+  background: color-mix(in srgb, var(--el, #ffe08a) 22%, rgba(12, 9, 28, 0.8));
   border-color: rgba(255, 255, 255, 0.2);
-  border-color: color-mix(in srgb, var(--el, #e8d98a) 55%, transparent);
+  border-color: color-mix(in srgb, var(--el, #ffe08a) 55%, transparent);
   color: #fff;
 }
 
@@ -3157,7 +3157,7 @@ kbd {
 .battle-frame-fallback {
   box-sizing: border-box;
   border: 0.3em solid #0f1031;
-  box-shadow: inset 0 0 0 0.14em #a06733;
+  box-shadow: inset 0 0 0 0.14em #9a743f;
 }
 
 .kv-name {
@@ -3811,13 +3811,13 @@ kbd {
   height: 0.9em;
   flex: none;
   border-radius: 45% 45% 50% 50%;
-  background: #a06733;
+  background: #9a743f;
   border: 1px solid rgba(15, 16, 49, 0.8);
   box-shadow: inset 0 0.12em 0 var(--gold);
 }
 
 .delve-bag-row.is-opened .delve-bag-icon {
-  background: #6f6e88;
+  background: #6b7280;
   opacity: 0.7;
 }
 

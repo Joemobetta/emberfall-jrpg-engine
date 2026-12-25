@@ -2,7 +2,7 @@
 
 **Emberfall: The Sunken Bell** is the playable demo of the **Aurelith Engine**: a small, data-driven, turn-based JRPG core written in TypeScript with a 480×320 canvas renderer, a plain-JSON content folder, a Node server, a launcher, and a desktop-style **content editor** at `/editor.html`.
 
-The demo art is **Navi's art pack** (original pixel art made for this project): the tileset, seven walk sheets, seven portraits, props, enemies, the title painting and the 12-sheet Bogey monster pack. The first code-drawn placeholder set is kept in `art-fallback/` and can be restored with `npm run art:restore-fallback`. No game framework is used. Repository: <https://github.com/Joemobetta/emberfall-jrpg-engine>.
+The demo art is **Navi's final unified art pack** (original pixel art made for this project, all on one 32-colour palette): the 3/4 tileset, seven walk sheets, seven portraits, props, three Y-sorted Larkspur buildings, animated monster sheets for the demo enemies, the title painting, the battle background, the item and command icon sheets, the battle UI frame, and the 12-sheet Bogey monster pack. The first code-drawn placeholder set is kept in `art-fallback/` and can be restored with `npm run art:restore-fallback`. No game framework is used. Repository: <https://github.com/Joemobetta/emberfall-jrpg-engine>.
 
 Stage 2 adds the editor, the in-game world wiki (lore reader), NPC records, the swappable art manifest and project checks. The Stage 1 demo still runs unchanged, and the same `npm start` launcher starts both the game and the editor.
 
@@ -24,7 +24,7 @@ The editor writes plain JSON to `data/` through the local server. It has eight p
 
 ## Navi's art in the game
 
-Screenshots with Navi's art pack and the wired slots (full set in [`docs/screenshots/navi/`](docs/screenshots/navi/)):
+Screenshots with Navi's unified art pack (full set in [`docs/screenshots/navi/`](docs/screenshots/navi/)):
 
 | | |
 | --- | --- |
@@ -33,6 +33,7 @@ Screenshots with Navi's art pack and the wired slots (full set in [`docs/screens
 | ![Item list with item icons from icons.items](docs/screenshots/navi/items.jpg) | ![Waystone save screen](docs/screenshots/navi/save.jpg) |
 | ![Battle: Gloom Bat and Moss Slime](docs/screenshots/navi/battle.jpg) | ![Battle item picker with item icons](docs/screenshots/navi/battle-items.jpg) |
 | ![Boss battle: The Hollow Bellringer](docs/screenshots/navi/boss.jpg) | ![Old Aqueduct: Hall of Echoes](docs/screenshots/navi/aqueduct.jpg) |
+| ![Old Aqueduct: Entrance Hall](docs/screenshots/navi/entrance-hall.jpg) | |
 
 ### Open the editor
 
@@ -74,7 +75,7 @@ See [docs/WORLD_BUILDING.md](docs/WORLD_BUILDING.md) for a guided tour of every 
 - **Aetherlings (elemental spirits)** — `Set` gives a passive stat bonus and counts toward class requirements; `Standby` gives up the bonus but makes the spirit usable for battle summons; `Summon` spends Standby spirits, hits hard, then sends them to `Recovery`. Class, stats and abilities update when spirits change mode.
 - **Saves** — two slots in `localStorage` (`aurelith.save.1`, `aurelith.save.2`) storing party, flags, items, spirits, map and position (plus objects, quests, tools, gold, play time).
 - **Demo content** — Larkspur town with three NPCs (Elder Maren, Tilda, Bram), shop and inn, one Old Aqueduct map with an entrance hall, two puzzle rooms, a vault, a belfry and a boss room; a chest with one spirit; winnable battles including **The Hollow Bellringer** boss; and waystones in town and the dungeon.
-- **Pixel art** — the live art is Navi's art pack: 34 image files under `public/assets/` (tileset, 7 walk sheets, 7 portraits, props, demo enemies, title painting, the 12 Bogey sheets, plus flat palette placeholders in the four new slots). The original code-drawn placeholders (`scripts/generate-assets.mjs`) are kept in `art-fallback/` and can be restored with `npm run art:restore-fallback`.
+- **Pixel art** — the live art is Navi's unified art pack: 40 image files under `public/assets/` (tileset, 7 walk sheets, 7 portraits, props, 3 Y-sorted buildings, animated demo enemy sheets, title painting, battle background, item/command icons, battle frame, static `sprites/enemies.png` and the 12 Bogey sheets). The original code-drawn placeholders (`scripts/generate-assets.mjs`) are kept in `art-fallback/` and can be restored with `npm run art:restore-fallback`.
 - **Unified style slots** — ready for Navi's unified pack with no code change: `bg.battle` (480×320 battle scene), `icons.items` (8×4 grid of 32×32 cells, 16 mapped items and 16 spare cells), `icons.commands` (8×1 grid of 32×32 cells) and `ui.battle-frame` (480×320 overlay with a transparent centre). Battle draws `bg.battle` behind enemies and party, commands use `icons.commands`, item/equipment/tool lists use `icons.items`, the battle UI draws `ui.battle-frame`; any missing file falls back to a flat palette-only shape. `data/palette.json` holds the 32-colour master palette, `npm run style:check` scans every PNG, and the editor **Assets** page shows the palette strip and per-image off-palette counts. Old CSS/letter art (item letters, spirit orbs, save crystals, coin dots, battle arches, loading crystal) is removed or uses manifest art. See [docs/STYLE_GUIDE.md](docs/STYLE_GUIDE.md).
 
 ### Stage 2 additions
@@ -89,7 +90,7 @@ See [docs/WORLD_BUILDING.md](docs/WORLD_BUILDING.md) for a guided tour of every 
 - **Navi's art pack** — the verdant tileset, seven walk sheets (`rin`, `mira`, `tobin`, `sable`, `elder`, `shopkeep`, `innkeep`), seven portraits, props, the demo enemy sheet, the title painting and the 12 Bogey sheets were copied over the placeholder files. Manifest ids did not change, so every existing reference works. The old placeholders are in `art-fallback/` (outside the served path) with `npm run art:restore-fallback`.
 - **Bogey monster pack** — 12 sheets in `public/assets/sprites/enemies-bogey/enemies-bogey-01..12.png` (256×128 each, 4 × 2 cells of 64×64) are registered as 96 `enemy.mon-b*` assets (`mon-b001-01` … `mon-b108-18`) with a `tier`. Pick them in the editor **Enemies** page; the demo story keeps its three enemies.
 - **Manifest-driven animation** — walk sheets read `columns` from the manifest (2–16 frames per direction, 4 rows; 8 frames = 256×192) and loop in a steady 320 ms cycle whatever the frame count. Enemies with `frameCount: 1` draw one cell as before; with `frameCount > 1` across a row (for example 4 frames at 64×64) or a `frames` cell list they idle-loop (320 ms per frame) and play their attack frames once (90 ms per frame) when the enemy attacks. Optional `idleFrames`/`attackFrames` choose subsets. Pure frame selection lives in `src/engine/animation.ts`; `BattleUI` passes the attacking enemy to the renderer.
-- **Assets** — lists every image under `public/assets/` (34 images, 135 manifest assets, including the 12 Bogey sheets) with preview, size, files, manifest ids and **where it is used**, plus style badges from `npm run style:check` (off-palette share, outline colour, gradient / mixed density / soft-edge flags). A **master palette strip** shows all 32 colours (hex, name and role tooltips) with the style check summary. Upload new images, **replace** existing files, search/filter, **sync manifest** and see manifest status. Uploading or replacing art needs no code change and no rebuild of the game bundle on the production server.
+- **Assets** — lists every image under `public/assets/` (40 images, 139 manifest assets, including the 3 buildings, animated demo enemy sheets and the 12 Bogey sheets) with preview, size, files, manifest ids and **where it is used**, plus style badges from `npm run style:check` (off-palette share, outline colour, gradient / mixed density / soft-edge flags). A **master palette strip** shows all 32 colours (hex, name and role tooltips) with the style check summary. Upload new images, **replace** existing files, search/filter, **sync manifest** and see manifest status. Uploading or replacing art needs no code change and no rebuild of the game bundle on the production server.
 - **Project checks** — validates all 21 JSON files (including `data/palette.json`) with errors grouped by file and field, shows the **art manifest** check (assets checked, images on disk, errors, warnings), the **style check** card (palette, off-palette share, gradients, mixed density, soft edges, outlines), and runs the **round trip**: load → save → reload → compare for every JSON file (21 of 21 pass).
 - **Swappable art** — `data/art-manifest.json` (v2) is the single source of truth for paths, frame sizes, grids, anchors, tile/prop/enemy cells and animation fields. The server derives the runtime manifest from it (`buildRuntimeManifest`); game code has no hard-coded art paths or frame sizes. The legacy `data/manifest.json` stays as a fallback. See **[docs/ART_SPEC.md](docs/ART_SPEC.md)** for the walk/enemy layouts, the Bogey pack and `art-fallback/`.
 
@@ -203,7 +204,7 @@ npm run art:check   # art manifest check
 npm run style:check # palette + pixel style check (0 errors = pass)
 ```
 
-Current results: **145 unit tests pass** (14 files), the **online integration test passes** (two clients: join, see each other move, open a chest for both, challenge decline/timeout/accept, full duel round, flee, defeat → loot bag → open → extract and bank, disconnect forfeit, reconnect, extract, profile bank, leave, empty room disposal), the **game E2E test passes**, the **editor E2E test passes**, `npm run art:check` reports **135 assets checked, 34 images on disk, 0 errors, 0 warnings**, and `npm run style:check` reports **0 errors, 85 warnings** on 34 images (the 30 existing Navi/Bogey sheets are still off-palette and smooth-shaded; the 4 new slot placeholders are clean).
+Current results: **145 unit tests pass** (14 files), the **online integration test passes** (two clients: join, see each other move, open a chest for both, challenge decline/timeout/accept, full duel round, flee, defeat → loot bag → open → extract and bank, disconnect forfeit, reconnect, extract, profile bank, leave, empty room disposal), the **game E2E test passes**, the **editor E2E test passes**, `npm run art:check` reports **139 assets checked, 40 images on disk, 0 errors, 0 warnings**, and `npm run style:check` reports **0 errors and 0 warnings** on 40 images (every PNG uses only Navi's 32 palette colours, with hard edges and 0 off-palette pixels).
 
 Playwright needs a Chromium binary. If it is not installed yet:
 
@@ -223,7 +224,7 @@ The editor E2E test (`tests/e2e/editor.e2e.mjs`) backs up `data/`, opens `/edito
 4. Searches lore, follows a `[[label|id]]` preview link, checks lore and dialogue backlinks, creates a linked entry and confirms `data/lore.json`.
 5. Edits Tilda (name, sprite, default dialogue `maren_opening`), adds and removes a dialogue branch, picks home tile `(9, 8)` in the map picker, saves, and confirms both `data/npcs.json` and the synced town entity in `data/maps/town.json`.
 6. Checks the Enemies page: the roster shows the 3 demo enemies, the sprite picker lists all 99 registered enemies with previews (including the 12 Bogey sheets and their tiers), adds **E2E Cloudmite** with Bogey sprite `mon-b001-01`, saves `data/enemies.json`, and confirms the three demo enemies are unchanged.
-7. Checks the asset list and usage (34 images including the 12 Bogey sheets and the 4 new slot placeholders), the 32-colour palette strip, the off-palette/outline badges and the new slot usage lines; uploads a new portrait (`portrait.e2e_upload` is registered and valid), replaces it, and confirms the manifest stays valid with 136 assets.
+7. Checks the asset list and usage (40 images, including the 3 buildings, the 3 animated demo enemy sheets and the 12 Bogey sheets), the 32-colour palette strip, the 0%-off-palette and outline badges and the building/slot usage lines; uploads a new portrait (`portrait.e2e_upload` is registered and valid), replaces it, and confirms the manifest stays valid with 140 assets.
 8. Runs Project checks (PASS, 0 errors, style check card present) and the round trip (21 of 21 files).
 9. Opens the game with `?testplay=enter_depths`, confirms the HUD and pause menu show **Rin E2E** with ATK 34 (30 base + 4 from the Wanderer's Blade), DEF 11, class Wanderer; opens the Lore tab and filters with search; teleports to `(9, 9)` facing Tilda's new tile, confirms the NPC record's dialogue (`maren_opening`, speaker **Elder Maren**) plays, and clicks the gold **The Sunken Bell** lore term to open the in-game wiki popup.
 10. Confirms there were no browser errors or failed requests, then removes the uploaded test image and restores `data/` so the committed demo data stays unchanged.
@@ -254,8 +255,9 @@ data/                 plain JSON content: project, art-manifest (v2), palette (v
                       manifest (legacy fallback), characters, classes, abilities, items, equipment,
                       tools, enemies, encounters, shops, spirits, summons, dialogues, story,
                       lore (13 entries), npcs (3 records), maps/town.json, maps/dungeon.json
-public/assets/        Navi's art pack: 34 PNGs (tilesets, walk sheets, portraits, props, enemies,
-                      sprites/enemies-bogey/enemies-bogey-01..12.png, UI, bg/battle.png,
+public/assets/        Navi's unified art pack: 40 PNGs (tilesets, walk sheets, portraits, props,
+                      sprites/enemies.png, sprites/enemies-anim/*.png, sprites/enemies-bogey/
+                      enemies-bogey-01..12.png, buildings/*.png, UI, bg/battle.png,
                       icons/items.png, icons/commands.png, ui/battle-frame.png)
 art-fallback/         old code-generated placeholder PNGs (outside public/assets/, not served) + README
 scripts/
@@ -299,7 +301,8 @@ docs/                 STYLE_GUIDE.md, WORLD_BUILDING.md, ART_SPEC.md, DATA_FORMA
 ## Art workflow (short version)
 
 - `data/art-manifest.json` lists every asset with its file path, frame grid, anchor and kind (plus animation fields and the Bogey `tier`). The runtime manifest is derived from it.
-- The live art is Navi's art pack (34 images, 135 assets), including flat palette placeholders in the four new slots (`bg.battle`, `icons.items`, `icons.commands`, `ui.battle-frame`). The 12 Bogey sheets (`sprites/enemies-bogey/`) hold 96 registered enemy assets; pick them in the editor **Enemies** page.
+- The live art is Navi's unified art pack (40 images, 139 assets), all on her 32-colour palette: tileset, walk sheets, portraits, props, title, battle background, icon sheets, battle UI frame, 3 buildings (`building.*` on the Larkspur town map), animated demo enemy sheets (`sprites/enemies-anim/`, 8 frames each; `sprites/enemies.png` stays as `image.enemies-demo`), and the 12 Bogey sheets (`sprites/enemies-bogey/`, 96 registered enemy assets). Pick Bogey monsters in the editor **Enemies** page.
+- Not wired yet (listed in [docs/ART_SPEC.md](docs/ART_SPEC.md#14-buildings-tall-tiles-and-animation-limits)): enemy move/hurt/death rows (rows 1 and 3 of the 4×4 monster sheets), the NPC idle/walk GIFs in `animations/npc/`, and the 96 extra Bogey animation frames. The item icon sheet follows Navi's draft order, so game items map to the closest icon cell (`herb` → potion, `longbow` → arrow, and so on).
 - Open **Assets** in the editor to see every image under `public/assets/` with its usage, palette strip and style badges (off-palette share, outline colour, gradient / density / soft-edge flags); upload new images, replace existing files and sync the manifest.
 - The old code-generated placeholder art is kept in `art-fallback/`; `npm run art:restore-fallback` copies it back and checks the manifest.
 - From the command line: `npm run art:check` validates the manifest against the files; `npm run style:check` reports off-palette colours, gradients, mixed density, soft edges, outline colours and unregistered images against `data/palette.json`; `npm run art:sync` registers untracked images.

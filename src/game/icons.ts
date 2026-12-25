@@ -77,7 +77,7 @@ export function propIconHtml(game: Game, prop: string, opts: IconOptions = {}): 
     ].join(';');
     return `<span class="${cls}" style="${style};"${testid} data-prop="${escAttr(prop)}" data-icon-source="sprite" aria-hidden="true"></span>`;
   }
-  const fill = paletteAt(manifest.palette, '#509ae1', 2);
+  const fill = paletteAt(manifest.palette, '#3fb8af', 2);
   const ink = paletteOutline(manifest.palette);
   const style = `width:${size.toFixed(3)}em;height:${size.toFixed(3)}em;background:${fill};box-shadow:inset 0 0 0 0.16em ${ink};`;
   return `<span class="${cls} prop-flat" style="${style};"${testid} data-prop="${escAttr(prop)}" data-icon-source="flat" aria-hidden="true"></span>`;

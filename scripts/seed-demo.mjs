@@ -637,24 +637,17 @@ function buildTown() {
   for (let y = 1; y <= 9; y++) { map.set('detail', 26, y, 'path'); map.set('detail', 27, y, 'path'); }
   map.set('detail', 26, 10, 'cobble'); map.set('detail', 27, 10, 'cobble');
 
-  // helper: simple exterior house
-  const house = (x, y, width, roofRows, wallRows, roof, doorX, windows) => {
-    for (let row = 0; row < roofRows; row++) for (let c = 0; c < width; c++) map.set('detail', x + c, y + row, roof);
-    for (let row = 0; row < wallRows; row++) for (let c = 0; c < width; c++) map.set('detail', x + c, y + roofRows + row, 'wall_stone');
-    // roof ridge highlight row
-    for (let c = 1; c < width - 1; c++) map.set('overlay', x + c, y + roofRows - 1, null);
-    for (const [wx, wy] of windows) map.set('detail', wx, wy, 'wall_window');
-    map.set('detail', doorX, y + roofRows + wallRows - 1, 'door_wood');
-  };
-  // hall
-  for (let c = 0; c < 7; c++) { map.set('detail', 11 + c, 3, 'roof_red'); map.set('detail', 11 + c, 4, 'roof_red'); map.set('detail', 11 + c, 5, 'wall_stone'); }
-  map.set('detail', 12, 5, 'wall_window'); map.set('detail', 16, 5, 'wall_window'); map.set('detail', 14, 5, 'door_wood');
-  map.set('detail', 14, 2, 'roof_slate'); // small bell dormer behind hall roof
-  map.set('overlay', 14, 2, null);
-  // shop
-  house(3, 4, 7, 2, 2, 'roof_red', 6, [[4, 6], [8, 6]]);
-  // inn
-  house(19, 4, 7, 2, 2, 'roof_slate', 22, [[20, 6], [24, 6]]);
+  // Buildings are Y-sorted building entities (shop_tilda, inn_bram, elder_hall) placed on
+  // their door tiles. Their walls block walking (collision grid below); the roof art overlaps
+  // the walkable tiles behind them and draws behind actors that walk there.
+  const buildingWalls = [
+    [3, 9, 6, 7],   // Copper Kettle walls (door at 6,7)
+    [19, 25, 6, 7], // Wayfarer's Rest walls (door at 22,7)
+    [10, 18, 4, 5], // Council Hall walls (door at 14,5)
+  ];
+  for (const [x0, x1, y0, y1] of buildingWalls) {
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) map.collision[y][x] = 1;
+  }
 
   // pond
   for (let y = 16; y <= 19; y++) for (let x = 2; x <= 6; x++) map.set('detail', x, y, 'water');
@@ -663,8 +656,7 @@ function buildTown() {
   // interior trees
   for (const [x, y, tile] of [
     [2, 2, 'tree'], [28, 2, 'tree'], [28, 3, 'pine'], [1, 13, 'tree'], [1, 14, 'pine'], [28, 13, 'tree'],
-    [28, 16, 'pine'], [28, 17, 'tree'], [2, 14, 'tree'], [3, 15, 'bush'], [8, 2, 'tree'], [18, 2, 'tree'],
-    [19, 2, 'pine'], [10, 20, 'tree'], [20, 20, 'tree'], [24, 19, 'bush'], [1, 9, 'tree'], [10, 3, 'tree'],
+    [28, 16, 'pine'], [28, 17, 'tree'], [2, 14, 'tree'], [3, 15, 'bush'], [10, 20, 'tree'], [20, 20, 'tree'], [24, 19, 'bush'], [1, 9, 'tree'],
   ]) map.set('detail', x, y, tile);
 
   // town entities
@@ -691,6 +683,9 @@ function buildTown() {
     { id: 'door_shop', kind: 'door', x: 6, y: 7, action: 'shop', shopId: 'copper_kettle', label: 'The Copper Kettle' },
     { id: 'door_inn', kind: 'door', x: 22, y: 7, action: 'inn', innId: 'wayfarer_rest', label: 'The Wayfarer\'s Rest' },
     { id: 'door_hall', kind: 'door', x: 14, y: 5, dialogueId: 'hall_door', label: 'Council Hall' },
+    { id: 'building_shop', kind: 'building', building: 'shop_tilda', x: 6, y: 7, label: 'The Copper Kettle' },
+    { id: 'building_inn', kind: 'building', building: 'inn_bram', x: 22, y: 7, label: "The Wayfarer's Rest" },
+    { id: 'building_hall', kind: 'building', building: 'elder_hall', x: 14, y: 5, label: 'Council Hall' },
     { id: 'sign_town', kind: 'sign', x: 16, y: 18, dialogueId: 'sign_town', label: 'Town Signpost' },
     { id: 'save_town', kind: 'savepoint', x: 17, y: 12, label: 'Plaza Waystone' },
     {

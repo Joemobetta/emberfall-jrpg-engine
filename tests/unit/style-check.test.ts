@@ -276,7 +276,7 @@ describe('style check rules', () => {
     }
   });
 
-  it('reports the outline colour and warns when it is not the palette outline', () => {
+  it('reports the outline colour, accepts dark palette shades and warns only on off-palette outlines', () => {
     const outlined = (edge: string) =>
       png(8, 16, (img) => {
         // transparent border, 1px outline, flat fill
@@ -284,10 +284,16 @@ describe('style check rules', () => {
         img.fill(2, 2, 6, 14, VIOLET);
       });
     const fx = fixture({
-      images: { 'bg/battle.png': flatBg(), 'portraits/good.png': outlined(INK), 'portraits/bad.png': outlined(DEEP) },
+      images: {
+        'bg/battle.png': flatBg(),
+        'portraits/good.png': outlined(INK),
+        'portraits/shade.png': outlined(DEEP),
+        'portraits/bad.png': outlined(OFF),
+      },
       assets: {
         'bg.battle': def('bg', 'battle', 'bg/battle.png', 8, 8),
         'portrait.good': def('portrait', 'good', 'portraits/good.png', 8, 16),
+        'portrait.shade': def('portrait', 'shade', 'portraits/shade.png', 8, 16),
         'portrait.bad': def('portrait', 'bad', 'portraits/bad.png', 8, 16),
       },
     });
@@ -298,15 +304,21 @@ describe('style check rules', () => {
       expect(good.outlineHex).toBe(INK);
       expect(good.darkEdgeShare).toBe(100);
       expect(good.outlineMatches).toBe(true);
+      expect(good.outlineInPalette).toBe(true);
+      // Navi's final pack outlines some sheets with dark palette shades (Deep Indigo, Dark Bark).
+      const shade = findImage(res, 'portraits/shade.png');
+      expect(shade.outlineHex).toBe(DEEP);
+      expect(shade.outlineMatches).toBe(false);
+      expect(shade.outlineInPalette).toBe(true);
+      expect(shade.offPalettePixels).toBe(0);
       const bad = findImage(res, 'portraits/bad.png');
-      expect(bad.outlineHex).toBe(DEEP);
-      expect(bad.outlineMatches).toBe(false);
+      expect(bad.outlineHex).toBe(OFF);
+      expect(bad.outlineInPalette).toBe(false);
       const warn = res.warnings.find((w: any) => w.code === 'outline');
       expect(warn.file).toBe('assets/portraits/bad.png');
-      expect(warn.message).toContain(DEEP);
+      expect(warn.message).toContain(OFF);
       expect(warn.message).toContain(INK);
-      // Both outline colours are in the palette, so there is no off-palette warning.
-      expect(bad.offPalettePixels).toBe(0);
+      expect(res.warnings.some((w: any) => w.code === 'outline' && w.file === 'assets/portraits/shade.png')).toBe(false);
     } finally {
       fx.cleanup();
     }
@@ -366,20 +378,21 @@ describe('style check rules', () => {
 });
 
 describe('style check on the live project', () => {
-  it('passes with 0 errors, 34 tracked images and the 32-colour palette', () => {
+  it('passes with 0 errors, 0 warnings, 40 tracked images and the 32-colour palette', () => {
     const res = checkStyle({ assetsDir: LIVE_ASSETS, dataDir: LIVE_DATA });
     expect(res.errors).toEqual([]);
+    expect(res.warnings).toEqual([]);
     expect(res.ok).toBe(true);
     expect(res.palette).toMatchObject({ colours: 32, outline: '#0f1031', valid: true });
-    expect(res.summary).toMatchObject({ images: 34, pngs: 34, tracked: 34, errors: 0, paletteColours: 32 });
+    expect(res.summary).toMatchObject({ images: 40, pngs: 40, tracked: 40, errors: 0, warnings: 0, paletteColours: 32 });
     expect(res.summary.imagesWithMixedDensity).toBe(0);
-    // Painted Navi/Bogey sheets report off-palette warnings until the unified pack lands.
-    expect(res.summary.warnings).toBeGreaterThan(0);
-    expect(res.summary.imagesWithOffPalette).toBe(30);
-    expect(res.summary.imagesWithSmoothGradient).toBeGreaterThan(0);
+    // Navi's final unified pack: every PNG uses only her 32 colours with hard edges.
+    expect(res.summary.imagesWithOffPalette).toBe(0);
+    expect(res.summary.imagesWithSmoothGradient).toBe(0);
+    expect(res.summary.imagesWithSoftEdges).toBe(0);
   });
 
-  it('the new slot placeholders use only palette colours and match their grid', () => {
+  it('the four new slot images use only palette colours and match their grid', () => {
     const res = checkStyle({ assetsDir: LIVE_ASSETS, dataDir: LIVE_DATA });
     for (const rel of ['bg/battle.png', 'icons/items.png', 'icons/commands.png', 'ui/battle-frame.png']) {
       const img = findImage(res, rel);
@@ -391,7 +404,7 @@ describe('style check on the live project', () => {
     expect(findImage(res, 'bg/battle.png')).toMatchObject({ width: 480, height: 320, kind: 'bg' });
     expect(findImage(res, 'icons/items.png')).toMatchObject({ width: 256, height: 128, kind: 'icons' });
     expect(findImage(res, 'icons/commands.png')).toMatchObject({ width: 256, height: 32, kind: 'icons' });
-    expect(findImage(res, 'ui/battle-frame.png')).toMatchObject({ width: 480, height: 320, kind: 'ui', outlineHex: INK, outlineMatches: true });
+    expect(findImage(res, 'ui/battle-frame.png')).toMatchObject({ width: 480, height: 320, kind: 'ui', outlineHex: INK });
   });
 
   it('fails when the live manifest grid does not match the files on disk', () => {

@@ -265,15 +265,29 @@ describe('enemy animation — frame counts come from the manifest', () => {
     expect(check.errors.some((e: any) => e.field === 'assets.enemy.badtier.tier')).toBe(true);
   });
 
-  it('live manifest: 99 enemies (3 demo + 96 Bogey pack), 12 Bogey sheets, 34 images, 135 assets', () => {
+  it('live manifest: 99 enemies (3 animated demo + 96 Bogey pack), 12 animated sheets, 40 images, 139 assets', () => {
     const art = readJson('data/art-manifest.json');
     const runtime = buildRuntimeManifest(art) as Manifest;
     const keys = Object.keys(runtime.enemies);
     expect(keys.length).toBe(99);
-    // Demo enemies keep their exact sprite cells and scale.
-    expect(runtime.enemies.moss_slime).toMatchObject({ src: '/assets/sprites/enemies.png', col: 0, row: 0, frameCount: 1, scale: 1.5 });
-    expect(runtime.enemies.gloom_bat).toMatchObject({ src: '/assets/sprites/enemies.png', col: 1, row: 0, frameCount: 1, scale: 1.5 });
-    expect(runtime.enemies.hollow_bellringer).toMatchObject({ src: '/assets/sprites/enemies.png', col: 0, row: 1, frameCount: 1, scale: 2.1 });
+    // Demo enemies use Navi's 4x4 256x256 animation sheets: row 0 idle, row 2 attack.
+    for (const [key, scale] of [['moss_slime', 1.5], ['gloom_bat', 1.5], ['hollow_bellringer', 2.1]] as const) {
+      const def = runtime.enemies[key];
+      expect(def).toMatchObject({
+        src: `/assets/sprites/enemies-anim/${key}.png`,
+        columns: 4, rows: 4, frameWidth: 64, frameHeight: 64, frameCount: 8, scale,
+        idleFrames: [0, 1, 2, 3], attackFrames: [4, 5, 6, 7],
+      });
+      expect(def.frames).toHaveLength(8);
+      expect(def.frames!.slice(0, 4)).toEqual([0, 1, 2, 3].map((col) => ({ col, row: 0 })));
+      expect(def.frames!.slice(4, 8)).toEqual([0, 1, 2, 3].map((col) => ({ col, row: 2 })));
+      // Idle loops row 0, and an attack plays row 2 frame by frame.
+      expect(enemyFrameAt(def, 0)).toMatchObject({ cell: { col: 0, row: 0 }, phase: 'idle' });
+      expect(enemyFrameAt(def, 330)).toMatchObject({ cell: { col: 1, row: 0 }, phase: 'idle' });
+      expect(enemyFrameAt(def, 1000, 1000)).toMatchObject({ cell: { col: 0, row: 2 }, phase: 'attack' });
+      expect(enemyFrameAt(def, 1000 + 90, 1000)).toMatchObject({ cell: { col: 1, row: 2 }, phase: 'attack' });
+      expect(enemyFrameAt(def, 1000 + 360, 1000)).toMatchObject({ cell: { col: 0, row: 0 }, phase: 'idle' });
+    }
     const bogey = keys.filter((k) => k.startsWith('mon-b'));
     expect(bogey.length).toBe(96);
     const sheets = new Set(bogey.map((k) => runtime.enemies[k].src));
@@ -292,8 +306,8 @@ describe('enemy animation — frame counts come from the manifest', () => {
     const check = checkArtManifest(art, { assetsDir: ASSETS_DIR });
     expect(check.ok).toBe(true);
     expect(check.untracked).toEqual([]);
-    expect(check.imagesOnDisk).toBe(34);
-    expect(check.assetsChecked).toBe(135);
+    expect(check.imagesOnDisk).toBe(40);
+    expect(check.assetsChecked).toBe(139);
   });
 
   it('marks enemy attacks in battle events so the UI can play the attack frames', () => {

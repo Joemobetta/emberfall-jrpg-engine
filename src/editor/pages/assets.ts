@@ -76,6 +76,15 @@ function assetUsage(ctx: EditorContext, asset: any): string[] {
       lines.push(key === 'battle-frame' ? 'Battle UI frame (480×320 overlay, transparent centre)' : key === 'title' ? 'Title screen background' : `UI image (${key})`);
       break;
     }
+    case 'building': {
+      const used: string[] = [];
+      for (const m of Object.values(ctx.store.maps) as any[]) {
+        const ents = (m?.entities || []).filter((e: any) => e && e.kind === 'building' && (e.building || e.sprite) === key);
+        if (ents.length) used.push(`${m.name || m.id} (${m.id})`);
+      }
+      lines.push(used.length ? `Map building: ${used.join(', ')}` : 'Map building (not placed yet)');
+      break;
+    }
     case 'prop': {
       const propUse: Record<string, string> = {
         chest_closed: 'Chests (closed)', chest_open: 'Chests (opened)',
@@ -150,8 +159,8 @@ export async function renderAssetsPage(root: HTMLElement, ctx: EditorContext): P
     const offCls = sc.offPalettePixels > 0 ? 'badge-gold' : 'badge-green';
     badges.push(`<span class="badge ${offCls}" data-testid="asset-offpalette-${tid(img.rel)}" title="Opaque pixels that are not in data/palette.json">${sc.offPalettePct}% off-palette</span>`);
     if (sc.outlineHex) {
-      const ok = sc.outlineMatches === true;
-      badges.push(`<span class="badge ${ok ? 'badge-green' : 'badge-gold'}" data-testid="asset-outline-${tid(img.rel)}" title="Most common dark colour on the border of transparency">outline ${esc(sc.outlineHex)}</span>`);
+      const ok = sc.outlineInPalette === true || sc.outlineMatches === true;
+      badges.push(`<span class="badge ${ok ? 'badge-green' : 'badge-gold'}" data-testid="asset-outline-${tid(img.rel)}" title="Most common dark colour on the border of transparency (must be a palette colour)">outline ${esc(sc.outlineHex)}</span>`);
     }
     if (sc.smoothGradient) badges.push(`<span class="badge badge-gold" data-testid="asset-smooth-${tid(img.rel)}" title="Smooth shading or gradients: ${sc.gradientPct}% gradient, ${sc.uniqueColours} colours">gradient</span>`);
     if (sc.mixedDensity) badges.push(`<span class="badge badge-gold" data-testid="asset-mixed-${tid(img.rel)}" title="${sc.paintedBlockPct}% painted blocks, ${sc.flatBlockPct}% flat blocks">mixed density</span>`);
@@ -211,7 +220,9 @@ export async function renderAssetsPage(root: HTMLElement, ctx: EditorContext): P
       .map((a) => {
         const frame = a.kind === 'tileset' || a.kind === 'sprite' || a.kind === 'enemy' || a.kind === 'prop' || a.kind === 'icons'
           ? `${a.frameWidth}×${a.frameHeight} · grid ${a.columns}×${a.rows}${a.kind === 'prop' ? ` · cell (${a.col ?? 0}, ${a.row ?? 0})` : ''}${a.kind === 'enemy' ? ` · ${a.frameCount || 1} frame${Number(a.frameCount) === 1 ? '' : 's'} · cell (${a.col ?? 0}, ${a.row ?? 0})` : ''}${a.kind === 'sprite' ? ` · ${a.columns} frame${Number(a.columns) === 1 ? '' : 's'}/direction` : ''}${a.kind === 'icons' ? ` · ${(a.slots || []).length} slots` : ''} · anchor ${a.anchor?.x ?? '?'},${a.anchor?.y ?? '?'}`
-          : `${a.frameWidth}×${a.frameHeight} · anchor ${a.anchor?.x ?? '?'},${a.anchor?.y ?? '?'}`;
+          : a.kind === 'building'
+            ? `${a.frameWidth}×${a.frameHeight} · art ${a.art?.width ?? a.frameWidth}×${a.art?.height ?? a.frameHeight} · anchor ${a.anchor?.x ?? '?'},${a.anchor?.y ?? '?'}`
+            : `${a.frameWidth}×${a.frameHeight} · anchor ${a.anchor?.x ?? '?'},${a.anchor?.y ?? '?'}`;
         const uses = assetUsage(ctx, a);
         return `<div style="margin-bottom:5px"><span class="badge badge-blue">${esc(a.kind)}.${esc(a.key)}</span> <span class="dim small">${esc(frame)}</span><div>${uses.map((u) => esc(u)).join('<br>')}</div></div>`;
       })

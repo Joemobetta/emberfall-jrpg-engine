@@ -792,6 +792,72 @@
         "y": 1
       }
     },
+    "building.elder_hall": {
+      "kind": "building",
+      "key": "elder_hall",
+      "label": "Council Hall",
+      "path": "/assets/buildings/elder_hall.png",
+      "frameWidth": 384,
+      "frameHeight": 288,
+      "columns": 1,
+      "rows": 1,
+      "frameCount": 1,
+      "scale": 1,
+      "anchor": {
+        "x": 0.5208,
+        "y": 0.6875
+      },
+      "art": {
+        "x": 54,
+        "y": 6,
+        "width": 277,
+        "height": 229
+      }
+    },
+    "building.inn_bram": {
+      "kind": "building",
+      "key": "inn_bram",
+      "label": "The Wayfarer's Rest (Bram's inn)",
+      "path": "/assets/buildings/inn_bram.png",
+      "frameWidth": 320,
+      "frameHeight": 256,
+      "columns": 1,
+      "rows": 1,
+      "frameCount": 1,
+      "scale": 1,
+      "anchor": {
+        "x": 0.5109,
+        "y": 0.7422
+      },
+      "art": {
+        "x": 43,
+        "y": 6,
+        "width": 233,
+        "height": 201
+      }
+    },
+    "building.shop_tilda": {
+      "kind": "building",
+      "key": "shop_tilda",
+      "label": "The Copper Kettle (Tilda's shop)",
+      "path": "/assets/buildings/shop_tilda.png",
+      "frameWidth": 320,
+      "frameHeight": 256,
+      "columns": 1,
+      "rows": 1,
+      "frameCount": 1,
+      "scale": 1,
+      "anchor": {
+        "x": 0.5234,
+        "y": 0.7383
+      },
+      "art": {
+        "x": 35,
+        "y": 6,
+        "width": 250,
+        "height": 193
+      }
+    },
     "icons.commands": {
       "kind": "icons",
       "key": "commands",
@@ -828,21 +894,21 @@
       "rows": 4,
       "frameCount": 32,
       "slots": [
+        "wanderers_blade",
+        "sunsteel_blade",
+        "tide_rod",
         "herb",
         "ether_drop",
-        "revive_ember",
-        "belfry_key",
-        "wanderers_blade",
-        "tide_rod",
-        "stone_maul",
         "ember_wand",
-        "gale_fan",
-        "sunsteel_blade",
-        "cloth_tunic",
-        "travel_cloak",
-        "bulwark_mail",
+        "belfry_key",
         "lucky_koi",
+        "gale_fan",
+        "travel_cloak",
         "ember_charm",
+        "cloth_tunic",
+        "stone_maul",
+        "bulwark_mail",
+        "revive_ember",
         "longbow"
       ],
       "anchor": {
@@ -854,15 +920,61 @@
       "kind": "enemy",
       "key": "gloom_bat",
       "label": "Gloom Bat",
-      "path": "/assets/sprites/enemies.png",
+      "path": "/assets/sprites/enemies-anim/gloom_bat.png",
       "frameWidth": 64,
       "frameHeight": 64,
       "columns": 4,
-      "rows": 2,
-      "frameCount": 1,
-      "col": 1,
+      "rows": 4,
+      "frameCount": 8,
+      "col": 0,
       "row": 0,
       "scale": 1.5,
+      "frames": [
+        {
+          "col": 0,
+          "row": 0
+        },
+        {
+          "col": 1,
+          "row": 0
+        },
+        {
+          "col": 2,
+          "row": 0
+        },
+        {
+          "col": 3,
+          "row": 0
+        },
+        {
+          "col": 0,
+          "row": 2
+        },
+        {
+          "col": 1,
+          "row": 2
+        },
+        {
+          "col": 2,
+          "row": 2
+        },
+        {
+          "col": 3,
+          "row": 2
+        }
+      ],
+      "idleFrames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "attackFrames": [
+        4,
+        5,
+        6,
+        7
+      ],
       "anchor": {
         "x": 0.5,
         "y": 0.5
@@ -872,15 +984,61 @@
       "kind": "enemy",
       "key": "hollow_bellringer",
       "label": "Hollow Bellringer",
-      "path": "/assets/sprites/enemies.png",
+      "path": "/assets/sprites/enemies-anim/hollow_bellringer.png",
       "frameWidth": 64,
       "frameHeight": 64,
       "columns": 4,
-      "rows": 2,
-      "frameCount": 1,
+      "rows": 4,
+      "frameCount": 8,
       "col": 0,
-      "row": 1,
+      "row": 0,
       "scale": 2.1,
+      "frames": [
+        {
+          "col": 0,
+          "row": 0
+        },
+        {
+          "col": 1,
+          "row": 0
+        },
+        {
+          "col": 2,
+          "row": 0
+        },
+        {
+          "col": 3,
+          "row": 0
+        },
+        {
+          "col": 0,
+          "row": 2
+        },
+        {
+          "col": 1,
+          "row": 2
+        },
+        {
+          "col": 2,
+          "row": 2
+        },
+        {
+          "col": 3,
+          "row": 2
+        }
+      ],
+      "idleFrames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "attackFrames": [
+        4,
+        5,
+        6,
+        7
+      ],
       "anchor": {
         "x": 0.5,
         "y": 0.5
@@ -2714,15 +2872,61 @@
       "kind": "enemy",
       "key": "moss_slime",
       "label": "Moss Slime",
-      "path": "/assets/sprites/enemies.png",
+      "path": "/assets/sprites/enemies-anim/moss_slime.png",
       "frameWidth": 64,
       "frameHeight": 64,
       "columns": 4,
-      "rows": 2,
-      "frameCount": 1,
+      "rows": 4,
+      "frameCount": 8,
       "col": 0,
       "row": 0,
       "scale": 1.5,
+      "frames": [
+        {
+          "col": 0,
+          "row": 0
+        },
+        {
+          "col": 1,
+          "row": 0
+        },
+        {
+          "col": 2,
+          "row": 0
+        },
+        {
+          "col": 3,
+          "row": 0
+        },
+        {
+          "col": 0,
+          "row": 2
+        },
+        {
+          "col": 1,
+          "row": 2
+        },
+        {
+          "col": 2,
+          "row": 2
+        },
+        {
+          "col": 3,
+          "row": 2
+        }
+      ],
+      "idleFrames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "attackFrames": [
+        4,
+        5,
+        6,
+        7
+      ],
       "anchor": {
         "x": 0.5,
         "y": 0.5
@@ -2750,6 +2954,21 @@
       "path": "/assets/ui/title.png",
       "frameWidth": 480,
       "frameHeight": 320,
+      "columns": 1,
+      "rows": 1,
+      "frameCount": 1,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "image.enemies-demo": {
+      "kind": "image",
+      "key": "enemies-demo",
+      "label": "Demo enemy static sheet (3 frames)",
+      "path": "/assets/sprites/enemies.png",
+      "frameWidth": 256,
+      "frameHeight": 128,
       "columns": 1,
       "rows": 1,
       "frameCount": 1,

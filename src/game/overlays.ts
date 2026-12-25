@@ -40,7 +40,7 @@ export function esc(value: unknown): string {
 }
 
 function elementColor(db: GameDb, elementId: string): string {
-  return db.project.elements.find((e) => e.id === elementId)?.color || '#e8d98a';
+  return db.project.elements.find((e) => e.id === elementId)?.color || '#ffe08a';
 }
 
 function elementName(db: GameDb, elementId: string): string {
