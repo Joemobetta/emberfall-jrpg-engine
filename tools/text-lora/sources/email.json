@@ -1,0 +1,13 @@
+{
+  "description": "The connected Gmail account (smokeys328@gmail.com) has only 19 sent messages in total (snapshot 2026-12-25). Most are automated sign-up codes, personal notes or one-line test sends. This is the only sent message with real business-style writing from Joseph, with the quoted test email from the other person removed. Business inbox for joseph@joemobetta.com is not connected, so sent business email is listed as missing in the README.",
+  "source": "Gmail SENT folder, message id 1a1ecc0f5e619a3e (2026-11-18T03:43:51Z)",
+  "messages": [
+    {
+      "id": "gmail-1a1ecc0f5e619a3e",
+      "subject": "Re: Test email from Marshmellow",
+      "date": "2026-11-18T03:43:51Z",
+      "prompt": "Write a short friendly reply to a new email contact.",
+      "body": "Hello! Great to hear from you! Its exciting we can communicate this way"
+    }
+  ]
+}

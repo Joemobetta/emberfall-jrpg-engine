@@ -1,0 +1,546 @@
+{
+ "description": "Verbatim copy from joemobetta-site public pages (main sections only; customer review quotes and form labels left out).",
+ "source": "https://github.com/Joemobetta/joemobetta-site (public/{index,services,request,projects,reviews}.html)",
+ "blocks": [
+  {
+   "id": "site-index-hero",
+   "source": "joemobetta-site",
+   "page": "index.html",
+   "section": "hero",
+   "kind": "copy",
+   "prompt": "Write the home page hero for Joegetta Mobetta.",
+   "response": "Lawn care and home services in Gladstone, MO and the Northland\n\nJoeGetta MoBetta LLC is Joseph Goree. He cares about his customers and believes a good business is built on strong relationships. He takes care of lawns and homes across Gladstone, the Northland, North Kansas City, and nearby Greater Kansas City communities."
+  },
+  {
+   "id": "site-index-orbit",
+   "source": "joemobetta-site",
+   "page": "index.html",
+   "section": "fx-ob",
+   "kind": "copy",
+   "prompt": "Write the short block on the home page that lists every Joegetta Mobetta service at a glance.",
+   "response": "One call covers it all\nEverything your curb needs, in one orbit.\nOwner-operated lawn care, gutters, washing, and hauling for homes across Gladstone and the Northland.\nOne crew. Zero hassle.\nServices: lawn care, leaf removal, overgrowth removal, gutter cleans, gutter cleaning, gutter guard installation, pressure washing, house washing, roof washing, window cleaning, moving, junking, and hedge and shrub trimming.\n5.0-star Google rating, owner-operated, local to Gladstone and the Northland, and free estimates."
+  },
+  {
+   "id": "site-index-story-1",
+   "source": "joemobetta-site",
+   "page": "index.html",
+   "section": "fx-story",
+   "kind": "copy",
+   "prompt": "Write step 1 of the \"How a visit works\" section on the home page. Kicker: How a visit works.",
+   "response": "A clean cut, every pass.\n\nI show up when I say I will. I mow, trim the edges, and blow off the walks, so your yard looks neat when I leave."
+  },
+  {
+   "id": "site-index-story-2",
+   "source": "joemobetta-site",
+   "page": "index.html",
+   "section": "fx-story",
+   "kind": "copy",
+   "prompt": "Write step 2 of the \"How a visit works\" section on the home page. Kicker: How a visit works.",
+   "response": "Gutters cleared out.\n\nWhile I'm there, I can clear leaves and debris from your gutters and downspouts, so rain drains away from your home. I can also install gutter guards to help keep debris out."
+  },
+  {
+   "id": "site-index-story-3",
+   "source": "joemobetta-site",
+   "page": "index.html",
+   "section": "fx-story",
+   "kind": "copy",
+   "prompt": "Write step 3 of the \"How a visit works\" section on the home page. Kicker: How a visit works.",
+   "response": "The house looks sharp again.\n\nIf the siding needs it, I wash away dirt, algae, and stains, so your home looks clean again. I can wash driveways, patios, and roofs too."
+  },
+  {
+   "id": "site-index-services-intro",
+   "source": "joemobetta-site",
+   "page": "index.html",
+   "section": "home-services",
+   "kind": "copy",
+   "prompt": "Write the intro for the services section on the home page.",
+   "response": "Services for homes in Gladstone, MO, North Kansas City, and the Northland\n\nFrom weekly lawn mowing and leaf removal to seasonal cleanups, exterior washing, and hauling, JoeGetta MoBetta handles the outdoor to-do list for homes in Gladstone, MO and the Northland."
+  },
+  {
+   "id": "site-index-service-card-1",
+   "source": "joemobetta-site",
+   "page": "index.html",
+   "section": "home-services",
+   "kind": "copy",
+   "prompt": "Write a short service card for the Joegetta Mobetta home page.",
+   "response": "Lawn care, mowing & leaf removal in Gladstone, MO\n\nClean, reliable mowing, string trimming, edging, blow-off, and leaf removal for a sharp yard in Gladstone, MO and the Northland."
+  },
+  {
+   "id": "site-index-service-card-2",
+   "source": "joemobetta-site",
+   "page": "index.html",
+   "section": "home-services",
+   "kind": "copy",
+   "prompt": "Write a short service card for the Joegetta Mobetta home page.",
+   "response": "Gutter cleaning & window cleaning\n\nFull debris clearing for gutters and downspouts so rainwater drains away from your home properly, plus window cleaning."
+  },
+  {
+   "id": "site-index-service-card-3",
+   "source": "joemobetta-site",
+   "page": "index.html",
+   "section": "home-services",
+   "kind": "copy",
+   "prompt": "Write a short service card for the Joegetta Mobetta home page.",
+   "response": "Pressure washing, house washing & roof washing\n\nWash away dirt, moss, and stains from driveways, patios, sidewalks, siding, decks, fences, and rooflines."
+  },
+  {
+   "id": "site-index-service-card-4",
+   "source": "joemobetta-site",
+   "page": "index.html",
+   "section": "home-services",
+   "kind": "copy",
+   "prompt": "Write a short service card for the Joegetta Mobetta home page.",
+   "response": "Gutter guard install\n\nGutter guard installation to help keep debris out and water moving away from your home."
+  },
+  {
+   "id": "site-index-service-card-5",
+   "source": "joemobetta-site",
+   "page": "index.html",
+   "section": "home-services",
+   "kind": "copy",
+   "prompt": "Write a short service card for the Joegetta Mobetta home page.",
+   "response": "Overgrowth removal & landscaping cleanup in the Northland\n\nOvergrown lawn cleanup, brush clearing, shrub trimming, hedge shaping, and fence-line clearing with haul-away."
+  },
+  {
+   "id": "site-index-service-card-6",
+   "source": "joemobetta-site",
+   "page": "index.html",
+   "section": "home-services",
+   "kind": "copy",
+   "prompt": "Write a short service card for the Joegetta Mobetta home page.",
+   "response": "Junk & debris removal, moving & junking\n\nHaul off junk, debris, and yard waste. Get help with local moving, loading, unloading, and cleanouts."
+  },
+  {
+   "id": "site-index-about",
+   "source": "joemobetta-site",
+   "page": "index.html",
+   "section": "home-about",
+   "kind": "copy",
+   "prompt": "Write the \"About Joegetta Mobetta\" section for the home page.",
+   "response": "Built on relationships, not just a quick sale\n\nJoeGetta MoBetta LLC is Joseph Goree. He is based in Gladstone, MO and takes care of lawns and homes for customers across the Northland, North Kansas City, and Greater Kansas City.\n\nTo Joseph, a good business is built on strong relationships. He cares about his customers, learns what they want for their property, and works to earn their trust. That means he answers the phone himself, shows up when he says he will, and leaves the place looking sharp.\n\nYou talk to Joseph. Joseph does the work. If you have a question or want a free estimate, call or text 816-955-1803.\n\nGladstone, MO, the Northland, North Kansas City, and nearby communities in the metro.\n\nMon, Tue, Thu, Fri: 9 AM–5 PM Wed: 8 AM–9 PM Sat: 10 AM–8:30 PM Sun: Closed\n\n816-955-1803 (call or text) joseph@joemobetta.com"
+  },
+  {
+   "id": "site-index-area-intro",
+   "source": "joemobetta-site",
+   "page": "index.html",
+   "section": "home-area",
+   "kind": "copy",
+   "prompt": "Write the intro for the service area section on the home page.",
+   "response": "Serving Gladstone, MO, the Northland, and Greater Kansas City\n\nJoeGetta MoBetta LLC is based in Gladstone, MO and works on homes and properties across the Northland, North Kansas City, and the Greater Kansas City metro."
+  },
+  {
+   "id": "site-index-area-1",
+   "source": "joemobetta-site",
+   "page": "index.html",
+   "section": "home-area",
+   "kind": "copy",
+   "prompt": "Write the service area card for Gladstone, MO on the home page.",
+   "response": "Gladstone, MO\n\nLawn care, landscaping, gutter cleaning, pressure washing, overgrowth removal, and hauling for homes and businesses in Gladstone, MO."
+  },
+  {
+   "id": "site-index-area-2",
+   "source": "joemobetta-site",
+   "page": "index.html",
+   "section": "home-area",
+   "kind": "copy",
+   "prompt": "Write the service area card for Northland & North Kansas City on the home page.",
+   "response": "Northland & North Kansas City\n\nBased in Gladstone, Joseph handles lawn mowing, leaf removal, house and roof washing, junk removal, and more for homes in the Northland and North Kansas City."
+  },
+  {
+   "id": "site-index-area-3",
+   "source": "joemobetta-site",
+   "page": "index.html",
+   "section": "home-area",
+   "kind": "copy",
+   "prompt": "Write the service area card for Greater Kansas City on the home page.",
+   "response": "Greater Kansas City\n\nOwner-operated lawn care and home services with free estimates for Gladstone, the Northland, North Kansas City, and nearby communities across Greater Kansas City."
+  },
+  {
+   "id": "site-index-faq-1",
+   "source": "joemobetta-site",
+   "page": "index.html",
+   "section": "home-faq",
+   "kind": "faq",
+   "prompt": "Answer this customer question for Joegetta Mobetta: What areas does JoeGetta MoBetta serve?",
+   "response": "JoeGetta MoBetta LLC is based in Gladstone, MO and serves homeowners and businesses across Gladstone, the Northland, North Kansas City, and Greater Kansas City, including nearby communities."
+  },
+  {
+   "id": "site-index-faq-2",
+   "source": "joemobetta-site",
+   "page": "index.html",
+   "section": "home-faq",
+   "kind": "faq",
+   "prompt": "Answer this customer question for Joegetta Mobetta: How much does lawn care cost?",
+   "response": "Every quote is free. The price depends on your yard size and the work you need, such as mowing, trimming, cleanup, or hauling. Call or text 816-955-1803 or send the request form for a free quote."
+  },
+  {
+   "id": "site-index-faq-3",
+   "source": "joemobetta-site",
+   "page": "index.html",
+   "section": "home-faq",
+   "kind": "faq",
+   "prompt": "Answer this customer question for Joegetta Mobetta: What is included in a mow?",
+   "response": "A standard mow includes mowing, string trimming, edging, and blow-off. Leaf removal, yard cleanup, and overgrowth work are separate services that can be added to your free quote."
+  },
+  {
+   "id": "site-index-faq-4",
+   "source": "joemobetta-site",
+   "page": "index.html",
+   "section": "home-faq",
+   "kind": "faq",
+   "prompt": "Answer this customer question for Joegetta Mobetta: What happens if it rains on my service day?",
+   "response": "Scheduling is flexible. If rain or wet ground changes your visit, Joseph reschedules the visit and lets you know. Call or text 816-955-1803 with any questions."
+  },
+  {
+   "id": "site-index-faq-5",
+   "source": "joemobetta-site",
+   "page": "index.html",
+   "section": "home-faq",
+   "kind": "faq",
+   "prompt": "Answer this customer question for Joegetta Mobetta: Do I need to be home for lawn care?",
+   "response": "Most outdoor work can be done without you home if the yard is accessible and the work is clear. Tell us about gates, pets, and the areas to work on when you request a free quote. For indoor work, call or text 816-955-1803 to set a time."
+  },
+  {
+   "id": "site-index-faq-6",
+   "source": "joemobetta-site",
+   "page": "index.html",
+   "section": "home-faq",
+   "kind": "faq",
+   "prompt": "Answer this customer question for Joegetta Mobetta: When is lawn care and leaf removal available?",
+   "response": "Lawn mowing is available through the growing season, and leaf removal and yard cleanup are seasonal services. Gutter cleaning, pressure washing, and hauling are also available, and Joseph can tell you the best time for those jobs. Call or text 816-955-1803 to ask about timing for your property."
+  },
+  {
+   "id": "site-index-faq-7",
+   "source": "joemobetta-site",
+   "page": "index.html",
+   "section": "home-faq",
+   "kind": "faq",
+   "prompt": "Answer this customer question for Joegetta Mobetta: What services does JoeGetta MoBetta offer?",
+   "response": "Services include lawn care and mowing, leaf removal and yard cleanup, gutter cleaning, gutter guard installation, window cleaning, pressure washing, house washing, roof washing, overgrowth removal and shrub trimming, junk and debris removal, and moving and junking."
+  },
+  {
+   "id": "site-index-faq-8",
+   "source": "joemobetta-site",
+   "page": "index.html",
+   "section": "home-faq",
+   "kind": "faq",
+   "prompt": "Answer this customer question for Joegetta Mobetta: Are estimates free?",
+   "response": "Yes. Call or text 816-955-1803, email joseph@joemobetta.com, or send the request form with the service you need, your neighborhood, and a few details to get a free estimate."
+  },
+  {
+   "id": "site-index-faq-9",
+   "source": "joemobetta-site",
+   "page": "index.html",
+   "section": "home-faq",
+   "kind": "faq",
+   "prompt": "Answer this customer question for Joegetta Mobetta: What are JoeGetta MoBetta's hours?",
+   "response": "Hours are Monday, Tuesday, Thursday, and Friday 9 AM–5 PM, Wednesday 8 AM–9 PM, and Saturday 10 AM–8:30 PM. Closed Sunday. You can call or text 816-955-1803 any time and we will reply as soon as we can."
+  },
+  {
+   "id": "site-index-faq-10",
+   "source": "joemobetta-site",
+   "page": "index.html",
+   "section": "home-faq",
+   "kind": "faq",
+   "prompt": "Answer this customer question for Joegetta Mobetta: Who will do the work?",
+   "response": "Joseph Goree, the owner, does the work himself. JoeGetta MoBetta handles residential and commercial outdoor work, so you know who is coming to your property and who to call with a question."
+  },
+  {
+   "id": "site-index-cta",
+   "source": "joemobetta-site",
+   "page": "index.html",
+   "section": "home-cta",
+   "kind": "copy",
+   "prompt": "Write the closing call to action on the home page.",
+   "response": "Ready for a cleaner, sharper property?\n\nTell us what you need. Call or text 816-955-1803, email joseph@joemobetta.com, or send a request online."
+  },
+  {
+   "id": "site-services-intro",
+   "source": "joemobetta-site",
+   "page": "services.html",
+   "section": "intro",
+   "kind": "copy",
+   "prompt": "Write the intro for the services page.",
+   "response": "Lawn care, landscaping, and home services in Gladstone, MO and the Northland\n\nJoeGetta MoBetta LLC handles lawn care, landscaping, and leaf removal, gutter cleaning and window cleaning, pressure washing, house washing and roof washing, gutter guard install, overgrowth removal and shrub trimming, junk removal, and moving help for homes and businesses in Gladstone, MO, the Northland, and North Kansas City. Every job is owner-operated by Joseph Goree."
+  },
+  {
+   "id": "site-services-block-1",
+   "source": "joemobetta-site",
+   "page": "services.html",
+   "section": "service-block",
+   "kind": "service",
+   "prompt": "Write a service section for the Joegetta Mobetta services page.",
+   "response": "Lawn care & mowing in Gladstone, MO\n\nDependable lawn mowing, string trimming, edging, and blow-off for homes and rentals in Gladstone, MO, the Northland, and North Kansas City. JoeGetta MoBetta keeps lawns clean, sharp, and professionally maintained.\n\n- Lawn mowing and string trimming\n- Edging and blow-off\n- Lawn maintenance for homes, rentals, and properties"
+  },
+  {
+   "id": "site-services-block-2",
+   "source": "joemobetta-site",
+   "page": "services.html",
+   "section": "service-block",
+   "kind": "service",
+   "prompt": "Write a service section for the Joegetta Mobetta services page.",
+   "response": "Leaf removal & yard cleanup in the Northland\n\nSeasonal leaf removal and yard cleanup for homes in Gladstone, MO, the Northland, and North Kansas City. We clear leaves, branches, and yard debris so your property stays clean through the season.\n\n- Leaf removal and seasonal cleanups\n- Yard cleanup and property maintenance\n- Leaf and branch cleanup for homes and rentals"
+  },
+  {
+   "id": "site-services-block-3",
+   "source": "joemobetta-site",
+   "page": "services.html",
+   "section": "service-block",
+   "kind": "service",
+   "prompt": "Write a service section for the Joegetta Mobetta services page.",
+   "response": "Gutter cleaning in Gladstone, MO and the Northland\n\nFull debris clearing for gutters and downspouts so rainwater drains away from your home properly in Gladstone, MO, the Northland, and North Kansas City. Seasonal gutter maintenance helps keep your gutters working all year.\n\n- Gutter cleaning\n- Downspout clearing\n- Seasonal gutter maintenance"
+  },
+  {
+   "id": "site-services-block-4",
+   "source": "joemobetta-site",
+   "page": "services.html",
+   "section": "service-block",
+   "kind": "service",
+   "prompt": "Write a service section for the Joegetta Mobetta services page.",
+   "response": "Gutter guard installation\n\nGutter guard installation to help keep debris out of your gutters and keep water moving away from your home. Add gutter guards as part of your gutter service or request them on their own.\n\n- Gutter guard installation\n- Helps keep debris out of gutters\n- Can be requested on its own or with gutter cleaning"
+  },
+  {
+   "id": "site-services-block-5",
+   "source": "joemobetta-site",
+   "page": "services.html",
+   "section": "service-block",
+   "kind": "service",
+   "prompt": "Write a service section for the Joegetta Mobetta services page.",
+   "response": "Window cleaning\n\nWindow cleaning for homes and businesses across Greater Kansas City. JoeGetta MoBetta cleans windows as a stand-alone job or along with other exterior work around your property.\n\n- Window cleaning\n- Residential and commercial properties\n- Can be combined with gutter cleaning and pressure washing"
+  },
+  {
+   "id": "site-services-block-6",
+   "source": "joemobetta-site",
+   "page": "services.html",
+   "section": "service-block",
+   "kind": "service",
+   "prompt": "Write a service section for the Joegetta Mobetta services page.",
+   "response": "Pressure washing\n\nWash away dirt, moss, and stains from exterior surfaces around your home with pressure washing for hard surfaces.\n\n- Driveway, sidewalk, and patio pressure washing\n- Exterior hard-surface cleaning\n- Outdoor cleanup for homes and businesses"
+  },
+  {
+   "id": "site-services-block-7",
+   "source": "joemobetta-site",
+   "page": "services.html",
+   "section": "service-block",
+   "kind": "service",
+   "prompt": "Write a service section for the Joegetta Mobetta services page.",
+   "response": "House washing\n\nHouse washing to clean dirt, moss, and stains from the outside of your home, including siding, decks, and fences.\n\n- Siding washing\n- Deck and fence washing\n- House washing for homes and rentals"
+  },
+  {
+   "id": "site-services-block-8",
+   "source": "joemobetta-site",
+   "page": "services.html",
+   "section": "service-block",
+   "kind": "service",
+   "prompt": "Write a service section for the Joegetta Mobetta services page.",
+   "response": "Roof washing\n\nRoof washing to wash away dirt, moss, and stains from rooflines, helping your home look clean from the street.\n\n- Roof washing\n- Helps remove dirt, moss, and stains from rooflines\n- Can be bundled with house washing and gutter cleaning"
+  },
+  {
+   "id": "site-services-block-9",
+   "source": "joemobetta-site",
+   "page": "services.html",
+   "section": "service-block",
+   "kind": "service",
+   "prompt": "Write a service section for the Joegetta Mobetta services page.",
+   "response": "Overgrowth removal, shrub trimming & landscaping in the Northland\n\nBring overgrown areas back to shape and clear them out. Overgrowth removal covers lawn and brush clearing, shrub trimming, hedge shaping, and fence-line cleanup in Gladstone, MO, the Northland, and North Kansas City.\n\n- Overgrown lawn and brush clearing\n- Shrub trimming and hedge shaping\n- Fence-line clearing with haul-away"
+  },
+  {
+   "id": "site-services-block-10",
+   "source": "joemobetta-site",
+   "page": "services.html",
+   "section": "service-block",
+   "kind": "service",
+   "prompt": "Write a service section for the Joegetta Mobetta services page.",
+   "response": "Junk & debris removal\n\nNeed unwanted junk gone? We help homeowners, renters, landlords, and businesses with junking, debris removal, and cleanouts.\n\n- Junk, debris, and yard waste removal\n- Furniture and appliance removal\n- Property cleanouts"
+  },
+  {
+   "id": "site-services-block-11",
+   "source": "joemobetta-site",
+   "page": "services.html",
+   "section": "service-block",
+   "kind": "service",
+   "prompt": "Write a service section for the Joegetta Mobetta services page.",
+   "response": "Moving & junking\n\nNeed heavy items moved or help with a local move? JoeGetta MoBetta helps homeowners, renters, landlords, and businesses with loading, unloading, and moving.\n\n- Loading and unloading help\n- Local moving and apartment moves\n- Furniture and heavy item moving"
+  },
+  {
+   "id": "site-services-how-1",
+   "source": "joemobetta-site",
+   "page": "services.html",
+   "section": "how-it-works",
+   "kind": "copy",
+   "prompt": "Write step 1 of the \"How it works\" section on the services page.",
+   "response": "Tell us what you need\n\nUse the request form, or call or text 816-955-1803 with the service, your neighborhood, and a few details."
+  },
+  {
+   "id": "site-services-how-2",
+   "source": "joemobetta-site",
+   "page": "services.html",
+   "section": "how-it-works",
+   "kind": "copy",
+   "prompt": "Write step 2 of the \"How it works\" section on the services page.",
+   "response": "Get a clear estimate\n\nWe review your request and follow up with a price and a time that works for you."
+  },
+  {
+   "id": "site-services-how-3",
+   "source": "joemobetta-site",
+   "page": "services.html",
+   "section": "how-it-works",
+   "kind": "copy",
+   "prompt": "Write step 3 of the \"How it works\" section on the services page.",
+   "response": "Work gets done\n\nOwner-operated work, clear communication, and dependable follow-through."
+  },
+  {
+   "id": "site-services-area",
+   "source": "joemobetta-site",
+   "page": "services.html",
+   "section": "service-area",
+   "kind": "copy",
+   "prompt": "Write the service area section for the services page.",
+   "response": "Serving Gladstone, MO, the Northland, and Greater Kansas City\n\nJoeGetta MoBetta LLC is based in Gladstone, MO and works on homes and businesses in Gladstone, the Northland, North Kansas City, and nearby communities across Greater Kansas City. The same local owner handles every request, from lawn care and landscaping to gutter cleaning, pressure washing, and hauling.\n\nNot sure if your neighborhood is covered? Call or text 816-955-1803, email joseph@joemobetta.com, or send the service request form with your neighborhood."
+  },
+  {
+   "id": "site-services-faq-1",
+   "source": "joemobetta-site",
+   "page": "services.html",
+   "section": "faq",
+   "kind": "faq",
+   "prompt": "Answer this customer question for Joegetta Mobetta: Can I request more than one service at once?",
+   "response": "Yes. List each service you need in the request form, or choose Multiple services / not sure. JoeGetta MoBetta handles lawn care, washing, gutters, cleanup, and hauling, so one request can cover more than one job."
+  },
+  {
+   "id": "site-services-faq-2",
+   "source": "joemobetta-site",
+   "page": "services.html",
+   "section": "faq",
+   "kind": "faq",
+   "prompt": "Answer this customer question for Joegetta Mobetta: Do you install gutter guards?",
+   "response": "Yes. Gutter guard installation is available to help keep debris out of gutters and water moving away from your home."
+  },
+  {
+   "id": "site-services-faq-3",
+   "source": "joemobetta-site",
+   "page": "services.html",
+   "section": "faq",
+   "kind": "faq",
+   "prompt": "Answer this customer question for Joegetta Mobetta: Do you clear overgrown yards and brush?",
+   "response": "Yes. Overgrowth removal includes overgrown lawn and brush clearing, shrub trimming, hedge shaping, and fence-line clearing with haul-away."
+  },
+  {
+   "id": "site-services-faq-4",
+   "source": "joemobetta-site",
+   "page": "services.html",
+   "section": "faq",
+   "kind": "faq",
+   "prompt": "Answer this customer question for Joegetta Mobetta: Do you help with moving and junk removal?",
+   "response": "Yes. JoeGetta MoBetta removes junk, debris, yard waste, furniture, and appliances, and helps with loading, unloading, local moving, apartment moves, and property cleanouts."
+  },
+  {
+   "id": "site-services-faq-5",
+   "source": "joemobetta-site",
+   "page": "services.html",
+   "section": "faq",
+   "kind": "faq",
+   "prompt": "Answer this customer question for Joegetta Mobetta: How much does lawn care cost?",
+   "response": "Every quote is free. The price depends on yard size and the work you need. Call or text 816-955-1803 or send the request form for a free quote."
+  },
+  {
+   "id": "site-services-faq-6",
+   "source": "joemobetta-site",
+   "page": "services.html",
+   "section": "faq",
+   "kind": "faq",
+   "prompt": "Answer this customer question for Joegetta Mobetta: What is included in a mow?",
+   "response": "A standard mow includes mowing, string trimming, edging, and blow-off. Leaf removal, yard cleanup, and overgrowth work are separate services that can be added to your free quote."
+  },
+  {
+   "id": "site-services-faq-7",
+   "source": "joemobetta-site",
+   "page": "services.html",
+   "section": "faq",
+   "kind": "faq",
+   "prompt": "Answer this customer question for Joegetta Mobetta: When is leaf removal available?",
+   "response": "Leaf removal and yard cleanup are seasonal services. Call or text 816-955-1803 or send the request form with your neighborhood and timing for a free quote."
+  },
+  {
+   "id": "site-services-cta",
+   "source": "joemobetta-site",
+   "page": "services.html",
+   "section": "cta",
+   "kind": "copy",
+   "prompt": "Write the closing call to action on the services page.",
+   "response": "Need a hand with your property?\n\nServing Gladstone, MO, the Northland, North Kansas City, and nearby communities. Free estimates, flexible scheduling."
+  },
+  {
+   "id": "site-request-intro",
+   "source": "joemobetta-site",
+   "page": "request.html",
+   "section": "intro",
+   "kind": "copy",
+   "prompt": "Write the intro for the request and contact page.",
+   "response": "Request lawn care or home service in Greater Kansas City\n\nContact us any time. Send a request with the form below, or call or text 816-955-1803. JoeGetta MoBetta serves Greater Kansas City, the Northland, Gladstone, and nearby communities with free estimates."
+  },
+  {
+   "id": "site-request-form-intro",
+   "source": "joemobetta-site",
+   "page": "request.html",
+   "section": "form",
+   "kind": "copy",
+   "prompt": "Write the short intro above the service request form.",
+   "response": "Send a service request\n\nFill in the form and Joseph will call or text you back. It takes about a minute."
+  },
+  {
+   "id": "site-request-contact-help",
+   "source": "joemobetta-site",
+   "page": "request.html",
+   "section": "contact",
+   "kind": "copy",
+   "prompt": "Write the note that tells customers how to reach Joegetta Mobetta and what details to include.",
+   "response": "Call or text any time. We reply as soon as we can. Helpful details to include: the service you need, your neighborhood or address, and the best time to reach you."
+  },
+  {
+   "id": "site-request-sent",
+   "source": "joemobetta-site",
+   "page": "request.html",
+   "section": "sent",
+   "kind": "copy",
+   "prompt": "Write the message a customer sees after sending a service request.",
+   "response": "Request sent. Thank you!\n\nJoseph will call or text you to talk about your free estimate.\n\nNeed it sooner? Call or text 816-955-1803."
+  },
+  {
+   "id": "site-projects-intro",
+   "source": "joemobetta-site",
+   "page": "projects.html",
+   "section": "intro",
+   "kind": "copy",
+   "prompt": "Write the intro for the projects page.",
+   "response": "Projects from JoeGetta MoBetta\n\nSide projects built by Joseph Goree alongside JoeGetta MoBetta’s lawn care and home services in Gladstone, MO."
+  },
+  {
+   "id": "site-projects-list",
+   "source": "joemobetta-site",
+   "page": "projects.html",
+   "section": "projects",
+   "kind": "copy",
+   "prompt": "Write the side projects section for the projects page.",
+   "response": "Things Joseph has built\n\nThese projects are separate from the lawn and home services. Open a card to visit the project.\n\nMoBetta Effects\nA library of 50 website effects for small business sites: 21 free copy-paste snippets and 29 premium effects. Each one has a live demo.\n\nPorchlight\nPorchlight is a Greater Kansas City neighborhood network. It has its own home at porchlight.fun."
+  },
+  {
+   "id": "site-projects-cta",
+   "source": "joemobetta-site",
+   "page": "projects.html",
+   "section": "cta",
+   "kind": "copy",
+   "prompt": "Write the closing call to action on the projects page.",
+   "response": "Need lawn care or home services?\n\nJoeGetta MoBetta serves Gladstone, MO, the Northland, North Kansas City, and nearby communities. Free estimates."
+  },
+  {
+   "id": "site-reviews-intro",
+   "source": "joemobetta-site",
+   "page": "reviews.html",
+   "section": "intro",
+   "kind": "copy",
+   "prompt": "Write the intro for the reviews page.",
+   "response": "What Greater Kansas City neighbors say\n\nJoeGetta MoBetta holds a 5.0 Google rating with 36 five-star reviews. Here are five reviews from the business's Google profile, from neighbors in Greater Kansas City."
+  }
+ ]
+}

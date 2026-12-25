@@ -1,0 +1,59 @@
+{
+ "description": "Verbatim posts and marketplace listings written by Joseph Goree (Porchlight user usr_1794490978139, joseph@joemobetta.com) from the public Porchlight state. App template lines and short posts are filtered in build-dataset.mjs.",
+ "source": "https://porchlight-kc-api.smokeys328.workers.dev/public-state (snapshot 2026-12-25)",
+ "author": {
+  "userId": "usr_1794490978139",
+  "name": "joseph goree",
+  "email": "joseph@joemobetta.com"
+ },
+ "posts": [
+  {
+   "id": "post_1795731650129",
+   "title": "Joegetta Mobetta again!",
+   "category": "Local Business Spotlight",
+   "body": "Look what i did on Thanksgiving!\n\nGet at me Joemobetta.com",
+   "time": "11/26/2026 04:20 PM"
+  },
+  {
+   "id": "post_1795712828143",
+   "title": "FREE tools for business owners!",
+   "category": "Neighborhood Update",
+   "body": "Check out the \"tools\" option if you are a business owner you can now create estimates and invoices for FREE!! the value is great as other alternatives can cost hundreds of dollars a year!  made by a small business owner for small business owners! \n\n(ps yes I made it) \n\nHAPPY THANKSGIVING",
+   "time": "11/26/2026 11:07 AM"
+  },
+  {
+   "id": "post_1795140001719",
+   "title": "Joegetta Mobetta LLC",
+   "category": "Local Business Spotlight",
+   "body": "Looking to get your property in top shape without the hassle? **JoeGetta Mobetta LLC** is your local, 5-star rated Kansas City team ready to tackle your indoor and outdoor to-do list—from lawn care, overgrowth and leaf removal, gutter cleaning, and pressure washing to window cleaning, moving help, junk hauling, and dependable local pet care. Backed by over 40 five-star Google reviews, we offer fair pricing, easy scheduling, and reliable results across Kansas City, the Northland, and Gladstone. Call or text Joseph at **816-955-1803** or visit **joemobetta.com** to get a fast, free quote today!",
+   "time": "11/19/2026 08:00 PM"
+  },
+  {
+   "id": "post_1794493997001",
+   "title": "Joegetta Mobetta LLC",
+   "category": "Local Business Spotlight",
+   "body": "Leaf Removal!",
+   "time": "11/12/2026 08:33 AM"
+  }
+ ],
+ "marketListings": [
+  {
+   "id": "mktitem_1794539759913_g3f4",
+   "title": "Mulching and stick removal",
+   "price": "$200 STARTING",
+   "category": "Lawn, Outdoor & Hauling",
+   "description": "☀️ Neighbor-Verified Listing in Cooley Highlands:\n\n🛠️ Mulching and stick removal (Lawn, Outdoor & Hauling)\n• Rate / Estimate: $200 STARTING\n• Service Status: Same-Day / Flexible Schedule\n• Service Area: Based in Cooley Highlands and serving neighbors across the Greater Kansas City 55-mile radius.\n• Key Highlights: mulching and stick removal, starting at $200\n\nDependable, neighborly service with fast response times and pride in quality work. Click \"Message in Marketplace Chat\" to ask questions, check availability, or request a fast quote!",
+   "status": "available",
+   "createdAt": 1794539759913
+  },
+  {
+   "id": "mktitem_1794503295790_9092",
+   "title": "OverGrowth Removal",
+   "price": "80/hour",
+   "category": "Business Services",
+   "description": "🏡 Available right here in Cooley Highlands (55-Mile KC Network):\n\n🛠️ OverGrowth Removal (Business Services)\n• Rate / Estimate: 80/hour\n• Service Status: Same-Day / Flexible Schedule\n• Service Area: Based in Cooley Highlands and serving neighbors across the Greater Kansas City 55-mile radius.\n• Key Highlights: fall overgrowth removal is ideal, because it stops growing and leaves fall, its easier to just cut it out and get rid of it before spring, does include $80/per trailer load fee\n\nDependable, neighborly service with fast response times and pride in quality work. Click \"Message in Marketplace Chat\" to ask questions, check availability, or request a fast quote!",
+   "status": "available",
+   "createdAt": 1794503295790
+  }
+ ]
+}

@@ -1,0 +1,7 @@
+# Local test packages for tools/text-lora/test_local.py (Nitro, GTX 1650 4 GB).
+# Training happens on Google Colab, not here.
+torch>=2.6.0
+transformers>=5.27.1
+peft>=0.22.0
+accelerate>=1.16.0
+bitsandbytes>=0.51.0

@@ -1,0 +1,77 @@
+{
+  "trigger": "Joegetta Mobetta business writing.",
+  "systemPrompt": "Joegetta Mobetta business writing. Write business copy and messages for Joegetta Mobetta LLC, owner-operated lawn care and exterior maintenance in Gladstone, the Northland, and Greater Kansas City. Write in the voice of the owner, Joseph Goree: plain words, friendly, local, short sentences.",
+  "format": "JSONL, one chat example per line: system (trigger + voice), user (task), assistant (Joseph's real words)",
+  "examples": 68,
+  "responsesChars": 17891,
+  "bySource": {
+    "joemobetta.com": 59,
+    "forest-chat": 5,
+    "porchlight": 2,
+    "porchlight-marketplace": 1,
+    "email": 1
+  },
+  "byKind": {
+    "copy": 32,
+    "faq": 16,
+    "service": 11,
+    "team-message": 5,
+    "post": 2,
+    "marketplace-listing": 1,
+    "email": 1
+  },
+  "rule": "responses are verbatim writing by Joseph Goree; responses under 60 chars, over 4000 chars, app template text, and exact duplicates are dropped",
+  "dropped": [
+    {
+      "id": "porchlight-post_1795731650129",
+      "why": "short post or no task prompt: Joegetta Mobetta again!"
+    },
+    {
+      "id": "porchlight-post_1794493997001",
+      "why": "response shorter than 60 chars"
+    },
+    {
+      "id": "porchlight-market-mktitem_1794539759913_g3f4",
+      "why": "key highlights too short (listing template only)"
+    },
+    {
+      "id": "site-services-faq-6",
+      "why": "duplicate of site-index-faq-3"
+    }
+  ],
+  "missing": [
+    "Sent business email from joseph@joemobetta.com: the connected Gmail account (smokeys328@gmail.com) has only 19 sent messages in total, mostly sign-up codes, personal notes and one-line test sends; only 1 message was usable. No business inbox is connected.",
+    "Porchlight digest / news copy written by Joseph: all 57 public newsItems are authored by \"Bogey\" (an agent), and the Porchlight neighbor_posts, local events and favorites tables are empty. No digest copy by Joseph was found.",
+    "Two short Porchlight posts by Joseph (\"Leaf Removal!\" and \"Joegetta Mobetta again!\") and one short marketplace listing (\"Mulching and stick removal\") were dropped as short fragments.",
+    "Forest team chat game-development messages (Sunderfront, Eggclash API, GBA emulator, Minecraft guide), short replies, one empty attachment message, one duplicate Sticky Story note and the big Sticky Story HTML paste were left out; the paste copy is already in the joemobetta.com page text."
+  ],
+  "sources": [
+    {
+      "name": "joemobetta.com site copy",
+      "where": "github.com/Joemobetta/joemobetta-site public/{index,services,request,projects,reviews}.html",
+      "examples": 59
+    },
+    {
+      "name": "Forest team chat (owner messages)",
+      "where": "Supabase project snkmrmjqdkwkqkexhuvf, public.team_messages + public.jm_messages, author Joseph Goree",
+      "examples": 5
+    },
+    {
+      "name": "Porchlight posts",
+      "where": "porchlight.fun public state, posts by user usr_1794490978139 (joseph goree)",
+      "examples": 2
+    },
+    {
+      "name": "Porchlight marketplace listing",
+      "where": "porchlight.fun public state, listings by user usr_1794490978139",
+      "examples": 1
+    },
+    {
+      "name": "Sent email",
+      "where": "Gmail smokeys328@gmail.com SENT, message 1a1ecc0f5e619a3e",
+      "examples": 1
+    }
+  ],
+  "zip": "joemobetta-writing-dataset.zip",
+  "generatedBy": "tools/text-lora/build-dataset.mjs"
+}
